@@ -98,6 +98,12 @@ def save_and_clean_up(combined_df):
         os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "data_lake", "cvm", "asset_nav_aum"
     )
 
+    # Directory containing the extracted CSV files
+    cdi_dir = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)),  "..", "..","..","..","..", "macroswift", "PROJETOS", "data_lake", "data_extracted", "data_base"
+    )
+    image = pd.read_csv(os.path.join(cdi_dir,"tbl_90200_indice_cdi_diario.csv"))
+
     # Save the combined dataframe as a CSV file
     combined_csv_path = os.path.join(extract_dir, "combined_data.csv")
     combined_df.to_csv(combined_csv_path, index=False, encoding="UTF-8")

@@ -1255,16 +1255,21 @@ if __name__ == "__main__":
 
     oracle_client = exports.get_client(service)
 
-    with oracle_client as request:
-        print("Requesting data from Oracle")
-        hedge_funds_obj = request.run(
-            "get_market_funds", {"keep_original_names": "True"}
-        )
-        cdi_obj = request.run("get_cdi_table")
-        ibov_obj = request.run("get_ibov_index")
+    print("Requesting data from Oracle")
+    hedge_funds_obj = request.run(
+        "get_market_funds", {"keep_original_names": "True"}
+    )
+
+    # Directory containing the extracted CSV files
+    cdi_dir = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)),  "..", "..","..","..","..", "macroswift", "PROJETOS", "data_lake", "data_extracted", "data_base"
+    )
+    image_cdi = pd.read_csv(os.path.join(cdi_dir,"tbl_90200_indice_cdi_diario.csv"))
+    cdi = image_cdi[["data_90200","indice_di_90200"]]
+
+    ibov_obj = request.run("get_ibov_index")
 
     hedge_funds_brasil = hedge_funds_obj.data
-    cdi = cdi_obj.data
     ibov = ibov_obj.data
 
     quant_funds = hedge_funds_brasil[
