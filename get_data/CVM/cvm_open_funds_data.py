@@ -1,3 +1,4 @@
+# %%
 import requests
 import os
 import zipfile
@@ -11,7 +12,7 @@ def download_and_extract(year, month=None):
     script_dir = os.path.dirname(os.path.abspath(__file__))
 
     # Create directory for extracted files
-    extract_dir = os.path.join(script_dir, "extracted_files")
+    extract_dir = os.path.join(script_dir, "..", "..", "..", "data_lake", "cvm", "asset_nav_aum","extracted_files")
     if not os.path.exists(extract_dir):
         os.makedirs(extract_dir)
 
@@ -47,9 +48,10 @@ def is_business_day(date):
     return date.weekday() < 5 and date not in br_holidays
 
 
-def download_data():
+def download_data(primeiro_ano):
+
     # Download yearly data from 2000 to 2020
-    for year in range(2000, 2021):
+    for year in range(primeiro_ano, 2021):
         download_and_extract(year)
 
     # Download monthly data from 2021 to the month of 2 business days ago
@@ -72,17 +74,17 @@ def download_data():
 
 
 def gather_csv_data():
-    # Directory containing the extracted CSV files
-    extract_dir = os.path.join(
-        os.path.dirname(os.path.abspath(__file__)), "extracted_files"
-    )
+    # Get the current script directory
+    script_dir = os.path.dirname(os.path.abspath(__file__))
+
+    # Create directory for extracted files
+    extract_dir = os.path.join(script_dir, "..", "..", "..", "data_lake", "cvm", "asset_nav_aum","extracted_files")
 
     # Initialize an empty DataFrame
     combined_df = pd.DataFrame()
 
-    # Iterate over each file in the directory and append to the DataFrame
     for file in os.listdir(extract_dir):
-        if file.endswith(".csv"):
+        if file.endswith(".csv") and any(str(year) in file for year in range(2020, 2026)):
             file_path = os.path.join(extract_dir, file)
             df = pd.read_csv(file_path, delimiter=";", encoding="ISO-8859-1")
             combined_df = pd.concat([combined_df, df], ignore_index=True)
@@ -93,7 +95,7 @@ def gather_csv_data():
 def save_and_clean_up(combined_df):
     # Directory containing the extracted CSV files
     extract_dir = os.path.join(
-        os.path.dirname(os.path.abspath(__file__)), "extracted_files"
+        os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "data_lake", "cvm", "asset_nav_aum"
     )
 
     # Save the combined dataframe as a CSV file
@@ -101,13 +103,18 @@ def save_and_clean_up(combined_df):
     combined_df.to_csv(combined_csv_path, index=False, encoding="UTF-8")
 
     # Delete all other files in the directory
-    for file in os.listdir(extract_dir):
-        file_path = os.path.join(extract_dir, file)
-        if os.path.isfile(file_path) and file_path != combined_csv_path:
-            os.remove(file_path)
+    # for file in os.listdir(extract_dir):
+    #     file_path = os.path.join(extract_dir, file)
+    #     if os.path.isfile(file_path) and file_path != combined_csv_path:
+    #         os.remove(file_path)
 
+# %%
 if __name__ == "__main__":
+
+    # primeiro_ano = 2000
+    primeiro_ano = 2024
+
     # Execute the download function and gather CSV data
-    download_data()
+    download_data(primeiro_ano)
     combined_dataframe = gather_csv_data()
     save_and_clean_up(combined_dataframe)

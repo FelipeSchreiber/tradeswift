@@ -1,0 +1,47 @@
+---
+title: "Hedge Fund Industry"
+format: 
+  html:
+    code-fold: true
+    html-math-method: katex
+    embed-resources: true
+    theme: default
+    fig-format: retina
+    fig-responsive: true
+jupyter: python3
+execute:
+  echo: true
+  warning: false
+---
+
+## Hedge Fund Industry Brazil
+
+::: {.panel-tabset}
+
+## hedge Funds
+
+
+Here will be the hedge funds.
+
+
+## Industry
+
+```{python}
+
+#| echo: false
+import pandas as pd
+import plotly.express as px
+
+time_series = pd.read_csv("time_series.csv", index_col=0, parse_dates=True)
+time_series = time_series[time_series.index > "2005-05-31"]
+
+fig = px.line(time_series, x=time_series.index, y=time_series.columns[0], labels={"x": "Date", "y": "Numero de Fundos - CVM"})
+fig.show()
+
+fig = px.line(time_series.diff(21*3), x=time_series.index, y=time_series.columns[0], labels={"x": "Date", "y": "Numero de Fundos - CVM"})
+fig.show()
+
+```
+
+
+:::

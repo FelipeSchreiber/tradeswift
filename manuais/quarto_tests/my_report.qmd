@@ -1,0 +1,32 @@
+---
+title: "Sales Data Report"
+format: 
+  html:
+    code-fold: true
+    html-math-method: katex
+    embed-resources: true
+    theme: default
+    fig-format: retina
+    fig-responsive: true
+jupyter: python3
+execute:
+  echo: true
+  warning: false
+---
+
+## Sales Analysis
+
+```{python}
+
+#| echo: false
+import pandas as pd
+import plotly.express as px
+
+# Reading the data from the CSV file
+sales = pd.read_csv("sales_data.csv")
+
+# Create an interactive chart with Plotly
+fig = px.line(sales, x="Month", y="Sales", color="Product", title="Monthly Sales by Product")
+fig.show()
+
+```
