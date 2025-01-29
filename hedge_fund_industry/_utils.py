@@ -14,11 +14,6 @@ from bs4 import BeautifulSoup
 # from aslib_utils.env_vars import envs
 from itertools import cycle
 
-from aslib.config import settings
-
-from aslib.services.assets.exports import request_csv, request_resource
-from aslib.services.oracle import exports
-
 PATH = os.path.dirname(os.path.abspath(__file__))
 
 # ------------------------------- function used ----------------------------------
@@ -386,6 +381,8 @@ def filter_cdi_funds_for_month(cdi_benchmark_funds, start_date):
 
 # Function to filter for the current month
 def filter_cdi_funds_for_date(cdi_benchmark_funds, start_date):
+    # cdi_benchmark_funds = cdi_benchmark_funds
+    # start_date = last_12_m_start
     return cdi_benchmark_funds[(cdi_benchmark_funds["DT_COMPTC"] >= start_date)]
 
 
@@ -417,9 +414,9 @@ def load_filtered_data(file_path, df_filter, column_name, filter_column_name):
 
 def calculate_3_month_variation(filtered_funds):
     filtered_funds["DT_COMPTC"] = pd.to_datetime(filtered_funds["DT_COMPTC"])
-    filtered_funds.sort_values(by=["CNPJ_FUNDO_CLASSE", "DT_COMPTC"], inplace=True)
+    filtered_funds.sort_values(by=["CNPJ_FUNDO", "DT_COMPTC"], inplace=True)
     variations = pd.DataFrame()
-    for _, group in filtered_funds.groupby("CNPJ_FUNDO_CLASSE"):
+    for _, group in filtered_funds.groupby("CNPJ_FUNDO"):
         group_sorted = group.sort_values("DT_COMPTC")
         group_sorted["3M_Variation"] = (
             group_sorted["VL_PATRIM_LIQ"]
@@ -928,7 +925,7 @@ def cache_dataframe(retrieve_func, dataframe_path_and_name, **kwargs):
         dataframe_path_and_name=hedge_fund_filtered_data
         file_path=file_path
         df_filter=hedge_funds_brasil
-        column_name="CNPJ_FUNDO_CLASSE"
+        column_name="CNPJ_FUNDO"
         filter_column_name="cnpj_fundo_42000"
     """
 
@@ -971,11 +968,11 @@ def generate_index(table_funds, start_day, list_of_cnpjs=None, equal_risk=False)
     # Filter table_funds for list_of_cnpjs
     if list_of_cnpjs:
         filtered_funds = filtered_funds[
-            filtered_funds["CNPJ_FUNDO_CLASSE"].isin(list_of_cnpjs)
+            filtered_funds["CNPJ_FUNDO"].isin(list_of_cnpjs)
         ].copy()
 
     # Calculate return of each day of VL_QUOTA for each unique CNPJ_FUNDO
-    filtered_funds["pct_change"] = filtered_funds.groupby("CNPJ_FUNDO_CLASSE")[
+    filtered_funds["pct_change"] = filtered_funds.groupby("CNPJ_FUNDO")[
         "VL_QUOTA"
     ].pct_change()
 
@@ -999,7 +996,7 @@ def return_funds_compared(funds_database, list_of_cnpj):
     same_performance_start = pd.DataFrame()
 
     for cnpj in list_of_cnpj:
-        fund_data = funds_database[funds_database["CNPJ_FUNDO_CLASSE"] == cnpj]
+        fund_data = funds_database[funds_database["CNPJ_FUNDO"] == cnpj]
 
         fund_data = make_same_base_index(
             fund_data,
@@ -1017,7 +1014,7 @@ def return_funds_compared(funds_database, list_of_cnpj):
                 same_performance_start,
                 fund_data[
                     [
-                        "CNPJ_FUNDO_CLASSE",
+                        "CNPJ_FUNDO",
                         "DT_COMPTC",
                         "nome_fundo_simples_42000",
                         "pct_change",
@@ -1231,7 +1228,9 @@ def calculate_quant_index_feeder_aum(cdi_quant_feeder_funds, baseline_date):
 if __name__ == "__main__":
     # %% ------------------------------- parameters ----------------------------------
     print("Starting Hedge Fund Industry report")
-    from pathlib import Path
+
+    # Defines the current directory where the Python script is located
+    current_dir = os.path.dirname(os.path.abspath(__file__))
 
     amount_of_funds_evaluated = 5
     list_of_big_funds_of_industry = [
@@ -1251,47 +1250,50 @@ if __name__ == "__main__":
     # ------------------------------- get data ----------------------------------
     # service = "hedge_fund_industry" if envs.ASQ_ENV.is_prod else envs.ASQ_ENV.get()
 
-    data_lake_path = Path(settings.pipes.root_path) / "data_lake"
-
-    oracle_client = exports.get_client(service)
-
-    print("Requesting data from Oracle")
-    hedge_funds_obj = request.run(
-        "get_market_funds", {"keep_original_names": "True"}
-    )
+    # data_lake_path = Path(settings.pipes.root_path) / "data_lake"
 
     # Directory containing the extracted CSV files
     cdi_dir = os.path.join(
-        os.path.dirname(os.path.abspath(__file__)),  "..", "..","..","..","..", "macroswift", "PROJETOS", "data_lake", "data_extracted", "data_base"
+        os.path.dirname(os.path.abspath(__file__)), "..","..","..","..", "macroswift", "PROJETOS", "data_lake", "data_extracted", "data_base"
     )
     image_cdi = pd.read_csv(os.path.join(cdi_dir,"tbl_90200_indice_cdi_diario.csv"))
     cdi = image_cdi[["data_90200","indice_di_90200"]]
 
-    ibov_obj = request.run("get_ibov_index")
+    # ibov_obj = request.run("get_ibov_index")
+    # ibov = ibov_obj.data
 
-    hedge_funds_brasil = hedge_funds_obj.data
-    ibov = ibov_obj.data
+    hedge_funds_dir = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)),  "..", "..", "data_lake", "cadastro_fundos"
+    )
+    hedge_funds_brasil = pd.read_csv(os.path.join(hedge_funds_dir,"tbl_42000_cadastro_fundos_cvm.csv"))
 
     quant_funds = hedge_funds_brasil[
         ["cnpj_fundo_42000", "nome_fundo_42000"]
     ].values.tolist()
 
+    # Amazon S3 > Buckets > asq-data-lake > data_lake > open > primary > cvm >
+    aum_nav_dir = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)),  "..", "..", "data_lake", "cvm","asset_nav_aum"
+    )
+    hedge_fund_data_extracted = pd.read_csv(os.path.join(aum_nav_dir,"combined_data.csv"))
+    hedge_fund_data_extracted = hedge_fund_data_extracted.dropna(subset=['CNPJ_FUNDO'])
+
+    # hedge_fund_data_extracted[hedge_fund_data_extracted["CNPJ_FUNDO"] == "45.121.833/0001-49"]
+    # hedge_funds_brasil[hedge_funds_brasil['cnpj_fundo_42000']=="45.121.833/0001-49"]
+    hedge_fund_data = hedge_fund_data_extracted[hedge_fund_data_extracted['CNPJ_FUNDO'].isin(hedge_funds_brasil['cnpj_fundo_42000'])]
+
+    # hedge_fund_data[hedge_fund_data["CNPJ_FUNDO"] == "45.121.833/0001-49"]
+    # In case you want to update, use parameter fresh!
+    # hedge_fund_data = request_csv(filepath, {}, fresh=True)
+
     # dictionary to call the columns above
     cnpj_to_name = dict(quant_funds)
     fund_names = list(cnpj_to_name.values())
-    cnpjs_df = pd.DataFrame(quant_funds, columns=["CNPJ_FUNDO_CLASSE", "Nome"])
+    cnpjs_df = pd.DataFrame(quant_funds, columns=["CNPJ_FUNDO", "Nome"])
     print(f"Retrieved {cnpjs_df = } for {fund_names = }")
 
-    hedge_fund_filtered_data = f"{data_lake_path}/hedge_funds/hedge_fund_data.csv"
-
-    # Amazon S3 > Buckets > asq-data-lake > data_lake > open > primary > cvm >
-    filepath = "open/primary/cvm/output_dados_consolidados/filtered_data.csv"
-    # In case you want to update, use parameter fresh!
-    # hedge_fund_data = request_csv(filepath, {}, fresh=True)
-    hedge_fund_data = request_csv(filepath, {})
-
     # get asq data
-    # hedge_fund_data[hedge_fund_data["CNPJ_FUNDO_CLASSE"]=="45.121.833/0001-49"]
+    # hedge_fund_data[hedge_fund_data["CNPJ_FUNDO"]=="45.121.833/0001-49"]
 
     # ---------- Threatment that will be done for ALL funds:
     print("Treating data")
@@ -1300,10 +1302,12 @@ if __name__ == "__main__":
     # Gather funds registry with fund data in RDS
     merged_data = hedge_fund_data.merge(
         hedge_funds_brasil,
-        left_on="CNPJ_FUNDO_CLASSE",
+        left_on="CNPJ_FUNDO",
         right_on="cnpj_fundo_42000",
         how="left",
     )
+
+    hedge_funds_brasil["fk_benchmark_43100_42000"]
 
     # Filter out rows where 'DT_COMPTC' is after 'liquidacao_fundo_42000'
     hedge_funds_removed_garbage = merged_data[
@@ -1321,7 +1325,7 @@ if __name__ == "__main__":
 
     # ------------------ get asq minimum date for filter ------------------------
     baseline_date = hedge_funds_removed_garbage[
-        hedge_funds_removed_garbage["CNPJ_FUNDO_CLASSE"] == "45.121.833/0001-49"
+        hedge_funds_removed_garbage["CNPJ_FUNDO"] == "45.121.833/0001-49"
     ]["DT_COMPTC"].min()
     baseline_date = baseline_date.to_pydatetime()
     cdi_funds_start_asq = cdi_benchmark_funds[
@@ -1424,7 +1428,7 @@ if __name__ == "__main__":
 
     top_funds_filtered_cnpj = (
         cdi_quant_feeder_funds[cdi_quant_feeder_funds["DT_COMPTC"] == third_recent_date]
-        .nlargest(amount_of_funds_evaluated, "VL_PATRIM_LIQ")["CNPJ_FUNDO_CLASSE"]
+        .nlargest(amount_of_funds_evaluated, "VL_PATRIM_LIQ")["CNPJ_FUNDO"]
         .unique()
     )
 
@@ -1476,7 +1480,7 @@ if __name__ == "__main__":
     # ------ all Quant Funds
     all_funds_quant = return_funds_compared(
         funds_database=cdi_quant_feeder_funds,
-        list_of_cnpj=cdi_quant_feeder_funds["CNPJ_FUNDO_CLASSE"].unique().tolist(),
+        list_of_cnpj=cdi_quant_feeder_funds["CNPJ_FUNDO"].unique().tolist(),
     )
 
     # ---------------------------------------- TOP Industry FUNDS ----------------------------------------
@@ -1492,13 +1496,13 @@ if __name__ == "__main__":
     # -------------- threat data -------------------
     print("Treating data")
     df_asq = top_funds_quant[
-        top_funds_quant["CNPJ_FUNDO_CLASSE"] == "45.121.833/0001-49"
+        top_funds_quant["CNPJ_FUNDO"] == "45.121.833/0001-49"
     ]
 
     # Threat ibov
-    ibov["price_date_43102"] = pd.to_datetime(ibov["price_date_43102"])
-    ibov = ibov.sort_values(by="price_date_43102")
-    ibov["return"] = ibov["value_43102"].pct_change()
+    # ibov["price_date_43102"] = pd.to_datetime(ibov["price_date_43102"])
+    # ibov = ibov.sort_values(by="price_date_43102")
+    # ibov["return"] = ibov["value_43102"].pct_change()
 
     cdi_data = treat_cdi(cdi, baseline_date)
     cdi_data_current_month = treat_cdi(cdi, current_month_start)
@@ -1526,190 +1530,151 @@ if __name__ == "__main__":
     selected_option = st.sidebar.selectbox("Select a tab to load", options)
     load_button = st.sidebar.button("Load")
 
-        if selected_option == "ASQ Vs. Index":
-            with tab1:
-                print("Loading ASQ Vs. Index")
-                subtab2, subtab3, subtab4, subtab5 = st.tabs(
-                    [
-                        "Quant Index (AUM Feeder)",
-                        "Quant Index (AUM Master)",
-                        "Quant Index (AUM Asset)",
-                        "Quant Index (Equal Risk)",
-                    ]
-                )
-                # with subtab1:
-                #     st.markdown("### IHFA vs. ASQ")
-                #     fig1, fig2, fig3 = asq_vs_index(
-                #         cdi_data, df_asq, ihfa_data, baseline_date, index_name="IHFA"
-                #     )
-                #     st.plotly_chart(fig1, use_container_width=True)
-                #     st.plotly_chart(fig2, use_container_width=True)
-                #     st.plotly_chart(fig3)
-                with subtab2:
-                    index_feeder = calculate_quant_index_feeder_aum(
-                        cdi_funds_start_asq, baseline_date
-                    )
-                    fig1, fig2, fig3 = asq_vs_index(
-                        cdi_data,
-                        df_asq,
-                        index_feeder,
-                        baseline_date,
-                        index_name="Quant Index (AUM Feeder)",
-                    )
-                    st.plotly_chart(fig1, use_container_width=True)
-                    st.plotly_chart(fig2, use_container_width=True)
-                    st.plotly_chart(fig3)
-                    st.plotly_chart(plot_fund_table(cdi_quant_feeder_funds))
-                with subtab3:
-                    index_master_aum_weighted_pct = cache_dataframe(
-                        calculate_quant_index_master_aum,
-                        "quant_index_master_aum",
-                        cdi_funds_start_asq=cdi_funds_start_asq,
-                        baseline_date=baseline_date,
-                    )
-                    fig1, fig2, fig3 = asq_vs_index(
-                        cdi_data,
-                        df_asq,
-                        index_master_aum_weighted_pct,
-                        baseline_date,
-                        index_name="Quant Index (AUM Master)",
-                    )
-                    st.plotly_chart(fig1, use_container_width=True)
-                    st.plotly_chart(fig2, use_container_width=True)
-                    st.plotly_chart(fig3, use_container_width=True)
-                    list_master = calculate_quant_index_master_aum(
-                        cdi_funds_start_asq, baseline_date, only_return_list=True
-                    )
-                    st.plotly_chart(plot_fund_table(list_master))
-                with subtab4:
-                    st.markdown("# UNDER DEVELOPMENT")
-                with subtab5:
-                    st.markdown("# UNDER DEVELOPMENT")
+    index_feeder = calculate_quant_index_feeder_aum(
+        cdi_funds_start_asq, baseline_date
+    )
 
-        elif selected_option == "Quant Funds":
-            print("Loading Quant Funds")
-            with tab2:
-                subtab1, subtab2 = st.tabs(
-                    [
-                        "Top Funds",
-                        "All Funds",
-                    ]
-                )
-                with subtab1:
-                    st.markdown(
-                        f"### Performance of top {amount_of_funds_evaluated} funds (considering AUM) + ASQ"
-                    )
+    # joga pra CSV todos os arquivos tratatos:
+    cdi_funds_start_asq.to_csv(os.path.join(current_dir, "cdi_funds_start_asq.csv"))
+    index_feeder.to_csv(os.path.join(current_dir, "index_feeder.csv"))
+    cdi_quant_feeder_funds.to_csv(os.path.join(current_dir, "cdi_quant_feeder_funds.csv"))
+    index_master_aum_weighted_pct = cache_dataframe(
+        calculate_quant_index_master_aum,
+        "quant_index_master_aum",
+        cdi_funds_start_asq=cdi_funds_start_asq,
+        baseline_date=baseline_date,
+    )
+    index_master_aum_weighted_pct.to_csv(os.path.join(current_dir, "index_master_aum_weighted_pct.csv"))
+    cdi_data.to_csv(os.path.join(current_dir, "cdi_data.csv"))
+    df_asq.to_csv(os.path.join(current_dir, "df_asq.csv"))
 
-                    fig_top_quants = plot_funds_nav_curves(
-                        top_funds_quant,
-                        cdi_data,
-                        "Fund Performance and CDI Over Time",
-                    )
-                    fig_top_quants_current_month = plot_funds_nav_curves(
-                        top_funds_quant_current_month,
-                        cdi_data_current_month,
-                        "Top AUM Quant Funds and CDI Over Time (This Month)",
-                    )
-                    fig_top_quants_last_month = plot_funds_nav_curves(
-                        top_funds_quant_last_month,
-                        cdi_data_last_month,
-                        "Top AUM Quant Funds and CDI Over Time (Last Month)",
-                    )
-                    fig_top_quants_last_month = plot_funds_nav_curves(
-                        top_funds_quant_last_12_m,
-                        cdi_data_last_12_m,
-                        "Top AUM Quant Funds and CDI Over Time (Last Month)",
-                    )
+    print("Loading ASQ Vs. Index")
 
-                    # fig_top_quants.show()
-                    st.plotly_chart(fig_top_quants, use_container_width=True)
+    fig1, fig2, fig3 = asq_vs_index(
+        cdi_data,
+        df_asq,
+        index_master_aum_weighted_pct,
+        baseline_date,
+        index_name="Quant Index (AUM Master)",
+    )
+    st.plotly_chart(fig1, use_container_width=True)
+    st.plotly_chart(fig2, use_container_width=True)
+    st.plotly_chart(fig3, use_container_width=True)
+    list_master = calculate_quant_index_master_aum(
+        cdi_funds_start_asq, baseline_date, only_return_list=True
+    )
+    st.plotly_chart(plot_fund_table(list_master))
 
-                    # fig_top_quants_current_month.show()
-                    st.plotly_chart(
-                        fig_top_quants_current_month, use_container_width=True
-                    )
+    subtab1, subtab2 = st.tabs(
+        [
+            "Top Funds",
+            "All Funds",
+        ]
+    )
 
-                    # fig_top_quants_current_month.show()
-                    st.plotly_chart(fig_top_quants_last_month, use_container_width=True)
+    st.markdown(
+        f"### Performance of top {amount_of_funds_evaluated} funds (considering AUM) + ASQ"
+    )
 
-                    st.markdown("### Performance of selected Quand funds + ASQ")
+    fig_top_quants = plot_funds_nav_curves(
+        top_funds_quant,
+        cdi_data,
+        "Fund Performance and CDI Over Time",
+    )
+    fig_top_quants_current_month = plot_funds_nav_curves(
+        top_funds_quant_current_month,
+        cdi_data_current_month,
+        "Top AUM Quant Funds and CDI Over Time (This Month)",
+    )
+    fig_top_quants_last_month = plot_funds_nav_curves(
+        top_funds_quant_last_month,
+        cdi_data_last_month,
+        "Top AUM Quant Funds and CDI Over Time (Last Month)",
+    )
+    fig_top_quants_last_month = plot_funds_nav_curves(
+        top_funds_quant_last_12_m,
+        cdi_data_last_12_m,
+        "Top AUM Quant Funds and CDI Over Time (Last Month)",
+    )
 
-                    fig_selec_quants = plot_funds_nav_curves(
-                        selected_funds_quant,
-                        cdi_data,
-                        "Fund Performance and CDI Over Time",
-                    )
-                    fig_selec_quants_current_month = plot_funds_nav_curves(
-                        selected_funds_quant_current_month,
-                        cdi_data_current_month,
-                        "Selected Quant Funds and CDI Over Time (This Month)",
-                    )
-                    fig_selec_quants_last_month = plot_funds_nav_curves(
-                        selected_funds_quant_last_month,
-                        cdi_data_last_month,
-                        "Selected Quant Funds and CDI Over Time (Last Month)",
-                    )
-                    fig_selec_quants_last_12_m = plot_funds_nav_curves(
-                        selected_funds_quant_last_12_m,
-                        cdi_data_last_12_m,
-                        "Selected Quant Funds and CDI Over Time (Last Month)",
-                    )
+    # fig_top_quants.show()
+    st.plotly_chart(fig_top_quants, use_container_width=True)
 
-                    # fig_top_quants.show()
-                    st.plotly_chart(fig_selec_quants, use_container_width=True)
+    # fig_top_quants_current_month.show()
+    st.plotly_chart(
+        fig_top_quants_current_month, use_container_width=True
+    )
 
-                    # fig_top_quants_current_month.show()
-                    st.plotly_chart(
-                        fig_selec_quants_current_month, use_container_width=True
-                    )
+    # fig_top_quants_current_month.show()
+    st.plotly_chart(fig_top_quants_last_month, use_container_width=True)
 
-                    # fig_top_quants_current_month.show()
-                    st.plotly_chart(
-                        fig_selec_quants_last_month, use_container_width=True
-                    )
+    st.markdown("### Performance of selected Quand funds + ASQ")
 
-                    # fig_top_quants_current_month.show()
-                    st.plotly_chart(
-                        fig_selec_quants_last_12_m, use_container_width=True
-                    )
+    fig_selec_quants = plot_funds_nav_curves(
+        selected_funds_quant,
+        cdi_data,
+        "Fund Performance and CDI Over Time",
+    )
+    fig_selec_quants_current_month = plot_funds_nav_curves(
+        selected_funds_quant_current_month,
+        cdi_data_current_month,
+        "Selected Quant Funds and CDI Over Time (This Month)",
+    )
+    fig_selec_quants_last_month = plot_funds_nav_curves(
+        selected_funds_quant_last_month,
+        cdi_data_last_month,
+        "Selected Quant Funds and CDI Over Time (Last Month)",
+    )
+    fig_selec_quants_last_12_m = plot_funds_nav_curves(
+        selected_funds_quant_last_12_m,
+        cdi_data_last_12_m,
+        "Selected Quant Funds and CDI Over Time (Last Month)",
+    )
 
-                with subtab2:
-                    st.markdown("### All Quant Funds")
+    # fig_top_quants.show()
+    st.plotly_chart(fig_selec_quants, use_container_width=True)
 
-                    fig_selec_all_quants = plot_funds_nav_curves(
-                        all_funds_quant,
-                        cdi_data,
-                        "All Quant Funds and CDI Over Time",
-                    )
+    # fig_top_quants_current_month.show()
+    st.plotly_chart(
+        fig_selec_quants_current_month, use_container_width=True
+    )
 
-                    # fig_top_quants_current_month.show()
-                    st.plotly_chart(fig_selec_all_quants, use_container_width=True)
+    # fig_top_quants_current_month.show()
+    st.plotly_chart(
+        fig_selec_quants_last_month, use_container_width=True
+    )
 
-        elif selected_option == "Top Funds":
-            print("Loading Top Funds")
-            with tab3:
-                st.markdown("### Industry of top funds + ASQ")
-                # Define a color palette for the lines
+    # fig_top_quants_current_month.show()
+    st.plotly_chart(
+        fig_selec_quants_last_12_m, use_container_width=True
+    )
 
-                fig_top_funds = plot_funds_nav_curves(
-                    top_funds_industry, cdi_data, "Fund Performance and CDI Over Time"
-                )
-                # fig_top_funds.show()
-                st.plotly_chart(fig_top_funds, use_container_width=True)
-        elif selected_option == "Quant AUM":
-            print("Loading Quant AUM")
-            with tab4:
-                st.markdown("### AUM Time Series Analysis")
+    st.markdown("### All Quant Funds")
 
-                aum_fig = px.line(quants_aum, x=quants_aum.index, y="VL_PATRIM_LIQ")
-                aum_fig.show()
-                st.plotly_chart(aum_fig, use_container_width=True)
-        elif selected_option == "Absolute Variation":
-            print("Loading Absolute Variation")
-            with tab5:
-                st.markdown("### Absolute Variation")
-    else:
-        print("No tab selected")
-        st.write("Please select a tab and click 'Load' to display the content.")
+    fig_selec_all_quants = plot_funds_nav_curves(
+        all_funds_quant,
+        cdi_data,
+        "All Quant Funds and CDI Over Time",
+    )
+
+    # fig_top_quants_current_month.show()
+    st.plotly_chart(fig_selec_all_quants, use_container_width=True)
+
+    print("Loading Top Funds")
+    st.markdown("### Industry of top funds + ASQ")
+    # Define a color palette for the lines
+
+    fig_top_funds = plot_funds_nav_curves(
+        top_funds_industry, cdi_data, "Fund Performance and CDI Over Time"
+    )
+    # fig_top_funds.show()
+    st.plotly_chart(fig_top_funds, use_container_width=True)
+    print("Loading Quant AUM")
+    st.markdown("### AUM Time Series Analysis")
+
+    aum_fig = px.line(quants_aum, x=quants_aum.index, y="VL_PATRIM_LIQ")
+    aum_fig.show()
+    st.plotly_chart(aum_fig, use_container_width=True)
+    st.markdown("### Absolute Variation")
 
 # %%

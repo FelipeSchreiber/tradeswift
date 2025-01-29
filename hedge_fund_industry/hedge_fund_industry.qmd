@@ -10,9 +10,18 @@ format:
     fig-responsive: true
 jupyter: python3
 execute:
-  echo: true
+  echo: false
   warning: false
 ---
+
+```{python}
+
+#| echo: false
+import pandas as pd
+import plotly.express as px
+from _utils import asq_vs_index, plot_fund_table
+
+```
 
 ## Hedge Fund Industry Brazil
 
@@ -20,17 +29,9 @@ execute:
 
 ## hedge Funds
 
-
 Here will be the hedge funds.
 
-
-## Industry
-
 ```{python}
-
-#| echo: false
-import pandas as pd
-import plotly.express as px
 
 time_series = pd.read_csv("time_series.csv", index_col=0, parse_dates=True)
 time_series = time_series[time_series.index > "2005-05-31"]
@@ -40,6 +41,38 @@ fig.show()
 
 fig = px.line(time_series.diff(21*3), x=time_series.index, y=time_series.columns[0], labels={"x": "Date", "y": "Numero de Fundos - CVM"})
 fig.show()
+
+```
+
+## Industry
+
+```{python}
+
+cdi_funds_start_asq = pd.read_csv("cdi_funds_start_asq.csv", index_col=0)
+index_feeder = pd.read_csv("index_feeder.csv", index_col=0)
+cdi_quant_feeder_funds = pd.read_csv("cdi_quant_feeder_funds.csv", index_col=0)
+index_master_aum_weighted_pct = pd.read_csv("index_master_aum_weighted_pct.csv", index_col=0)
+cdi_data = pd.read_csv("cdi_data.csv", index_col=0)
+df_asq =  pd.read_csv("df_asq.csv", index_col=0)
+
+baseline_date = cdi_quant_feeder_funds[
+    cdi_quant_feeder_funds["CNPJ_FUNDO"] == "45.121.833/0001-49"
+]["DT_COMPTC"].min()
+
+fig1, fig2, fig3 = asq_vs_index(
+    cdi_data,
+    df_asq,
+    index_feeder,
+    baseline_date,
+    index_name="Quant Index (AUM Feeder)",
+)
+
+fig1.show()
+# fig2.show()
+# fig3.show()
+
+# plot_fund_table(cdi_quant_feeder_funds)
+
 
 ```
 

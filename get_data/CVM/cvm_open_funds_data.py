@@ -70,6 +70,7 @@ def download_data(primeiro_ano):
             12 if year < two_business_days_ago.year else two_business_days_ago.month
         )
         for month in range(1, last_month + 1):
+            print(f"downloading year {year} and month {month}.")
             download_and_extract(year, month)
 
 
@@ -82,9 +83,11 @@ def gather_csv_data():
 
     # Initialize an empty DataFrame
     combined_df = pd.DataFrame()
+    first_date = 2020
 
     for file in os.listdir(extract_dir):
-        if file.endswith(".csv") and any(str(year) in file for year in range(2020, 2026)):
+        if file.endswith(".csv") and any(str(year) in file for year in range(first_date, first_date+6)):
+            print(file)
             file_path = os.path.join(extract_dir, file)
             df = pd.read_csv(file_path, delimiter=";", encoding="ISO-8859-1")
             combined_df = pd.concat([combined_df, df], ignore_index=True)
@@ -123,4 +126,7 @@ if __name__ == "__main__":
     # Execute the download function and gather CSV data
     download_data(primeiro_ano)
     combined_dataframe = gather_csv_data()
+
+    combined_dataframe.loc[combined_dataframe['CNPJ_FUNDO'].isna() & combined_dataframe['CNPJ_FUNDO_CLASSE'].notna(), 'CNPJ_FUNDO'] = combined_dataframe['CNPJ_FUNDO_CLASSE']
+
     save_and_clean_up(combined_dataframe)
