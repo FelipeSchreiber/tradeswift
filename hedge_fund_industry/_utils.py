@@ -766,7 +766,14 @@ def asq_vs_summary_for_client(
 
 
 def asq_vs_index(df_cdi, df_asq, df_index, baseline_date, index_name):
-    print(f"Calculating ASQ vs {index_name} with {baseline_date = }")
+    """
+    df_cdi = cdi_data
+    df_asq = df_asq
+    df_index = index_feeder
+    baseline_date = baseline_date
+    index_name="Quant Index (AUM Feeder)"
+    """
+    # print(f"Calculating ASQ vs {index_name} with {baseline_date = }")
 
     df_asq_selected = df_asq[["DT_COMPTC", "pct_change"]].set_index("DT_COMPTC")[
         "pct_change"
@@ -815,14 +822,20 @@ def asq_vs_index(df_cdi, df_asq, df_index, baseline_date, index_name):
     fig2 = go.Figure(
         data=[
             go.Table(
-                header={"values": ["", "ASQ", index_name]},
-                cells={
-                    "values": [
+                header=dict(
+                    values=["", "ASQ", index_name], 
+                    fill_color="lightgrey", 
+                    align="center"
+                ),
+                cells=dict(
+                    values=[
                         df_table.index,
                         df_table["ASQ"],
-                        df_table[index_name],
-                    ]
-                },
+                        df_table[index_name]
+                    ],
+                    fill_color="white",
+                    align="center"
+                )
             )
         ]
     )
@@ -880,13 +893,22 @@ def asq_vs_index(df_cdi, df_asq, df_index, baseline_date, index_name):
     fig1 = go.Figure(
         data=[
             go.Table(
-                header={"values": ["Measure", "Value"]},
-                cells={"values": [df_measures.Measure, df_measures.Value]},
+                header=dict(
+                    values=["Measure", "Value"], 
+                    fill_color="lightgrey", 
+                    align="center"
+                ),
+                cells=dict(
+                    values=[df_measures.Measure, df_measures.Value],
+                    fill_color="white",
+                    align="center"
+                )
             )
         ]
     )
 
     fig1.update_layout(title="Table 1: Information Ratio and Correlation")
+    # fig1.show()
     fig2.update_layout(title="Table 2: Cumulative Returns and Volatility")
 
     fig3 = go.Figure()
@@ -1550,16 +1572,6 @@ if __name__ == "__main__":
 
     print("Loading ASQ Vs. Index")
 
-    fig1, fig2, fig3 = asq_vs_index(
-        cdi_data,
-        df_asq,
-        index_master_aum_weighted_pct,
-        baseline_date,
-        index_name="Quant Index (AUM Master)",
-    )
-    st.plotly_chart(fig1, use_container_width=True)
-    st.plotly_chart(fig2, use_container_width=True)
-    st.plotly_chart(fig3, use_container_width=True)
     list_master = calculate_quant_index_master_aum(
         cdi_funds_start_asq, baseline_date, only_return_list=True
     )
@@ -1575,6 +1587,15 @@ if __name__ == "__main__":
     st.markdown(
         f"### Performance of top {amount_of_funds_evaluated} funds (considering AUM) + ASQ"
     )
+
+    top_funds_quant.to_csv(os.path.join(current_dir, "top_funds_quant.csv"))
+    top_funds_quant_last_month.to_csv(os.path.join(current_dir, "top_funds_quant_last_month.csv"))
+    top_funds_quant_current_month.to_csv(os.path.join(current_dir, "top_funds_quant_current_month.csv"))
+    top_funds_quant_last_12_m.to_csv(os.path.join(current_dir, "top_funds_quant_last_12_m.csv"))
+
+    cdi_data_current_month.to_csv(os.path.join(current_dir, "cdi_data_current_month.csv"))
+    cdi_data_last_month.to_csv(os.path.join(current_dir, "cdi_data_last_month.csv"))
+    cdi_data_last_12_m.to_csv(os.path.join(current_dir, "cdi_data_last_12_m.csv"))
 
     fig_top_quants = plot_funds_nav_curves(
         top_funds_quant,
