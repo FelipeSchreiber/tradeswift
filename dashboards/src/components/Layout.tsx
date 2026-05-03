@@ -1,5 +1,10 @@
-import { Outlet } from 'react-router-dom'
+import { NavLink, Outlet } from 'react-router-dom'
 import { useTheme } from '../theme/ThemeContext'
+
+const NAV_ITEMS: ReadonlyArray<{ to: string; label: string; end?: boolean }> = [
+  { to: '/', label: 'Home', end: true },
+  { to: '/quant-aum', label: 'Quant AUM' },
+]
 
 export default function Layout() {
   const { theme, toggle } = useTheme()
@@ -13,7 +18,23 @@ export default function Layout() {
           <p className="text-xs mt-1 text-gray-500">Trading Dashboards</p>
         </div>
         <nav className="flex-1 p-4 space-y-1">
-          {/* Navegacao sera adicionada conforme novas paginas forem criadas */}
+          {NAV_ITEMS.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.end}
+              className={({ isActive }) =>
+                [
+                  'block rounded-lg px-3 py-2 text-sm font-medium transition-colors',
+                  isActive
+                    ? 'bg-gray-200 text-gray-900 dark:bg-gray-800 dark:text-white'
+                    : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-white',
+                ].join(' ')
+              }
+            >
+              {item.label}
+            </NavLink>
+          ))}
         </nav>
         <div className="p-4 border-t space-y-3 border-gray-200 dark:border-gray-800">
           <button

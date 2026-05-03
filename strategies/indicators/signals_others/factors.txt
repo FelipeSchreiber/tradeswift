@@ -1,0 +1,7 @@
+https://nefin.com.br/data/risk_factors.html
+
+dividend_yield.csv
+loan_fees.csv
+short_interest.csv
+IVol-bR.csv
+
