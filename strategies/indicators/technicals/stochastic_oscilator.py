@@ -215,7 +215,11 @@ def process_price_data(asset,price_data_path):
 if __name__ == "__main__":
     # specify the file name here
     asset = "VBBR3"
-    price_data_path = f"C:/Users/chris/Documents/macroswift/PROJETOS/macroswift_dev/data_lake/data_extracted/data_base/equity_b3/prices_{asset}.csv"
+    price_data_path = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)),
+        "..", "..", "..", "data_lake", "data_extracted", "data_base", "equity_b3",
+        f"prices_{asset}.csv",
+    )
 
 
     process_price_data(asset,price_data_path)
