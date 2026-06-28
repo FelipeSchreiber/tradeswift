@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api.js'
 import Plot from './Plot.jsx'
-import Doc from './Doc.jsx'
 
 const METHOD_ORDER = ['linear', 'spline', 'poly', 'svi', 'sabr']
 const METHOD_LABELS = {
@@ -33,21 +32,6 @@ export default function LocalVol({ market }) {
   return (
     <div>
       <h2>Calculadora LV · vol local de Dupire (Gatheral)</h2>
-      <Doc title="Sobre · Etapa 4: Calculadora LV (Local Volatility)">
-        <p>
-          A vol implícita descreve preços de europeias <i>hoje</i>; para simular o spot precisamos
-          da <b>vol local</b> σ<sub>LV</sub>(K, T), a difusão instantânea consistente com toda a
-          superfície (Dupire, 1994). Usamos a parametrização de Gatheral sobre a variância total
-          <b> w(k, T)</b> vinda da interpolação selecionada:
-        </p>
-        <div className="formula">
-          σ<sub>LV</sub>² = ∂<sub>T</sub>w / [ 1 − (k/w)∂<sub>k</sub>w + ¼(−¼ − 1/w + k²/w²)(∂<sub>k</sub>w)² + ½ ∂<sub>kk</sub>w ]
-        </div>
-        <p className="muted small">
-          O método de interpolação altera as derivadas ∂<sub>k</sub>w e ∂<sub>kk</sub>w — por isso
-          a vol local é sensível à suavidade do ajuste (spline vs. SVI, etc.).
-        </p>
-      </Doc>
 
       <div className="toolbar">
         <label className="field inline">

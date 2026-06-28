@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api.js'
 import Plot from './Plot.jsx'
-import Doc from './Doc.jsx'
 
 // Aba 2 — preços de opções observados → superfície de vol implícita por inversão
 // de Black-Scholes / Garman-Kohlhagen.
@@ -42,22 +41,6 @@ export default function CalculoVol({ market }) {
   return (
     <div>
       <h2>Cálculo de vol · superfície observada (Black-Scholes)</h2>
-      <Doc title="Sobre · Etapa 2: Cálculo de vol">
-        <p>
-          No mercado não observamos a volatilidade diretamente — observamos <b>preços de
-          opções</b>. Aqui geramos preços de opções OTM (calls acima do forward, puts abaixo)
-          e recuperamos a <b>vol implícita</b> invertendo a fórmula de Garman-Kohlhagen para FX:
-        </p>
-        <div className="formula">
-          encontre σ tal que <b>GK(S, K, T, r<sub>d</sub>, r<sub>f</sub>, σ) = preço observado</b>
-          <span className="muted"> — inversão por Brent (root-finding).</span>
-        </div>
-        <p>
-          Diferente da etapa 1 (insumos teóricos), esta superfície é o que se <i>reconstrói a
-          partir de preços</i> — com o ruído de preço propagado para a vol. É o insumo honesto
-          para a interpolação.
-        </p>
-      </Doc>
 
       {loading || !data ? (
         <div className="muted">Calculando superfície observada…</div>

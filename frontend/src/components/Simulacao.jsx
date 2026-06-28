@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { api } from '../api.js'
 import Plot from './Plot.jsx'
-import Doc from './Doc.jsx'
 
 const METHOD_ORDER = ['linear', 'spline', 'poly', 'svi', 'sabr']
 const METHOD_LABELS = {
@@ -42,20 +41,6 @@ export default function Simulacao({ market }) {
   return (
     <div>
       <h2>Simulação · Monte Carlo sob vol local</h2>
-      <Doc title="Sobre · Etapa 5: Simulação">
-        <p>
-          Com a vol local σ<sub>LV</sub>(S, t) da etapa 4, simulamos trajetórias do log-spot por
-          Euler-Maruyama sob a medida risk-neutral doméstica:
-        </p>
-        <div className="formula">
-          d ln S = (r<sub>d</sub> − r<sub>f</sub> − ½σ<sub>LV</sub>²) dt + σ<sub>LV</sub>(S, t) dW
-        </div>
-        <p>
-          O gráfico de <b>paths</b> mostra uma amostra das trajetórias; o de <b>densidade</b> mostra
-          a distribuição de S<sub>T</sub> no vencimento (com cauda assimétrica vinda do skew). Troque
-          a metodologia de interpolação para ver como ela molda a densidade terminal.
-        </p>
-      </Doc>
 
       <div className="toolbar">
         <label className="field inline">

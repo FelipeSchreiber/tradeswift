@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { api } from '../api.js'
-import Doc from './Doc.jsx'
 
 const METHOD_ORDER = ['linear', 'spline', 'poly', 'svi', 'sabr']
 const METHOD_LABELS = {
@@ -38,22 +37,6 @@ export default function Precificacao({ market, pricing, setPricing }) {
   return (
     <div>
       <h2>Precificação · europeia ou americana</h2>
-      <Doc title="Sobre · Etapa 6: Precificação">
-        <p>
-          Precificamos a opção sob a vol local da etapa 4. Escolha o estilo de exercício:
-        </p>
-        <ul className="muted">
-          <li><b>Europeia</b> — Monte Carlo do payoff terminal; referência fechada Garman-Kohlhagen.</li>
-          <li>
-            <b>Americana</b> — <b>Longstaff-Schwartz (LSM)</b>: regressão do valor de continuação
-            (base 1, S, S²) a cada passo, exercendo quando o valor intrínseco o supera. O excedente
-            sobre a europeia é o <b>prêmio de exercício antecipado</b>.
-          </li>
-        </ul>
-        <p className="muted small">
-          Os parâmetros aqui definidos são reutilizados na etapa 7 (Greeks).
-        </p>
-      </Doc>
 
       <div className="toolbar">
         <label className="field inline">

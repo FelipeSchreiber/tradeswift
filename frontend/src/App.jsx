@@ -5,6 +5,7 @@ import Home from './components/Home.jsx'
 import Sinais from './components/Sinais.jsx'
 import Dados from './components/Dados.jsx'
 import Processamento from './components/Processamento.jsx'
+import Backtest from './components/Backtest.jsx'
 import Execucao from './components/Execucao.jsx'
 
 const DEFAULT_MARKET = {
@@ -19,6 +20,7 @@ const FLOW_BLOCKS = [
   { id: 'dados', label: 'Dados', icon: '📊' },
   { id: 'processamento', label: 'Processamento', icon: '⚙️' },
   { id: 'sinais', label: 'Sinais', icon: '🧠' },
+  { id: 'backtest', label: 'Backtest', icon: '🔁' },
   { id: 'execucao', label: 'Execução', icon: '🚀' },
   { id: 'avaliacao', label: 'Avaliação', icon: '📈' }
 ]
@@ -28,6 +30,7 @@ const BLOCK_TO_TAB = {
   dados: 'dados',
   processamento: 'processamento',
   sinais: 'estrategias',
+  backtest: 'backtest',
   execucao: 'execucao',
   avaliacao: 'hedge'
 }
@@ -38,6 +41,7 @@ const TAB_TO_PATH = {
   dados: '/dados',
   processamento: '/processamento',
   estrategias: '/sinais',
+  backtest: '/backtest',
   execucao: '/execucao',
   hedge: '/avaliacao'
 }
@@ -56,16 +60,34 @@ const SINAIS_VIEWS = {
 const PATH_TO_SINAIS_VIEW = Object.fromEntries(
   Object.entries(SINAIS_VIEWS).map(([v, p]) => [p, v])
 )
-// Compatibilidade com o link antigo /sinais/calculadora
-PATH_TO_SINAIS_VIEW['/sinais/calculadora'] = 'calculadora_opcoes'
 
-// Lê a rota atual e devolve { tab, sinaisView }
+// Rotas profundas da Calculadora de Opções:
+//   /sinais/calculadora_opcoes/<etapa>            -> conteúdo da etapa
+//   /sinais/calculadora_opcoes/<etapa>/sobre      -> documentação da etapa
+const CALC_BASE = '/sinais/calculadora_opcoes'
+const CALC_TABS = ['sobre', 'insumos', 'vol', 'interp', 'lv', 'sim', 'preco', 'greeks']
+const DEFAULT_CALC = { tab: 'sobre', sobre: false }
+
+const calcPath = ({ tab, sobre }) =>
+  `${CALC_BASE}/${tab}${sobre ? '/sobre' : ''}`
+
+// Lê a rota atual e devolve { tab, sinaisView, calc }
 const routeFromPath = () => {
   const path = window.location.pathname
-  if (path in PATH_TO_SINAIS_VIEW) {
-    return { tab: 'estrategias', sinaisView: PATH_TO_SINAIS_VIEW[path] }
+  // Compatibilidade com o link antigo /sinais/calculadora
+  if (path === '/sinais/calculadora') {
+    return { tab: 'estrategias', sinaisView: 'calculadora_opcoes', calc: DEFAULT_CALC }
   }
-  return { tab: PATH_TO_TAB[path] ?? 'home', sinaisView: 'hub' }
+  if (path === CALC_BASE || path.startsWith(CALC_BASE + '/')) {
+    const rest = path.slice(CALC_BASE.length).split('/').filter(Boolean)
+    const tab = CALC_TABS.includes(rest[0]) ? rest[0] : 'sobre'
+    const sobre = rest[1] === 'sobre' && tab !== 'sobre'
+    return { tab: 'estrategias', sinaisView: 'calculadora_opcoes', calc: { tab, sobre } }
+  }
+  if (path in PATH_TO_SINAIS_VIEW) {
+    return { tab: 'estrategias', sinaisView: PATH_TO_SINAIS_VIEW[path], calc: DEFAULT_CALC }
+  }
+  return { tab: PATH_TO_TAB[path] ?? 'home', sinaisView: 'hub', calc: DEFAULT_CALC }
 }
 
 export default function App() {
@@ -73,6 +95,7 @@ export default function App() {
   const initialRoute = routeFromPath()
   const [tab, setTab] = useState(initialRoute.tab)
   const [sinaisView, setSinaisView] = useState(initialRoute.sinaisView)
+  const [calc, setCalc] = useState(initialRoute.calc)
   const [dark, setDark] = useState(false)
 
   useEffect(() => {
@@ -85,6 +108,7 @@ export default function App() {
       const r = routeFromPath()
       setTab(r.tab)
       setSinaisView(r.sinaisView)
+      setCalc(r.calc)
     }
     window.addEventListener('popstate', onPopState)
     return () => window.removeEventListener('popstate', onPopState)
@@ -106,7 +130,21 @@ export default function App() {
   const goToSinaisView = (view) => {
     setTab('estrategias')
     setSinaisView(view)
-    pushPath(SINAIS_VIEWS[view] ?? SINAIS_VIEWS.hub)
+    if (view === 'calculadora_opcoes') {
+      setCalc(DEFAULT_CALC)
+      pushPath(calcPath(DEFAULT_CALC))
+    } else {
+      pushPath(SINAIS_VIEWS[view] ?? SINAIS_VIEWS.hub)
+    }
+  }
+
+  // Navega entre etapas da Calculadora de Opções (e suas páginas "sobre")
+  const goToCalc = (nextTab, sobre = false) => {
+    const next = { tab: nextTab, sobre }
+    setTab('estrategias')
+    setSinaisView('calculadora_opcoes')
+    setCalc(next)
+    pushPath(calcPath(next))
   }
 
   const navigateToBlock = (blockId) => {
@@ -150,11 +188,12 @@ export default function App() {
           {tab === 'home' && <Home onNavigate={navigateToBlock} />}
           {tab === 'estrategias' && sinaisView === 'hub' && <Sinais onOpen={goToSinaisView} />}
           {tab === 'estrategias' && sinaisView === 'calculadora_opcoes' && (
-            <CalculadoraOpcoes market={market} />
+            <CalculadoraOpcoes market={market} route={calc} onNavigate={goToCalc} />
           )}
           {tab === 'estrategias' && sinaisView === 'hedge' && <HedgeFunds />}
           {tab === 'dados' && <Dados />}
           {tab === 'processamento' && <Processamento />}
+          {tab === 'backtest' && <Backtest />}
           {tab === 'execucao' && <Execucao />}
           {tab === 'hedge' && <HedgeFunds />}
         </section>

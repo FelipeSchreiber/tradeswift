@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api.js'
 import Plot from './Plot.jsx'
-import Doc from './Doc.jsx'
 
 const METHOD_ORDER = ['linear', 'spline', 'poly', 'svi', 'sabr']
 const COLORS = {
@@ -38,20 +37,6 @@ export default function Interpolacao({ market }) {
   return (
     <div>
       <h2>Interpolação do smile · 5 métodos</h2>
-      <Doc title="Sobre · Etapa 3: Interpolação">
-        <p>
-          Os pontos de mercado (etapa 2) são discretos; para Dupire e precificação precisamos de
-          uma curva <b>contínua</b> iv(k) por slice. Comparamos cinco métodos:
-        </p>
-        <ul className="muted">
-          <li><b>Linear por partes</b> — interpolação simples, sem extrapolação (flat nas pontas).</li>
-          <li><b>Spline cúbico</b> — suave (C²), pode oscilar nas bordas.</li>
-          <li><b>Polinomial (grau 2)</b> — captura nível/skew/curvatura, robusto e rígido.</li>
-          <li><b>SVI</b> (Gatheral) — paramétrico em variância total, sem arbitragem se bem ajustado.</li>
-          <li><b>SABR</b> (Hagan) — modelo de vol estocástica, β fixo, ajusta α, ρ, ν.</li>
-        </ul>
-        <div className="formula">w(k) = σ²(k)·T &nbsp;·&nbsp; k = ln(K/F) &nbsp;·&nbsp; RMSE medido em pontos de vol.</div>
-      </Doc>
 
       <div className="toolbar">
         <label className="field inline">

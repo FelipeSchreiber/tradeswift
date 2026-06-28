@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api.js'
 import Plot from './Plot.jsx'
-import Doc from './Doc.jsx'
 
 const GREEKS = [
   { key: 'delta', title: 'Delta (Δ)', desc: '∂Preço/∂S', color: '#4e79a7' },
@@ -35,24 +34,6 @@ export default function Greeks({ market, pricing, onGoTo }) {
   return (
     <div>
       <h2>Greeks · sensibilidades da opção</h2>
-      <Doc title="Sobre · Etapa 7: Greeks">
-        <p>
-          As gregas medem a sensibilidade do preço a cada fator de risco. São calculadas para a
-          <b> opção precificada na etapa 6</b> (mesmo tipo, strike, prazo e método), avaliadas com
-          as fórmulas analíticas de Garman-Kohlhagen na vol implícita da superfície, ao longo de
-          uma faixa de spot.
-        </p>
-        <ul className="muted">
-          <li><b>Δ</b> hedge direcional · <b>Γ</b> convexidade · <b>Vega</b> exposição à vol ·
-          <b> Θ</b> decaimento temporal · <b>ρ</b> sensibilidade à taxa BRL.</li>
-        </ul>
-        {inputs?.style === 'american' && (
-          <p className="muted small">
-            Nota: para a opção americana as gregas GK são uma <b>aproximação</b> (ignoram o prêmio
-            de exercício antecipado).
-          </p>
-        )}
-      </Doc>
 
       {!inputs ? (
         <div className="warn">
