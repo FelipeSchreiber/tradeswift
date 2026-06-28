@@ -19,10 +19,19 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from backend import hedge_funds
-from src import sabr, svi
-from src.black_scholes import forward, gk_price
+from src import interpolation, sabr, svi
+from src.black_scholes import (
+    forward,
+    gk_delta,
+    gk_gamma,
+    gk_price,
+    gk_rho,
+    gk_theta,
+    gk_vega,
+    implied_vol,
+)
 from src.local_vol import LocalVolSurface
-from src.market_data import MarketParams, TENORS, simulate_surface
+from src.market_data import MarketParams, TENORS, simulate_surface, vol_from_shape
 
 app = FastAPI(title="USDBRL Options Sandbox API", version="0.1.0")
 
@@ -51,14 +60,39 @@ class InterpIn(BaseModel):
     market: MarketIn = Field(default_factory=MarketIn)
     tenor: str = "3M"
     beta: float = 0.5
+    method: str = "svi"
+
+
+class SurfaceMethodIn(BaseModel):
+    market: MarketIn = Field(default_factory=MarketIn)
+    method: str = "svi"
+
+
+class SimulateIn(BaseModel):
+    market: MarketIn = Field(default_factory=MarketIn)
+    method: str = "svi"
+    T: float = 0.5
+    n_paths: int = 20000
+    n_keep: int = 80
 
 
 class PriceIn(BaseModel):
     market: MarketIn = Field(default_factory=MarketIn)
     option: str = "call"
+    style: str = "european"
     T: float = 0.5
     K: float = 5.40
     n_paths: int = 40000
+    method: str = "svi"
+
+
+class GreeksIn(BaseModel):
+    market: MarketIn = Field(default_factory=MarketIn)
+    option: str = "call"
+    style: str = "european"
+    T: float = 0.5
+    K: float = 5.40
+    method: str = "svi"
 
 
 # --------------------------------------------------------------------------- #
@@ -120,7 +154,7 @@ def surface(m: MarketIn):
 
 
 @app.post("/api/interpolation")
-def interpolation(inp: InterpIn):
+def interpolation_route(inp: InterpIn):
     p = _params(inp.market)
     df = simulate_surface(p)
     tenors = _ordered_tenors(df)
@@ -133,66 +167,90 @@ def interpolation(inp: InterpIn):
     iv = g["iv"].values
     K = g["K"].values
 
-    svi_p, svi_rmse = svi.fit_slice(k, iv, T)
-    sabr_p, sabr_rmse = sabr.fit_slice(F, K, iv, T, beta=inp.beta)
+    # ajusta os 5 metodos ao slice selecionado
+    methods = interpolation.fit_slice_all(k, iv, T, F, beta=inp.beta)
 
-    k_fine = np.linspace(float(k.min()) - 0.02, float(k.max()) + 0.02, 160)
-    iv_svi = svi.implied_vol(k_fine, T, svi_p)
-    iv_sabr = sabr.sabr_vol(F, F * np.exp(k_fine), T, sabr_p)
-
-    # superficie SVI completa
-    svi_all = svi.fit_surface(df)
-    k_grid = np.linspace(-0.25, 0.25, 50)
-    T_by = {t: _tenor_T(df, t) for t in tenors}
-    z_svi = [[float(v) for v in svi.implied_vol(k_grid, T_by[t], svi_all[t])] for t in tenors]
+    # superficie completa do metodo escolhido
+    method = inp.method if inp.method in interpolation.METHODS else "svi"
+    surf = interpolation.surface(df, method)
 
     return {
         "tenor": tenor,
         "T": T,
         "F": F,
+        "method": method,
+        "labels": interpolation.METHOD_LABELS,
         "market": [{"k": float(a), "iv": float(b)} for a, b in zip(k, iv)],
-        "svi": {
-            "params": {
-                "a": svi_p.a, "b": svi_p.b, "rho": svi_p.rho,
-                "m": svi_p.m, "sigma": svi_p.sigma,
-            },
-            "rmse": svi_rmse,
-            "curve": [{"k": float(a), "iv": float(b)} for a, b in zip(k_fine, iv_svi)],
-        },
-        "sabr": {
-            "params": {
-                "alpha": sabr_p.alpha, "beta": sabr_p.beta,
-                "rho": sabr_p.rho, "nu": sabr_p.nu,
-            },
-            "rmse": sabr_rmse,
-            "curve": [{"k": float(a), "iv": float(b)} for a, b in zip(k_fine, iv_sabr)],
-        },
+        "methods": methods,
         "surface": {
-            "ks": [float(x) for x in k_grid],
-            "Ts": [T_by[t] for t in tenors],
-            "z": z_svi,
+            "ks": surf["ks"],
+            "Ts": surf["Ts"],
+            "z": surf["z"],
         },
         "tenors": tenors,
     }
 
 
-def _build_lv(m: MarketIn):
+def _build_lv(m: MarketIn, method: str = "svi"):
     p = _params(m)
     df = simulate_surface(p)
-    svi_all = svi.fit_surface(df)
-    tenor_to_T = {t: _tenor_T(df, t) for t in svi_all}
-    lv = LocalVolSurface(svi_all, tenor_to_T, p.spot, p.rd, p.rf)
+    lv = LocalVolSurface.from_surface(df, method, p.spot, p.rd, p.rf)
+    tenor_to_T = {t: _tenor_T(df, t) for t in _ordered_tenors(df)}
     return p, df, tenor_to_T, lv
 
 
+@app.post("/api/observed-vol")
+def observed_vol(m: MarketIn):
+    """Aba 2 — superficie de vol 'observada' a partir de precos de opcoes.
+
+    Gera precos de opcoes OTM sob a vol verdadeira simulada (+ ruido no preco) e
+    inverte com Black-Scholes/Garman-Kohlhagen para recuperar a IV observada.
+    """
+    p = _params(m)
+    rng = np.random.default_rng(p.seed + 1)
+    k_grid = np.linspace(-0.22, 0.22, 9)
+    rows, tenors, Ts = [], [], []
+    z = []
+    for tenor, T in TENORS.items():
+        F = forward(p.spot, p.rd, p.rf, T)
+        zrow = []
+        for k in k_grid:
+            K = F * np.exp(k)
+            opt = "put" if k < 0 else "call"
+            true_iv = float(vol_from_shape(np.array([k]), T)[0])
+            price = float(gk_price(p.spot, K, T, p.rd, p.rf, true_iv, opt))
+            price *= 1.0 + rng.normal(0.0, p.noise_bps / 1e4)
+            iv = float(implied_vol(price, p.spot, K, T, p.rd, p.rf, opt))
+            if not np.isfinite(iv):
+                iv = true_iv
+            zrow.append(iv)
+            rows.append({
+                "tenor": tenor, "T": float(T), "k": round(float(k), 4),
+                "K": round(float(K), 4), "option": opt,
+                "price": round(price, 5), "iv": round(iv, 6),
+            })
+        tenors.append(tenor)
+        Ts.append(float(T))
+        z.append(zrow)
+    return {
+        "ks": [round(float(k), 4) for k in k_grid],
+        "Ts": Ts,
+        "z": z,
+        "tenors": tenors,
+        "points": rows,
+    }
+
+
 @app.post("/api/localvol/surface")
-def localvol_surface(m: MarketIn):
-    _, _, tenor_to_T, lv = _build_lv(m)
+def localvol_surface(inp: SurfaceMethodIn):
+    method = inp.method if inp.method in interpolation.METHODS else "svi"
+    _, _, tenor_to_T, lv = _build_lv(inp.market, method=method)
     k_grid = np.linspace(-0.22, 0.22, 45)
     T_grid = np.linspace(min(tenor_to_T.values()), max(tenor_to_T.values()), 35)
     local = [[float(lv.local_vol(kk, TT)) for kk in k_grid] for TT in T_grid]
     implied = [[float(lv.implied_vol(kk, TT)) for kk in k_grid] for TT in T_grid]
     return {
+        "method": method,
         "ks": [float(x) for x in k_grid],
         "Ts": [float(x) for x in T_grid],
         "local": local,
@@ -200,17 +258,43 @@ def localvol_surface(m: MarketIn):
     }
 
 
-@app.post("/api/localvol/price")
-def localvol_price(inp: PriceIn):
-    p, _, _, lv = _build_lv(inp.market)
+@app.post("/api/simulate")
+def simulate(inp: SimulateIn):
+    """Aba 5 — paths de Monte Carlo + densidade no vencimento."""
+    method = inp.method if inp.method in interpolation.METHODS else "svi"
+    _, _, _, lv = _build_lv(inp.market, method=method)
+    res = lv.mc_paths(inp.T, n_paths=int(inp.n_paths), n_keep=int(inp.n_keep))
+    res["method"] = method
+    res["T"] = float(inp.T)
+    return res
+
+
+@app.post("/api/price")
+def price(inp: PriceIn):
+    """Aba 6 — preco europeu (MC LV) ou americano (LSM), com referencia BS."""
+    method = inp.method if inp.method in interpolation.METHODS else "svi"
+    p, _, _, lv = _build_lv(inp.market, method=method)
     Fsel = forward(p.spot, p.rd, p.rf, inp.T)
     k_sel = float(np.log(inp.K / Fsel))
     iv_sel = float(lv.implied_vol(k_sel, inp.T))
     bs = float(gk_price(p.spot, inp.K, inp.T, p.rd, p.rf, iv_sel, inp.option))
-    res = lv.mc_price(inp.K, inp.T, option=inp.option, n_paths=int(inp.n_paths))
+    euro = lv.mc_price(inp.K, inp.T, option=inp.option, n_paths=int(inp.n_paths))
+
+    if inp.style == "american":
+        amer = lv.lsm_price(inp.K, inp.T, option=inp.option, n_paths=int(inp.n_paths))
+        res = amer
+        early = amer["price"] - euro["price"]
+    else:
+        res = euro
+        early = 0.0
+
     return {
+        "style": inp.style,
+        "method": method,
         "price": res["price"],
         "stderr": res["stderr"],
+        "european_mc": euro["price"],
+        "early_exercise": early,
         "bs": bs,
         "iv": iv_sel,
         "F": float(Fsel),
@@ -218,3 +302,29 @@ def localvol_price(inp: PriceIn):
         "local_vol": float(lv.local_vol(k_sel, inp.T)),
         "diff": res["price"] - bs,
     }
+
+
+@app.post("/api/greeks")
+def greeks(inp: GreeksIn):
+    """Aba 7 — gregas (analiticas GK na IV da superficie) ao longo do spot."""
+    method = inp.method if inp.method in interpolation.METHODS else "svi"
+    p, _, _, lv = _build_lv(inp.market, method=method)
+    spots = np.linspace(0.8 * p.spot, 1.2 * p.spot, 60)
+    out = {"spots": [], "iv": [], "delta": [], "gamma": [], "vega": [], "theta": [], "rho": []}
+    for S in spots:
+        F_s = forward(S, p.rd, p.rf, inp.T)
+        k = float(np.log(inp.K / F_s))
+        iv = float(lv.implied_vol(k, inp.T))
+        out["spots"].append(float(S))
+        out["iv"].append(iv)
+        out["delta"].append(float(gk_delta(S, inp.K, inp.T, p.rd, p.rf, iv, inp.option)))
+        out["gamma"].append(float(gk_gamma(S, inp.K, inp.T, p.rd, p.rf, iv)))
+        out["vega"].append(float(gk_vega(S, inp.K, inp.T, p.rd, p.rf, iv)) / 100.0)
+        out["theta"].append(float(gk_theta(S, inp.K, inp.T, p.rd, p.rf, iv, inp.option)) / 365.0)
+        out["rho"].append(float(gk_rho(S, inp.K, inp.T, p.rd, p.rf, iv, inp.option)) / 100.0)
+    out["method"] = method
+    out["style"] = inp.style
+    out["spot"] = float(p.spot)
+    out["K"] = float(inp.K)
+    out["T"] = float(inp.T)
+    return out

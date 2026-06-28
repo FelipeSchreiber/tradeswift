@@ -19,11 +19,17 @@ async function get(path) {
 export const api = {
   defaults: () => get('/api/defaults'),
   surface: (market) => post('/api/surface', market),
-  interpolation: (market, tenor, beta) =>
-    post('/api/interpolation', { market, tenor, beta }),
-  localvolSurface: (market) => post('/api/localvol/surface', market),
-  price: (market, option, T, K, n_paths) =>
-    post('/api/localvol/price', { market, option, T, K, n_paths }),
+  observedVol: (market) => post('/api/observed-vol', market),
+  interpolation: (market, tenor, beta, method) =>
+    post('/api/interpolation', { market, tenor, beta, method }),
+  localvolSurface: (market, method) =>
+    post('/api/localvol/surface', { market, method }),
+  simulate: (market, method, T, n_paths, n_keep) =>
+    post('/api/simulate', { market, method, T, n_paths, n_keep }),
+  price: (market, option, style, T, K, n_paths, method) =>
+    post('/api/price', { market, option, style, T, K, n_paths, method }),
+  greeks: (market, option, style, T, K, method) =>
+    post('/api/greeks', { market, option, style, T, K, method }),
   hedgeFundTable: () => get('/api/hedge-funds/fund-table'),
   topQuantFunds: () => get('/api/hedge-funds/top-quant-funds'),
   selectedQuantFunds: () => get('/api/hedge-funds/selected-quant-funds'),

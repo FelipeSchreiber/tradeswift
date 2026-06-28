@@ -211,6 +211,41 @@ button.primary:disabled { opacity: .6; cursor: default; }
   padding: 12px 14px; font-size: 15px; margin: 12px 0;
 }
 
+/* Calculadora de Opções — pipe de 8 etapas */
+.subtabs.wrap { flex-wrap: wrap; }
+
+/* Bloco de documentação ("Sobre") */
+.doc {
+  border: 1px solid var(--border); border-radius: 10px; margin: 8px 0 18px;
+  background: #f8fafc; overflow: hidden;
+}
+.doc-head {
+  display: flex; align-items: center; gap: 8px; width: 100%;
+  padding: 10px 14px; background: #eef2f7; border: none; cursor: pointer;
+  font-size: 14px; font-weight: 600; color: #334155;
+}
+.doc-title { flex: 1; text-align: left; }
+.doc-toggle { color: var(--muted); }
+.doc-body { padding: 12px 16px; font-size: 14px; line-height: 1.5; }
+.doc-body p { margin: 8px 0; }
+.doc-body ul { margin: 8px 0; padding-left: 20px; }
+.doc-body .formula { font-size: 14px; }
+
+.sobre { display: flex; flex-direction: column; gap: 8px; }
+
+/* Grade de gregas */
+.greeks-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 16px; margin-top: 12px;
+}
+.greek-cell { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+.greek-cell h4 { margin: 0 0 4px; }
+
+.link-btn {
+  background: none; border: none; color: var(--accent); cursor: pointer;
+  padding: 0; font-size: inherit; text-decoration: underline;
+}
+
 /* Home Dashboard */
 .home { display: flex; flex-direction: column; gap: 24px; }
 
@@ -533,6 +568,34 @@ button.primary:disabled { opacity: .6; cursor: default; }
   opacity: 0.85;
 }
 
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 14px;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  background: #f3f4f6;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 500;
+  color: #374151;
+  transition: all 0.2s;
+}
+
+.back-link:hover {
+  background: var(--accent);
+  color: white;
+  border-color: var(--accent);
+}
+
+body.dark .back-link {
+  background: #0d1117;
+  border-color: #30363d;
+  color: #c9d1d9;
+}
+
 /* Dark theme */
 body.dark {
   background: #0f1419;
@@ -585,3 +648,13 @@ body.dark .subtab.active {
   background: transparent;
   color: #58a6ff;
 }
+
+body.dark .doc { background: #11161d; border-color: #30363d; }
+body.dark .doc-head { background: #1c2330; color: #c9d1d9; }
+body.dark .doc-body { color: #c9d1d9; }
+body.dark .formula { background: #0d1117; border-color: #30363d; color: #c9d1d9; }
+body.dark .greek-cell { background: #161b22; border-color: #30363d; }
+body.dark .metric { background: #0d1117; border-color: #30363d; }
+body.dark th { background: #1c2330; }
+body.dark th, body.dark td { border-color: #30363d; }
+body.dark .card { border-color: #30363d; }

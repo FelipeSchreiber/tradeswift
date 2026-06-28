@@ -1,18 +1,11 @@
 import { useState, useEffect } from 'react'
-import Insumos from './components/Insumos.jsx'
-import Interpolacao from './components/Interpolacao.jsx'
-import LocalVol from './components/LocalVol.jsx'
+import CalculadoraOpcoes from './components/CalculadoraOpcoes.jsx'
 import HedgeFunds from './components/HedgeFunds.jsx'
 import Home from './components/Home.jsx'
+import Sinais from './components/Sinais.jsx'
 import Dados from './components/Dados.jsx'
 import Processamento from './components/Processamento.jsx'
 import Execucao from './components/Execucao.jsx'
-
-const ESTRATEGIA_TABS = [
-  { id: 'insumos', label: '🧮 Insumos' },
-  { id: 'interp', label: '🧩 Interpolação' },
-  { id: 'lv', label: '🌋 Local Volatility' }
-]
 
 const DEFAULT_MARKET = {
   spot: 5.4,
@@ -53,31 +46,67 @@ const PATH_TO_TAB = Object.fromEntries(
   Object.entries(TAB_TO_PATH).map(([t, p]) => [p, t])
 )
 
-const tabFromPath = () => PATH_TO_TAB[window.location.pathname] ?? 'home'
+// Sub-páginas dentro de Sinais — a URL ganha o sufixo após /sinais
+const SINAIS_VIEWS = {
+  hub: '/sinais',
+  calculadora_opcoes: '/sinais/calculadora_opcoes',
+  hedge: '/sinais/hedge'
+}
+
+const PATH_TO_SINAIS_VIEW = Object.fromEntries(
+  Object.entries(SINAIS_VIEWS).map(([v, p]) => [p, v])
+)
+// Compatibilidade com o link antigo /sinais/calculadora
+PATH_TO_SINAIS_VIEW['/sinais/calculadora'] = 'calculadora_opcoes'
+
+// Lê a rota atual e devolve { tab, sinaisView }
+const routeFromPath = () => {
+  const path = window.location.pathname
+  if (path in PATH_TO_SINAIS_VIEW) {
+    return { tab: 'estrategias', sinaisView: PATH_TO_SINAIS_VIEW[path] }
+  }
+  return { tab: PATH_TO_TAB[path] ?? 'home', sinaisView: 'hub' }
+}
 
 export default function App() {
   const [market, setMarket] = useState(DEFAULT_MARKET)
-  const [tab, setTab] = useState(tabFromPath)
-  const [subTab, setSubTab] = useState('insumos')
+  const initialRoute = routeFromPath()
+  const [tab, setTab] = useState(initialRoute.tab)
+  const [sinaisView, setSinaisView] = useState(initialRoute.sinaisView)
   const [dark, setDark] = useState(false)
 
   useEffect(() => {
     document.body.classList.toggle('dark', dark)
   }, [dark])
 
-  // Sincroniza o tab com os botões voltar/avançar do navegador
+  // Sincroniza a rota com os botões voltar/avançar do navegador
   useEffect(() => {
-    const onPopState = () => setTab(tabFromPath())
+    const onPopState = () => {
+      const r = routeFromPath()
+      setTab(r.tab)
+      setSinaisView(r.sinaisView)
+    }
     window.addEventListener('popstate', onPopState)
     return () => window.removeEventListener('popstate', onPopState)
   }, [])
 
-  const goToTab = (nextTab) => {
-    setTab(nextTab)
-    const path = TAB_TO_PATH[nextTab] ?? '/'
+  const pushPath = (path) => {
     if (path !== window.location.pathname) {
       window.history.pushState({}, '', path)
     }
+  }
+
+  const goToTab = (nextTab) => {
+    setTab(nextTab)
+    setSinaisView('hub')
+    pushPath(TAB_TO_PATH[nextTab] ?? '/')
+  }
+
+  // Abre uma sub-página de Sinais, anexando-a depois de /sinais
+  const goToSinaisView = (view) => {
+    setTab('estrategias')
+    setSinaisView(view)
+    pushPath(SINAIS_VIEWS[view] ?? SINAIS_VIEWS.hub)
   }
 
   const navigateToBlock = (blockId) => {
@@ -111,29 +140,19 @@ export default function App() {
       </header>
       <main className="content">
 
-        {tab === 'estrategias' && (
-          <nav className="subtabs">
-            {ESTRATEGIA_TABS.map((t) => (
-              <button
-                key={t.id}
-                className={subTab === t.id ? 'subtab active' : 'subtab'}
-                onClick={() => setSubTab(t.id)}
-              >
-                {t.label}
-              </button>
-            ))}
-          </nav>
+        {tab === 'estrategias' && sinaisView !== 'hub' && (
+          <button className="back-link" onClick={() => goToSinaisView('hub')}>
+            ← Sinais
+          </button>
         )}
 
         <section className="panel">
-          {tab === 'home' && <Home highlightBlock={subTab} onNavigate={navigateToBlock} />}
-          {tab === 'estrategias' && (
-            <>
-              {subTab === 'insumos' && <Insumos market={market} />}
-              {subTab === 'interp' && <Interpolacao market={market} />}
-              {subTab === 'lv' && <LocalVol market={market} />}
-            </>
+          {tab === 'home' && <Home onNavigate={navigateToBlock} />}
+          {tab === 'estrategias' && sinaisView === 'hub' && <Sinais onOpen={goToSinaisView} />}
+          {tab === 'estrategias' && sinaisView === 'calculadora_opcoes' && (
+            <CalculadoraOpcoes market={market} />
           )}
+          {tab === 'estrategias' && sinaisView === 'hedge' && <HedgeFunds />}
           {tab === 'dados' && <Dados />}
           {tab === 'processamento' && <Processamento />}
           {tab === 'execucao' && <Execucao />}

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api.js'
 import Plot from './Plot.jsx'
+import Doc from './Doc.jsx'
 
 export default function Insumos({ market }) {
   const [data, setData] = useState(null)
@@ -42,6 +43,18 @@ export default function Insumos({ market }) {
   return (
     <div>
       <h2>Insumos · superficie de vol implicita (simulada)</h2>
+      <Doc title="Sobre · Etapa 1: Insumos">
+        <p>
+          Ponto de partida do pipe: a superfície de <b>volatilidade implícita</b> de mercado
+          para USDBRL. Nesta primeira versão os dados são <b>simulados</b> de forma
+          determinística (seed), com nível ATM, <i>skew</i> e curvatura realistas por tenor.
+        </p>
+        <p>
+          A superfície é expressa em log-moneyness <b>k = ln(K/F)</b> versus prazo <b>T</b>.
+          Ela alimenta a interpolação (etapa 3) e, daí, a vol local de Dupire (etapa 4).
+          A estrutura a termo ATM mostra como a vol cresce com o prazo.
+        </p>
+      </Doc>
       <div className="metrics">
         <Metric label="Spot" value={market.spot.toFixed(4)} />
         <Metric label="rd (BRL)" value={`${(market.rd * 100).toFixed(2)}%`} />
