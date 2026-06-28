@@ -1,4 +1,42 @@
-export default function Home({ highlightBlock }) {
+const STAGES = [
+  {
+    step: 1,
+    id: 'dados',
+    title: 'Coleta de Dados',
+    icon: '📊',
+    description: 'Fundos, séries históricas e ativos',
+  },
+  {
+    step: 2,
+    id: 'processamento',
+    title: 'Processamento de Dados',
+    icon: '⚙️',
+    description: 'Limpeza, normalização, estatísticos',
+  },
+  {
+    step: 3,
+    id: 'sinais',
+    title: 'Geração de Inteligências',
+    icon: '🧠',
+    description: 'Precificação, análise CVM, sinais',
+  },
+  {
+    step: 4,
+    id: 'execucao',
+    title: 'Execução',
+    icon: '🚀',
+    description: 'Implementação de trades',
+  },
+  {
+    step: 5,
+    id: 'avaliacao',
+    title: 'Avaliação',
+    icon: '📈',
+    description: 'Performance, risco, retorno',
+  },
+]
+
+export default function Home({ highlightBlock, onNavigate }) {
   return (
     <div className="home-compact">
       <section className="hero-compact">
@@ -6,64 +44,36 @@ export default function Home({ highlightBlock }) {
         <p style={{ fontSize: '0.85rem', margin: '4px 0' }}>Fluxo: Dados → Processamento → Estratégia → Execução → Avaliação</p>
       </section>
 
-      <section className="workflow-compact">
-        <FlowBlock
-          step={1}
-          id="dados"
-          title="Coleta de Dados"
-          icon="📊"
-          description="Fundos, séries históricas e ativos"
-          isHighlighted={highlightBlock === 'dados'}
-        />
-
-        <FlowBlock
-          step={2}
-          id="processamento"
-          title="Processamento de Dados"
-          icon="⚙️"
-          description="Limpeza, normalização, estatísticos"
-          isHighlighted={highlightBlock === 'processamento'}
-        />
-
-        <FlowBlock
-          step={3}
-          id="sinais"
-          title="Geração de Inteligências"
-          icon="🧠"
-          description="Precificação, análise CVM, sinais"
-          isHighlighted={highlightBlock === 'sinais'}
-        />
-
-        <FlowBlock
-          step={4}
-          id="execucao"
-          title="Execução"
-          icon="🚀"
-          description="Implementação de trades"
-          isHighlighted={highlightBlock === 'execucao'}
-        />
-
-        <FlowBlock
-          step={5}
-          id="avaliacao"
-          title="Avaliação"
-          icon="📈"
-          description="Performance, risco, retorno"
-          isHighlighted={highlightBlock === 'avaliacao'}
-        />
+      <section className="stage-grid">
+        {STAGES.map((stage) => (
+          <StageBlock
+            key={stage.id}
+            {...stage}
+            isHighlighted={highlightBlock === stage.id}
+            onNavigate={onNavigate}
+          />
+        ))}
       </section>
     </div>
   )
 }
 
-function FlowBlock({ step, id, title, icon, description, isHighlighted }) {
+function StageBlock({ step, id, title, icon, description, isHighlighted, onNavigate }) {
   return (
-    <div className={`flow-block-compact ${isHighlighted ? 'highlighted' : ''}`} style={{ padding: '8px' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px' }}>
-        <span style={{ fontSize: '0.75rem', fontWeight: 'bold', minWidth: '20px' }}>{step}</span>
-        <h4 style={{ margin: 0, fontSize: '0.9rem' }}>{icon} {title}</h4>
+    <div className={`stage-block ${isHighlighted ? 'highlighted' : ''}`}>
+      <div className="stage-header">
+        <span className="stage-step">{step}</span>
+        <span className="stage-icon">{icon}</span>
+        <h4 className="stage-title">{title}</h4>
       </div>
-      <p style={{ margin: 0, fontSize: '0.75rem', color: '#666' }}>{description}</p>
+      <p className="stage-description">{description}</p>
+      <button
+        type="button"
+        className="stage-button"
+        onClick={() => onNavigate && onNavigate(id)}
+      >
+        Acessar →
+      </button>
     </div>
   )
 }

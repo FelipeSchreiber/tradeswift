@@ -1,15 +1,12 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import Insumos from './components/Insumos.jsx'
 import Interpolacao from './components/Interpolacao.jsx'
 import LocalVol from './components/LocalVol.jsx'
 import HedgeFunds from './components/HedgeFunds.jsx'
 import Home from './components/Home.jsx'
-
-const TABS = [
-  { id: 'home', label: '🏠 Home' },
-  { id: 'estrategias', label: '🎯 Pesquisa de Estratégias', submenu: true },
-  { id: 'hedge', label: '📊 Avaliação' }
-]
+import Dados from './components/Dados.jsx'
+import Processamento from './components/Processamento.jsx'
+import Execucao from './components/Execucao.jsx'
 
 const ESTRATEGIA_TABS = [
   { id: 'insumos', label: '🧮 Insumos' },
@@ -33,20 +30,64 @@ const FLOW_BLOCKS = [
   { id: 'avaliacao', label: 'Avaliação', icon: '📈' }
 ]
 
+// Destino de cada bloco do fluxo ao ser clicado (Home ou header)
+const BLOCK_TO_TAB = {
+  dados: 'dados',
+  processamento: 'processamento',
+  sinais: 'estrategias',
+  execucao: 'execucao',
+  avaliacao: 'hedge'
+}
+
+// URL de cada aba — clicar em Sinais leva o endpoint a /sinais, etc.
+const TAB_TO_PATH = {
+  home: '/',
+  dados: '/dados',
+  processamento: '/processamento',
+  estrategias: '/sinais',
+  execucao: '/execucao',
+  hedge: '/avaliacao'
+}
+
+const PATH_TO_TAB = Object.fromEntries(
+  Object.entries(TAB_TO_PATH).map(([t, p]) => [p, t])
+)
+
+const tabFromPath = () => PATH_TO_TAB[window.location.pathname] ?? 'home'
+
 export default function App() {
   const [market, setMarket] = useState(DEFAULT_MARKET)
-  const [tab, setTab] = useState('home')
+  const [tab, setTab] = useState(tabFromPath)
   const [subTab, setSubTab] = useState('insumos')
+  const [dark, setDark] = useState(false)
+
+  useEffect(() => {
+    document.body.classList.toggle('dark', dark)
+  }, [dark])
+
+  // Sincroniza o tab com os botões voltar/avançar do navegador
+  useEffect(() => {
+    const onPopState = () => setTab(tabFromPath())
+    window.addEventListener('popstate', onPopState)
+    return () => window.removeEventListener('popstate', onPopState)
+  }, [])
+
+  const goToTab = (nextTab) => {
+    setTab(nextTab)
+    const path = TAB_TO_PATH[nextTab] ?? '/'
+    if (path !== window.location.pathname) {
+      window.history.pushState({}, '', path)
+    }
+  }
 
   const navigateToBlock = (blockId) => {
-    setTab('home')
-    setSubTab(blockId)
+    goToTab(BLOCK_TO_TAB[blockId] ?? 'home')
   }
 
   return (
     <div className="app">
       <header className="header">
-        <button className="logo" onClick={() => setTab('home')}>TradeSwift</button>
+        <button className="logo" onClick={() => goToTab('home')}>TradeSwift</button>
         <div className="header-blocks">
           {FLOW_BLOCKS.map((block) => (
             <button
@@ -60,17 +101,13 @@ export default function App() {
             </button>
           ))}
         </div>
-        <nav className="tabs">
-          {TABS.filter(t => t.id !== 'home').map((t) => (
-            <button
-              key={t.id}
-              className={tab === t.id ? 'tab active' : 'tab'}
-              onClick={() => setTab(t.id)}
-            >
-              {t.label}
-            </button>
-          ))}
-        </nav>
+        <button
+          className="theme-toggle"
+          onClick={() => setDark((d) => !d)}
+          title={dark ? 'Tema claro' : 'Tema escuro'}
+        >
+          {dark ? '☀️ Claro' : '🌙 Escuro'}
+        </button>
       </header>
       <main className="content">
 
@@ -88,8 +125,8 @@ export default function App() {
           </nav>
         )}
 
-        <section className="panel" onClick={() => tab !== 'home' && setSubTab('insumos')}>
-          {tab === 'home' && <Home highlightBlock={subTab} />}
+        <section className="panel">
+          {tab === 'home' && <Home highlightBlock={subTab} onNavigate={navigateToBlock} />}
           {tab === 'estrategias' && (
             <>
               {subTab === 'insumos' && <Insumos market={market} />}
@@ -97,6 +134,9 @@ export default function App() {
               {subTab === 'lv' && <LocalVol market={market} />}
             </>
           )}
+          {tab === 'dados' && <Dados />}
+          {tab === 'processamento' && <Processamento />}
+          {tab === 'execucao' && <Execucao />}
           {tab === 'hedge' && <HedgeFunds />}
         </section>
       </main>
