@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import CalculadoraOpcoes from './components/CalculadoraOpcoes.jsx'
+import CalculadoraOpcoes, { TABS as CALC_TABS_LIST } from './components/CalculadoraOpcoes.jsx'
 import HedgeFunds from './components/HedgeFunds.jsx'
 import Home from './components/Home.jsx'
 import Sinais from './components/Sinais.jsx'
@@ -269,6 +269,39 @@ export default function App() {
               key={t.id}
               className={evalType === t.id ? 'header-block active' : 'header-block'}
               onClick={() => goToEvalType(t.id)}
+            >
+              {t.label}
+            </button>
+          ))}
+        </nav>
+      )}
+
+      {/* Barra de seleção de Sinais — Calculadora Derivativos | Hedge Fund */}
+      {tab === 'estrategias' && (
+        <nav className="subheader">
+          <button
+            className={sinaisView === 'calculadora_opcoes' ? 'header-block active' : 'header-block'}
+            onClick={() => goToSinaisView('calculadora_opcoes')}
+          >
+            🧮 Calculadora Derivativos
+          </button>
+          <button
+            className={sinaisView === 'hedge' ? 'header-block active' : 'header-block'}
+            onClick={() => goToSinaisView('hedge')}
+          >
+            📊 Hedge Fund Industry
+          </button>
+        </nav>
+      )}
+
+      {/* 2ª barra — etapas 0–7 da Calculadora de Opções */}
+      {tab === 'estrategias' && sinaisView === 'calculadora_opcoes' && (
+        <nav className="subheader subheader-2">
+          {CALC_TABS_LIST.map((t) => (
+            <button
+              key={t.id}
+              className={calc.tab === t.id ? 'header-block active' : 'header-block'}
+              onClick={() => goToCalc(t.id)}
             >
               {t.label}
             </button>

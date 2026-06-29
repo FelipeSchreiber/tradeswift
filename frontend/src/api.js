@@ -30,7 +30,16 @@ export const api = {
     post('/api/price', { market, option, style, T, K, n_paths, method }),
   greeks: (market, option, style, T, K, method) =>
     post('/api/greeks', { market, option, style, T, K, method }),
-  binanceOptionsChain: () => get('/api/binance/options/chain'),
+  binanceOptionsChain: (underlying = 'BTCUSDT') =>
+    get(`/api/binance/options/chain?underlying=${underlying}`),
+  binanceObservedSurface: (underlying = 'BTCUSDT') =>
+    get(`/api/binance/options/surface?underlying=${underlying}`),
+  binanceOptionsFit: (underlying = 'BTCUSDT', method = 'poly') =>
+    get(`/api/binance/options/fit?underlying=${underlying}&method=${method}`),
+  binanceLocalvolSurface: (underlying, method) =>
+    post('/api/binance/localvol/surface', { underlying, method }),
+  binanceSimulate: (underlying, method, T, n_paths, n_keep) =>
+    post('/api/binance/simulate', { underlying, method, T, n_paths, n_keep }),
   binanceStatus: () => get('/api/binance/status'),
   evaluationStrategies: () => get('/api/evaluation/strategies'),
   evaluateStrategy: (strategy) => post('/api/evaluation/evaluate', strategy),

@@ -9,23 +9,28 @@ const METHOD_LABELS = {
 }
 
 // Aba 4 — vol local de Dupire derivada da interpolação escolhida.
-export default function LocalVol({ market }) {
-  const [method, setMethod] = useState('svi')
+export default function LocalVol({
+  market, ds = { source: 'sim', underlying: 'BTCUSDT' }, method = 'svi', setMethod,
+}) {
   const [surf, setSurf] = useState(null)
   const [err, setErr] = useState(null)
   const [loading, setLoading] = useState(false)
+
+  const binance = ds.source === 'binance'
 
   useEffect(() => {
     let alive = true
     setLoading(true)
     setErr(null)
-    api
-      .localvolSurface(market, method)
+    const req = binance
+      ? api.binanceLocalvolSurface(ds.underlying, method)
+      : api.localvolSurface(market, method)
+    req
       .then((d) => alive && setSurf(d))
       .catch((e) => alive && setErr(e.message))
       .finally(() => alive && setLoading(false))
     return () => { alive = false }
-  }, [market, method])
+  }, [market, method, binance, ds.underlying])
 
   if (err) return <div className="error">Erro: {err}</div>
 
@@ -36,7 +41,7 @@ export default function LocalVol({ market }) {
       <div className="toolbar">
         <label className="field inline">
           <span>Interpolação base</span>
-          <select value={method} onChange={(e) => setMethod(e.target.value)}>
+          <select value={method} onChange={(e) => setMethod && setMethod(e.target.value)}>
             {METHOD_ORDER.map((m) => (
               <option key={m} value={m}>{METHOD_LABELS[m]}</option>
             ))}

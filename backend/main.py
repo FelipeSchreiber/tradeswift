@@ -21,7 +21,7 @@ from pydantic import BaseModel, Field
 from fastapi import HTTPException
 
 from backend import hedge_funds
-from src import binance_data, interpolation, sabr, strategy_eval, svi
+from src import binance_data, binance_surface, interpolation, sabr, strategy_eval, svi
 from src.black_scholes import (
     forward,
     gk_delta,
@@ -379,3 +379,98 @@ def binance_options_chain(underlying: str = "BTCUSDT", n_expiries: int = 5, n_st
 def binance_status():
     """Status dos serviços da Binance (Spot, Options, System)."""
     return binance_data.service_status()
+
+
+# --------------------------------------------------------------------------- #
+# Pipe da Calculadora alimentado por dados REAIS da Binance (etapas 1–5)
+# --------------------------------------------------------------------------- #
+class BinanceSurfaceIn(BaseModel):
+    underlying: str = "BTCUSDT"
+    method: str = "poly"
+
+
+class BinanceSimulateIn(BinanceSurfaceIn):
+    T: float = 0.25
+    n_paths: int = 20000
+    n_keep: int = 80
+
+
+def _binance_surface(underlying: str):
+    surf = binance_surface.observed_surface(underlying)
+    if surf["df"].empty:
+        raise HTTPException(status_code=502, detail="Binance: sem cotações de opções válidas")
+    return surf
+
+
+def _build_lv_binance(underlying: str, method: str):
+    surf = _binance_surface(underlying)
+    method = method if method in interpolation.METHODS else "poly"
+    lv = LocalVolSurface.from_surface(surf["df"], method, surf["spot"], 0.0, 0.0)
+    return surf, method, lv
+
+
+@app.get("/api/binance/options/surface")
+def binance_options_surface(underlying: str = "BTCUSDT"):
+    """Etapa 2 — superfície de IV observada (inversão BS dos mids reais)."""
+    try:
+        surf = _binance_surface(underlying)
+    except HTTPException:
+        raise
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(status_code=502, detail=f"Binance EAPI: {e}")
+    return {
+        "underlying": surf["underlying"], "spot": surf["spot"],
+        "ks": surf["ks"], "Ts": surf["Ts"], "z": surf["z"],
+        "tenors": surf["tenors"], "points": surf["points"],
+    }
+
+
+@app.get("/api/binance/options/fit")
+def binance_options_fit(underlying: str = "BTCUSDT", method: str = "poly"):
+    """Etapa 3 — ajuste do smile + pontos de delta 10/25/50/75/90 por vencimento."""
+    try:
+        surf = _binance_surface(underlying)
+    except HTTPException:
+        raise
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(status_code=502, detail=f"Binance EAPI: {e}")
+    method = method if method in interpolation.METHODS else "poly"
+    return binance_surface.delta_grid_fit(surf, method=method)
+
+
+@app.post("/api/binance/localvol/surface")
+def binance_localvol_surface(inp: BinanceSurfaceIn):
+    """Etapa 4 — vol local de Dupire sobre a superfície observada real."""
+    try:
+        surf, method, lv = _build_lv_binance(inp.underlying, inp.method)
+    except HTTPException:
+        raise
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(status_code=502, detail=f"Binance EAPI: {e}")
+    kmin = min(surf["ks"]); kmax = max(surf["ks"])
+    Ts = surf["Ts"]
+    k_grid = np.linspace(kmin, kmax, 41)
+    T_grid = np.linspace(min(Ts), max(Ts), 30)
+    local = [[float(lv.local_vol(kk, TT)) for kk in k_grid] for TT in T_grid]
+    implied = [[float(lv.implied_vol(kk, TT)) for kk in k_grid] for TT in T_grid]
+    return {
+        "method": method,
+        "ks": [float(x) for x in k_grid],
+        "Ts": [float(x) for x in T_grid],
+        "local": local, "implied": implied,
+    }
+
+
+@app.post("/api/binance/simulate")
+def binance_simulate(inp: BinanceSimulateIn):
+    """Etapa 5 — Monte Carlo sob vol local derivada dos dados reais."""
+    try:
+        _, method, lv = _build_lv_binance(inp.underlying, inp.method)
+    except HTTPException:
+        raise
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(status_code=502, detail=f"Binance EAPI: {e}")
+    res = lv.mc_paths(inp.T, n_paths=int(inp.n_paths), n_keep=int(inp.n_keep))
+    res["method"] = method
+    res["T"] = float(inp.T)
+    return res

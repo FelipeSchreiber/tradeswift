@@ -4,18 +4,21 @@ import Plot from './Plot.jsx'
 
 // Aba 2 — preços de opções observados → superfície de vol implícita por inversão
 // de Black-Scholes / Garman-Kohlhagen.
-export default function CalculoVol({ market }) {
+export default function CalculoVol({ market, ds = { source: 'sim', underlying: 'BTCUSDT' } }) {
   const [data, setData] = useState(null)
   const [err, setErr] = useState(null)
   const [loading, setLoading] = useState(false)
   const [tenor, setTenor] = useState(null)
 
+  const binance = ds.source === 'binance'
+
   useEffect(() => {
     let alive = true
     setLoading(true)
     setErr(null)
-    api
-      .observedVol(market)
+    setTenor(null)
+    const req = binance ? api.binanceObservedSurface(ds.underlying) : api.observedVol(market)
+    req
       .then((d) => {
         if (!alive) return
         setData(d)
@@ -24,7 +27,7 @@ export default function CalculoVol({ market }) {
       .catch((e) => alive && setErr(e.message))
       .finally(() => alive && setLoading(false))
     return () => { alive = false }
-  }, [market])
+  }, [market, binance, ds.underlying])
 
   if (err) return <div className="error">Erro: {err}</div>
 
@@ -40,7 +43,10 @@ export default function CalculoVol({ market }) {
 
   return (
     <div>
-      <h2>Cálculo de vol · superfície observada (Black-Scholes)</h2>
+      <h2>
+        Cálculo de vol · superfície observada (Black-Scholes)
+        {binance && <span className="muted small"> · Binance {ds.underlying}</span>}
+      </h2>
 
       {loading || !data ? (
         <div className="muted">Calculando superfície observada…</div>

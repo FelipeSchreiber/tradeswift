@@ -9,19 +9,24 @@ const METHOD_LABELS = {
 }
 
 // Aba 5 — simulação de Monte Carlo sob vol local: paths + densidade no vencimento.
-export default function Simulacao({ market }) {
-  const [method, setMethod] = useState('svi')
+export default function Simulacao({
+  market, ds = { source: 'sim', underlying: 'BTCUSDT' }, method = 'svi', setMethod,
+}) {
   const [T, setT] = useState(0.5)
   const [nPaths, setNPaths] = useState(20000)
   const [data, setData] = useState(null)
   const [err, setErr] = useState(null)
   const [loading, setLoading] = useState(false)
 
+  const binance = ds.source === 'binance'
+
   const run = async () => {
     setLoading(true)
     setErr(null)
     try {
-      const d = await api.simulate(market, method, T, nPaths, 80)
+      const d = binance
+        ? await api.binanceSimulate(ds.underlying, method, T, nPaths, 80)
+        : await api.simulate(market, method, T, nPaths, 80)
       setData(d)
     } catch (e) {
       setErr(e.message)
@@ -45,7 +50,7 @@ export default function Simulacao({ market }) {
       <div className="toolbar">
         <label className="field inline">
           <span>Interpolação</span>
-          <select value={method} onChange={(e) => setMethod(e.target.value)}>
+          <select value={method} onChange={(e) => setMethod && setMethod(e.target.value)}>
             {METHOD_ORDER.map((m) => <option key={m} value={m}>{METHOD_LABELS[m]}</option>)}
           </select>
         </label>

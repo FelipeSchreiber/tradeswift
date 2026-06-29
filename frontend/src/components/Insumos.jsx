@@ -1,8 +1,27 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api.js'
 import Plot from './Plot.jsx'
+import OptionsChain from './OptionsChain.jsx'
 
-export default function Insumos({ market }) {
+export default function Insumos({ market, ds = { source: 'sim', underlying: 'BTCUSDT' } }) {
+  // Modo Binance: os insumos são os PREÇOS reais (cadeia de opções), sem
+  // superfície — a superfície de vol é construída na etapa 2 (Cálculo de vol).
+  if (ds.source === 'binance') {
+    return (
+      <div>
+        <h2>Insumos · preços de opções observados (Binance ao vivo)</h2>
+        <p className="muted">
+          Cadeia de opções (bid/mid/ask) por vencimento — insumo bruto do pipe.
+          A superfície de volatilidade é reconstruída na etapa 2.
+        </p>
+        <OptionsChain underlying={ds.underlying} />
+      </div>
+    )
+  }
+  return <InsumosSimulado market={market} />
+}
+
+function InsumosSimulado({ market }) {
   const [data, setData] = useState(null)
   const [err, setErr] = useState(null)
   const [loading, setLoading] = useState(false)
