@@ -88,19 +88,16 @@ def simulate_strategies(seed: int = 7, n: int = 756) -> list[dict]:
     return out
 
 
-def evaluate_strategy(returns_table, freq: int = TRADING_DAYS, n_bins: int = 50) -> dict:
-    """Avalia uma tabela genérica de retornos (lista de {date, return}).
+def compute_metrics(returns, freq: int = TRADING_DAYS) -> dict | None:
+    """Bloco de métricas de performance/risco para um vetor de retornos.
 
-    Retorna séries (equity, drawdown, retornos), o histograma da distribuição e
-    um bloco de métricas de performance/risco.
+    Função genérica e reutilizável: a avaliação total, a por ano e qualquer
+    recorte por período chamam esta mesma função sobre o subconjunto filtrado.
     """
-    df = pd.DataFrame(returns_table)
-    if df.empty:
-        raise ValueError("tabela de retornos vazia")
-    df = df.sort_values("date")
-    dates = df["date"].astype(str).tolist()
-    r = df["return"].to_numpy(dtype=float)
+    r = np.asarray(returns, dtype=float)
     n = len(r)
+    if n == 0:
+        return None
 
     equity = np.cumprod(1.0 + r)
     running_max = np.maximum.accumulate(equity)
@@ -112,6 +109,72 @@ def evaluate_strategy(returns_table, freq: int = TRADING_DAYS, n_bins: int = 50)
     downside = r[r < 0]
     dvol = float(downside.std(ddof=1) * np.sqrt(freq)) if downside.size > 1 else 0.0
     sortino = float(ann_return / dvol) if dvol > 0 else 0.0
+
+    return {
+        "n": int(n),
+        "total_return": float(equity[-1] - 1.0),
+        "ann_return": ann_return,
+        "ann_vol": ann_vol,
+        "sharpe": sharpe,
+        "sortino": sortino,
+        "max_drawdown": float(drawdown.min()),
+        "hit_ratio": float((r > 0).mean()),
+        "skew": float(skew(r)) if n > 2 else 0.0,
+        "kurtosis": float(kurtosis(r)) if n > 3 else 0.0,
+        "best": float(r.max()),
+        "worst": float(r.min()),
+        "mean_daily": float(r.mean()),
+        "vol_daily": float(r.std(ddof=1)) if n > 1 else 0.0,
+    }
+
+
+def _to_frame(returns_table) -> pd.DataFrame:
+    df = pd.DataFrame(returns_table)
+    if df.empty:
+        raise ValueError("tabela de retornos vazia")
+    df = df.sort_values("date").reset_index(drop=True)
+    df["date"] = pd.to_datetime(df["date"])
+    return df
+
+
+def metrics_by_period(returns_table, freq: int = TRADING_DAYS, by: str = "year") -> list[dict]:
+    """Métricas por período (default: por ano) + linha final 'Total'.
+
+    Cada período é um recorte filtrado da amostra e reusa :func:`compute_metrics`.
+    """
+    df = _to_frame(returns_table)
+    key = df["date"].dt.year if by == "year" else df["date"].dt.to_period(by).astype(str)
+    rows = []
+    for period, g in df.groupby(key):
+        m = compute_metrics(g["return"].to_numpy(dtype=float), freq)
+        rows.append({"period": str(int(period)) if by == "year" else str(period), "metrics": m})
+    rows.append({"period": "Total", "metrics": compute_metrics(df["return"].to_numpy(float), freq)})
+    return rows
+
+
+def metrics_for_range(returns_table, start=None, end=None, freq: int = TRADING_DAYS) -> dict | None:
+    """Métricas de um recorte por intervalo de datas [start, end], reusando compute_metrics."""
+    df = _to_frame(returns_table)
+    if start is not None:
+        df = df[df["date"] >= pd.to_datetime(start)]
+    if end is not None:
+        df = df[df["date"] <= pd.to_datetime(end)]
+    return compute_metrics(df["return"].to_numpy(dtype=float), freq)
+
+
+def evaluate_strategy(returns_table, freq: int = TRADING_DAYS, n_bins: int = 50) -> dict:
+    """Avalia uma tabela genérica de retornos (lista de {date, return}).
+
+    Retorna séries (equity, drawdown, retornos), o histograma da distribuição,
+    o bloco de métricas da amostra inteira e a tabela de métricas por ano (+ total).
+    """
+    df = _to_frame(returns_table)
+    dates = df["date"].dt.strftime("%Y-%m-%d").tolist()
+    r = df["return"].to_numpy(dtype=float)
+
+    equity = np.cumprod(1.0 + r)
+    running_max = np.maximum.accumulate(equity)
+    drawdown = equity / running_max - 1.0
 
     counts, edges = np.histogram(r, bins=n_bins, density=True)
     centers = 0.5 * (edges[:-1] + edges[1:])
@@ -125,20 +188,6 @@ def evaluate_strategy(returns_table, freq: int = TRADING_DAYS, n_bins: int = 50)
             "x": [float(c) for c in centers],
             "density": [float(c) for c in counts],
         },
-        "metrics": {
-            "n": int(n),
-            "total_return": float(equity[-1] - 1.0),
-            "ann_return": ann_return,
-            "ann_vol": ann_vol,
-            "sharpe": sharpe,
-            "sortino": sortino,
-            "max_drawdown": float(drawdown.min()),
-            "hit_ratio": float((r > 0).mean()),
-            "skew": float(skew(r)) if n > 2 else 0.0,
-            "kurtosis": float(kurtosis(r)) if n > 3 else 0.0,
-            "best": float(r.max()),
-            "worst": float(r.min()),
-            "mean_daily": float(r.mean()),
-            "vol_daily": float(r.std(ddof=1)) if n > 1 else 0.0,
-        },
+        "metrics": compute_metrics(r, freq),
+        "by_period": metrics_by_period(returns_table, freq=freq, by="year"),
     }

@@ -18,8 +18,10 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
+from fastapi import HTTPException
+
 from backend import hedge_funds
-from src import interpolation, sabr, strategy_eval, svi
+from src import binance_data, interpolation, sabr, strategy_eval, svi
 from src.black_scholes import (
     forward,
     gk_delta,
@@ -359,3 +361,21 @@ def evaluation_evaluate(inp: EvaluateIn):
     res = strategy_eval.evaluate_strategy(table)
     res["name"] = inp.name
     return res
+
+
+# --------------------------------------------------------------------------- #
+# Proxy de opções da Binance (market data público, sem autenticação)
+# --------------------------------------------------------------------------- #
+@app.get("/api/binance/options/chain")
+def binance_options_chain(underlying: str = "BTCUSDT", n_expiries: int = 5, n_strikes: int = 5):
+    """Cadeia de opções: por vencimento, n_strikes abaixo/acima do spot (bid/ask/mid)."""
+    try:
+        return binance_data.options_chain(underlying, n_expiries, n_strikes)
+    except Exception as e:  # noqa: BLE001 — repassa falha da Binance como 502
+        raise HTTPException(status_code=502, detail=f"Binance EAPI: {e}")
+
+
+@app.get("/api/binance/status")
+def binance_status():
+    """Status dos serviços da Binance (Spot, Options, System)."""
+    return binance_data.service_status()

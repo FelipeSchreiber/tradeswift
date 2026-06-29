@@ -2,14 +2,14 @@ const STAGES = [
   {
     step: 1,
     id: 'dados',
-    title: 'Coleta de Dados',
+    title: 'Get Data',
     icon: '📊',
     description: 'Fundos, séries históricas e ativos',
   },
   {
     step: 2,
     id: 'processamento',
-    title: 'Processamento de Dados',
+    title: 'Data Process',
     icon: '⚙️',
     description: 'Limpeza, normalização, estatísticos',
   },
@@ -48,7 +48,7 @@ export default function Home({ highlightBlock, onNavigate }) {
     <div className="home-compact">
       <section className="hero-compact">
         <h1 style={{ fontSize: '1.5rem', margin: '8px 0' }}>TradeSwift Intelligence</h1>
-        <p style={{ fontSize: '0.85rem', margin: '4px 0' }}>Fluxo: Dados → Processamento → Estratégia → Backtest → Execução → Avaliação</p>
+        <p style={{ fontSize: '0.85rem', margin: '4px 0' }}>Fluxo: Get Data → Data Process → Estratégia → Backtest → Execução → Avaliação</p>
       </section>
 
       <section className="stage-grid">

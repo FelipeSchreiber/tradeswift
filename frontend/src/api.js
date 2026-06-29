@@ -30,6 +30,8 @@ export const api = {
     post('/api/price', { market, option, style, T, K, n_paths, method }),
   greeks: (market, option, style, T, K, method) =>
     post('/api/greeks', { market, option, style, T, K, method }),
+  binanceOptionsChain: () => get('/api/binance/options/chain'),
+  binanceStatus: () => get('/api/binance/status'),
   evaluationStrategies: () => get('/api/evaluation/strategies'),
   evaluateStrategy: (strategy) => post('/api/evaluation/evaluate', strategy),
   hedgeFundTable: () => get('/api/hedge-funds/fund-table'),

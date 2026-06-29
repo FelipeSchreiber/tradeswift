@@ -18,13 +18,50 @@ const DEFAULT_MARKET = {
 }
 
 const FLOW_BLOCKS = [
-  { id: 'dados', label: 'Dados', icon: '📊' },
-  { id: 'processamento', label: 'Processamento', icon: '⚙️' },
+  { id: 'dados', label: 'Get Data', icon: '📊' },
+  { id: 'processamento', label: 'Data Process', icon: '⚙️' },
   { id: 'sinais', label: 'Sinais', icon: '🧠' },
   { id: 'backtest', label: 'Backtest', icon: '🔁' },
   { id: 'execucao', label: 'Execução', icon: '🚀' },
   { id: 'avaliacao', label: 'Avaliação', icon: '📈' }
 ]
+
+// Tipos de avaliação exibidos na barra abaixo do header (somente em /avaliacao)
+const AVALIACAO_TYPES = [
+  { id: 'one', label: '1 Estratégia' },
+  { id: 'two', label: '2 Estratégias' },
+  { id: 'period', label: 'Período' },
+  { id: 'sobre', label: 'Sobre' }
+]
+
+// Slug de cada tipo de avaliação na URL: /avaliacao/<slug>
+const EVAL_TYPE_TO_SLUG = {
+  one: '1_estrategia',
+  two: '2_estrategias',
+  period: 'periodo',
+  sobre: 'sobre'
+}
+const SLUG_TO_EVAL_TYPE = Object.fromEntries(
+  Object.entries(EVAL_TYPE_TO_SLUG).map(([t, s]) => [s, t])
+)
+
+// Tipos de dados exibidos na barra abaixo do header (somente em /dados)
+const DADOS_TYPES = [
+  { id: 'history', label: 'Market Data History' },
+  { id: 'stream', label: 'Market Data Stream' }
+]
+const DADOS_TYPE_TO_SLUG = { history: 'market_data_history', stream: 'market_data_stream' }
+const SLUG_TO_DADOS_TYPE = Object.fromEntries(
+  Object.entries(DADOS_TYPE_TO_SLUG).map(([t, s]) => [s, t])
+)
+
+// Sub-views de Market Data Stream: /dados/market_data_stream/<view>
+const DADOS_STREAM_VIEWS = [
+  { id: 'price', label: 'Price data' },
+  { id: 'options', label: 'Options data' },
+  { id: 'status', label: 'Status Page' }
+]
+const STREAM_VIEW_IDS = DADOS_STREAM_VIEWS.map((v) => v.id)
 
 // Destino de cada bloco do fluxo ao ser clicado (Home ou header)
 const BLOCK_TO_TAB = {
@@ -72,23 +109,36 @@ const DEFAULT_CALC = { tab: 'sobre', sobre: false }
 const calcPath = ({ tab, sobre }) =>
   `${CALC_BASE}/${tab}${sobre ? '/sobre' : ''}`
 
-// Lê a rota atual e devolve { tab, sinaisView, calc }
+// Lê a rota atual e devolve { tab, sinaisView, calc, evalType }
 const routeFromPath = () => {
   const path = window.location.pathname
+  const base = { sinaisView: 'hub', calc: DEFAULT_CALC, evalType: 'one', dadosType: 'history', dadosView: 'price' }
   // Compatibilidade com o link antigo /sinais/calculadora
   if (path === '/sinais/calculadora') {
-    return { tab: 'estrategias', sinaisView: 'calculadora_opcoes', calc: DEFAULT_CALC }
+    return { ...base, tab: 'estrategias', sinaisView: 'calculadora_opcoes' }
   }
   if (path === CALC_BASE || path.startsWith(CALC_BASE + '/')) {
     const rest = path.slice(CALC_BASE.length).split('/').filter(Boolean)
     const tab = CALC_TABS.includes(rest[0]) ? rest[0] : 'sobre'
     const sobre = rest[1] === 'sobre' && tab !== 'sobre'
-    return { tab: 'estrategias', sinaisView: 'calculadora_opcoes', calc: { tab, sobre } }
+    return { ...base, tab: 'estrategias', sinaisView: 'calculadora_opcoes', calc: { tab, sobre } }
+  }
+  // Tipos de avaliação: /avaliacao/<slug>
+  if (path === '/avaliacao' || path.startsWith('/avaliacao/')) {
+    const rest = path.slice('/avaliacao'.length).split('/').filter(Boolean)
+    return { ...base, tab: 'avaliacao', evalType: SLUG_TO_EVAL_TYPE[rest[0]] ?? 'one' }
+  }
+  // Tipos de dados: /dados/<slug>[/<view>]
+  if (path === '/dados' || path.startsWith('/dados/')) {
+    const rest = path.slice('/dados'.length).split('/').filter(Boolean)
+    const dadosType = SLUG_TO_DADOS_TYPE[rest[0]] ?? 'history'
+    const dadosView = STREAM_VIEW_IDS.includes(rest[1]) ? rest[1] : 'price'
+    return { ...base, tab: 'dados', dadosType, dadosView }
   }
   if (path in PATH_TO_SINAIS_VIEW) {
-    return { tab: 'estrategias', sinaisView: PATH_TO_SINAIS_VIEW[path], calc: DEFAULT_CALC }
+    return { ...base, tab: 'estrategias', sinaisView: PATH_TO_SINAIS_VIEW[path] }
   }
-  return { tab: PATH_TO_TAB[path] ?? 'home', sinaisView: 'hub', calc: DEFAULT_CALC }
+  return { ...base, tab: PATH_TO_TAB[path] ?? 'home' }
 }
 
 export default function App() {
@@ -97,7 +147,10 @@ export default function App() {
   const [tab, setTab] = useState(initialRoute.tab)
   const [sinaisView, setSinaisView] = useState(initialRoute.sinaisView)
   const [calc, setCalc] = useState(initialRoute.calc)
-  const [dark, setDark] = useState(false)
+  const [evalType, setEvalType] = useState(initialRoute.evalType)
+  const [dadosType, setDadosType] = useState(initialRoute.dadosType)
+  const [dadosView, setDadosView] = useState(initialRoute.dadosView)
+  const [dark, setDark] = useState(true)
 
   useEffect(() => {
     document.body.classList.toggle('dark', dark)
@@ -110,6 +163,9 @@ export default function App() {
       setTab(r.tab)
       setSinaisView(r.sinaisView)
       setCalc(r.calc)
+      setEvalType(r.evalType)
+      setDadosType(r.dadosType)
+      setDadosView(r.dadosView)
     }
     window.addEventListener('popstate', onPopState)
     return () => window.removeEventListener('popstate', onPopState)
@@ -152,6 +208,33 @@ export default function App() {
     goToTab(BLOCK_TO_TAB[blockId] ?? 'home')
   }
 
+  // Seleciona o tipo de avaliação e reflete no endpoint (/avaliacao/<slug>)
+  const goToEvalType = (type) => {
+    setTab('avaliacao')
+    setEvalType(type)
+    pushPath(`/avaliacao/${EVAL_TYPE_TO_SLUG[type]}`)
+  }
+
+  // Seleciona o tipo de dados e reflete no endpoint (/dados/<slug>[/<view>])
+  const goToDadosType = (type) => {
+    setTab('dados')
+    setDadosType(type)
+    if (type === 'stream') {
+      setDadosView('price')
+      pushPath('/dados/market_data_stream/price')
+    } else {
+      pushPath(`/dados/${DADOS_TYPE_TO_SLUG[type]}`)
+    }
+  }
+
+  // Seleciona a sub-view do stream (/dados/market_data_stream/<view>)
+  const goToDadosView = (view) => {
+    setTab('dados')
+    setDadosType('stream')
+    setDadosView(view)
+    pushPath(`/dados/market_data_stream/${view}`)
+  }
+
   return (
     <div className="app">
       <header className="header">
@@ -160,7 +243,7 @@ export default function App() {
           {FLOW_BLOCKS.map((block) => (
             <button
               key={block.id}
-              className="header-block"
+              className={BLOCK_TO_TAB[block.id] === tab ? 'header-block active' : 'header-block'}
               onClick={() => navigateToBlock(block.id)}
               title={block.label}
             >
@@ -177,21 +260,69 @@ export default function App() {
           {dark ? '☀️ Claro' : '🌙 Escuro'}
         </button>
       </header>
-      <main className="content">
 
-        <section className="panel">
-          {tab === 'home' && <Home onNavigate={navigateToBlock} />}
-          {tab === 'estrategias' && sinaisView === 'hub' && <Sinais onOpen={goToSinaisView} />}
-          {tab === 'estrategias' && sinaisView === 'calculadora_opcoes' && (
-            <CalculadoraOpcoes market={market} route={calc} onNavigate={goToCalc} />
-          )}
-          {tab === 'estrategias' && sinaisView === 'hedge' && <HedgeFunds />}
-          {tab === 'dados' && <Dados />}
-          {tab === 'processamento' && <Processamento />}
-          {tab === 'backtest' && <Backtest />}
-          {tab === 'execucao' && <Execucao />}
-          {tab === 'avaliacao' && <Avaliacao />}
-        </section>
+      {/* Barra de tipos de avaliação — abaixo do header, mesmo estilo */}
+      {tab === 'avaliacao' && (
+        <nav className="subheader">
+          {AVALIACAO_TYPES.map((t) => (
+            <button
+              key={t.id}
+              className={evalType === t.id ? 'header-block active' : 'header-block'}
+              onClick={() => goToEvalType(t.id)}
+            >
+              {t.label}
+            </button>
+          ))}
+        </nav>
+      )}
+
+      {/* Barra de tipos de dados — abaixo do header, mesmo estilo */}
+      {tab === 'dados' && (
+        <nav className="subheader">
+          {DADOS_TYPES.map((t) => (
+            <button
+              key={t.id}
+              className={dadosType === t.id ? 'header-block active' : 'header-block'}
+              onClick={() => goToDadosType(t.id)}
+            >
+              {t.label}
+            </button>
+          ))}
+        </nav>
+      )}
+
+      {/* 3ª barra — sub-views do Market Data Stream */}
+      {tab === 'dados' && dadosType === 'stream' && (
+        <nav className="subheader subheader-2">
+          {DADOS_STREAM_VIEWS.map((v) => (
+            <button
+              key={v.id}
+              className={dadosView === v.id ? 'header-block active' : 'header-block'}
+              onClick={() => goToDadosView(v.id)}
+            >
+              {v.label}
+            </button>
+          ))}
+        </nav>
+      )}
+
+      <main className={tab === 'avaliacao' ? 'content full' : 'content'}>
+        {tab === 'avaliacao' ? (
+          <Avaliacao evalType={evalType} />
+        ) : (
+          <section className="panel">
+            {tab === 'home' && <Home onNavigate={navigateToBlock} />}
+            {tab === 'estrategias' && sinaisView === 'hub' && <Sinais onOpen={goToSinaisView} />}
+            {tab === 'estrategias' && sinaisView === 'calculadora_opcoes' && (
+              <CalculadoraOpcoes market={market} route={calc} onNavigate={goToCalc} />
+            )}
+            {tab === 'estrategias' && sinaisView === 'hedge' && <HedgeFunds />}
+            {tab === 'dados' && <Dados dadosType={dadosType} dadosView={dadosView} />}
+            {tab === 'processamento' && <Processamento />}
+            {tab === 'backtest' && <Backtest />}
+            {tab === 'execucao' && <Execucao />}
+          </section>
+        )}
       </main>
     </div>
   )

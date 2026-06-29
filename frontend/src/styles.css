@@ -25,7 +25,7 @@ body {
   gap: 24px;
   background: white;
   border-bottom: 1px solid var(--border);
-  padding: 16px 32px;
+  padding: 0 32px;
   flex-shrink: 0;
 }
 
@@ -73,6 +73,24 @@ body {
   background: var(--accent);
   color: white;
   border-color: var(--accent);
+}
+
+.header-block.active {
+  background: var(--accent);
+  color: white;
+  border-color: var(--accent);
+  font-weight: 600;
+}
+
+/* Barra de sub-navegação abaixo do header (mesmo estilo, sem logo/tema) */
+.subheader {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: white;
+  border-bottom: 1px solid var(--border);
+  padding: 2px 32px;
+  flex-shrink: 0;
 }
 
 .header-block .block-icon {
@@ -231,31 +249,112 @@ button.primary:disabled { opacity: .6; cursor: default; }
 
 .sobre { display: flex; flex-direction: column; gap: 8px; }
 
-/* Avaliação de estratégias — layout com sidebar à esquerda */
-.eval-layout { display: flex; gap: 22px; align-items: flex-start; margin-top: 12px; }
-.eval-sidebar {
-  width: 260px; flex-shrink: 0; border: 1px solid var(--border); border-radius: 10px;
-  padding: 14px; background: #f9fafb; display: flex; flex-direction: column; gap: 12px;
+/* Avaliação de estratégias — resultados à esquerda, módulo colapsável à direita */
+/* Avaliação ocupa a tela inteira (sem o box .panel) */
+.content.full { max-width: none; padding: 0; }
+.eval-layout { display: flex; align-items: stretch; min-height: 100%; }
+.eval-main { flex: 1; min-width: 0; order: 2; padding: 22px 28px; }
+.eval-sobre { padding: 22px 28px; }
+
+/* Menu lateral do objeto-estratégia — grudado na borda esquerda da tela */
+.eval-panel {
+  order: 1; flex-shrink: 0; width: 280px;
+  border-right: 1px solid var(--border); background: #f9fafb;
 }
-.eval-sidebar h4 { margin: 0; }
-.eval-main { flex: 1; min-width: 0; }
-.eval-strat-list { display: flex; flex-direction: column; gap: 8px; }
-.eval-strat {
-  display: flex; flex-direction: column; align-items: flex-start; text-align: left;
-  padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px;
-  background: #fff; cursor: pointer;
+.eval-panel:not(.open) { width: auto; }
+.eval-panel-toggle {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  padding: 12px 16px; background: transparent; border: none;
+  border-bottom: 1px solid var(--border); cursor: pointer;
+  font-size: 14px; font-weight: 600; color: #334155;
 }
-.eval-strat.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
-.eval-strat-name { font-weight: 600; font-size: 14px; }
+/* Colapsado: aba fina na borda esquerda, só com a seta (sem texto) */
+.eval-panel:not(.open) .eval-panel-toggle {
+  justify-content: center; padding: 12px 10px; border-bottom: none;
+}
+.eval-panel:not(.open) .eval-panel-label { display: none; }
+.eval-panel-caret { color: var(--muted); }
+.eval-panel-body {
+  padding: 16px; display: flex; flex-direction: column; gap: 12px;
+}
+.eval-panel-body .field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.eval-panel-body select {
+  padding: 7px 8px; border: 1px solid var(--border); border-radius: 6px; background: #fff;
+}
 .eval-strat-meta { border-top: 1px solid var(--border); padding-top: 10px; }
+.eval-slot { display: flex; flex-direction: column; gap: 10px; }
+.eval-slot + .eval-slot { border-top: 1px dashed var(--border); padding-top: 12px; }
+.metrics-total td { font-weight: 700; border-top: 2px solid var(--accent); }
+
+.eval-run-bar { display: flex; margin-bottom: 14px; }
+
+/* Market Data Stream — indicador ao vivo e preço */
+.stream-status { display: flex; align-items: center; gap: 8px; }
+.stream-dot {
+  width: 12px; height: 12px; border-radius: 50%; background: #9ca3af; flex-shrink: 0;
+}
+.stream-dot.live {
+  background: #22c55e; animation: stream-pulse 1.4s ease-out infinite;
+}
+.stream-dot.connecting { background: #f59e0b; }
+.stream-dot.error { background: #ef4444; }
+.stream-dot.closed { background: #9ca3af; }
+@keyframes stream-pulse {
+  0%   { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.55); }
+  70%  { box-shadow: 0 0 0 10px rgba(34, 197, 94, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
+}
+.stream-card {
+  display: inline-flex; flex-direction: column; gap: 6px;
+  border: 1px solid var(--border); border-radius: 12px; padding: 18px 24px; margin: 8px 0;
+  background: #f9fafb; min-width: 260px;
+}
+.stream-symbol { font-size: 13px; color: var(--muted); letter-spacing: 0.04em; }
+.stream-price {
+  font-size: 2.4rem; font-weight: 700; font-variant-numeric: tabular-nums;
+  transition: color 0.15s;
+}
+.stream-price.up { color: #16a34a; }
+.stream-price.down { color: #dc2626; }
+.stream-arrow { font-size: 1.2rem; }
+
+body.dark .stream-card { background: #0d1117; border-color: #30363d; }
+
+/* Cadeia de opções */
+.opt-chain { margin-top: 26px; }
+.opt-chain .toolbar { align-items: center; }
+.opt-expiry { margin: 14px 0; }
+.opt-expiry h4 { margin: 0 0 6px; }
+.opt-table { font-variant-numeric: tabular-nums; }
+.opt-table th.opt-call-head { background: rgba(22, 163, 74, 0.15); text-align: center; }
+.opt-table th.opt-put-head { background: rgba(220, 38, 38, 0.15); text-align: center; }
+.opt-strike, .opt-strike-head { background: #f3f4f6; font-weight: 700; text-align: center; }
+.opt-table tr.opt-atm { background: rgba(37, 99, 235, 0.12); }
+.opt-table tr.opt-atm .opt-strike { background: var(--accent); color: #fff; }
+
+body.dark .opt-strike, body.dark .opt-strike-head { background: #1c2330; }
+body.dark .opt-table th.opt-call-head { background: rgba(22, 163, 74, 0.22); }
+body.dark .opt-table th.opt-put-head { background: rgba(220, 38, 38, 0.22); }
+body.dark .opt-table tr.opt-atm { background: rgba(37, 99, 235, 0.22); }
+
+/* Relatórios: 1 coluna (1 estratégia) ou 2 colunas lado a lado (2 estratégias) */
+.eval-reports.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+.eval-report { min-width: 0; }
+.eval-report-title { margin: 0 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--accent); }
+.eval-report h4 { margin: 18px 0 6px; }
+
+@media (max-width: 980px) {
+  .eval-reports.cols { grid-template-columns: 1fr; }
+}
 
 @media (max-width: 760px) {
   .eval-layout { flex-direction: column; }
-  .eval-sidebar { width: 100%; }
+  .eval-panel { width: 100%; border-right: none; border-bottom: 1px solid var(--border); }
 }
 
-body.dark .eval-sidebar { background: #0d1117; border-color: #30363d; }
-body.dark .eval-strat { background: #161b22; border-color: #30363d; color: #c9d1d9; }
+body.dark .eval-panel { background: #0d1117; border-color: #30363d; }
+body.dark .eval-panel-toggle { color: #c9d1d9; border-bottom-color: #30363d; }
+body.dark .eval-panel-body select { background: #161b22; border-color: #30363d; color: #c9d1d9; }
 body.dark .eval-strat-meta { border-top-color: #30363d; }
 
 /* Grade de gregas */
@@ -637,6 +736,37 @@ body.dark .header-block {
   border-color: #30363d;
   color: #c9d1d9;
 }
+
+body.dark .header-block.active {
+  background: var(--accent);
+  color: white;
+  border-color: var(--accent);
+}
+
+body.dark .subheader {
+  background: #161b22;
+  border-bottom-color: #30363d;
+}
+
+/* 2ª barra de sub-navegação (3º nível) — levemente recuada */
+.subheader.subheader-2 { background: #f9fafb; padding-left: 48px; }
+body.dark .subheader.subheader-2 { background: #11161d; }
+
+/* Status Page */
+.status-overall {
+  display: flex; align-items: center; gap: 10px;
+  border: 1px solid var(--border); border-radius: 10px; padding: 12px 16px; margin: 8px 0 16px;
+  background: #f9fafb;
+}
+.status-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px;
+}
+.status-card {
+  display: flex; align-items: center; gap: 12px;
+  border: 1px solid var(--border); border-radius: 10px; padding: 12px 16px; background: #f9fafb;
+}
+.status-name { font-weight: 600; }
+body.dark .status-overall, body.dark .status-card { background: #0d1117; border-color: #30363d; }
 
 body.dark .theme-toggle {
   background: #0d1117;
