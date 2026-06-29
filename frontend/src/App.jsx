@@ -7,6 +7,7 @@ import Dados from './components/Dados.jsx'
 import Processamento from './components/Processamento.jsx'
 import Backtest from './components/Backtest.jsx'
 import Execucao from './components/Execucao.jsx'
+import Avaliacao from './components/Avaliacao.jsx'
 
 const DEFAULT_MARKET = {
   spot: 5.4,
@@ -32,7 +33,7 @@ const BLOCK_TO_TAB = {
   sinais: 'estrategias',
   backtest: 'backtest',
   execucao: 'execucao',
-  avaliacao: 'hedge'
+  avaliacao: 'avaliacao'
 }
 
 // URL de cada aba — clicar em Sinais leva o endpoint a /sinais, etc.
@@ -43,7 +44,7 @@ const TAB_TO_PATH = {
   estrategias: '/sinais',
   backtest: '/backtest',
   execucao: '/execucao',
-  hedge: '/avaliacao'
+  avaliacao: '/avaliacao'
 }
 
 const PATH_TO_TAB = Object.fromEntries(
@@ -178,12 +179,6 @@ export default function App() {
       </header>
       <main className="content">
 
-        {tab === 'estrategias' && sinaisView !== 'hub' && (
-          <button className="back-link" onClick={() => goToSinaisView('hub')}>
-            ← Sinais
-          </button>
-        )}
-
         <section className="panel">
           {tab === 'home' && <Home onNavigate={navigateToBlock} />}
           {tab === 'estrategias' && sinaisView === 'hub' && <Sinais onOpen={goToSinaisView} />}
@@ -195,7 +190,7 @@ export default function App() {
           {tab === 'processamento' && <Processamento />}
           {tab === 'backtest' && <Backtest />}
           {tab === 'execucao' && <Execucao />}
-          {tab === 'hedge' && <HedgeFunds />}
+          {tab === 'avaliacao' && <Avaliacao />}
         </section>
       </main>
     </div>

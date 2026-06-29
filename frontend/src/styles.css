@@ -231,6 +231,33 @@ button.primary:disabled { opacity: .6; cursor: default; }
 
 .sobre { display: flex; flex-direction: column; gap: 8px; }
 
+/* Avaliação de estratégias — layout com sidebar à esquerda */
+.eval-layout { display: flex; gap: 22px; align-items: flex-start; margin-top: 12px; }
+.eval-sidebar {
+  width: 260px; flex-shrink: 0; border: 1px solid var(--border); border-radius: 10px;
+  padding: 14px; background: #f9fafb; display: flex; flex-direction: column; gap: 12px;
+}
+.eval-sidebar h4 { margin: 0; }
+.eval-main { flex: 1; min-width: 0; }
+.eval-strat-list { display: flex; flex-direction: column; gap: 8px; }
+.eval-strat {
+  display: flex; flex-direction: column; align-items: flex-start; text-align: left;
+  padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px;
+  background: #fff; cursor: pointer;
+}
+.eval-strat.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.eval-strat-name { font-weight: 600; font-size: 14px; }
+.eval-strat-meta { border-top: 1px solid var(--border); padding-top: 10px; }
+
+@media (max-width: 760px) {
+  .eval-layout { flex-direction: column; }
+  .eval-sidebar { width: 100%; }
+}
+
+body.dark .eval-sidebar { background: #0d1117; border-color: #30363d; }
+body.dark .eval-strat { background: #161b22; border-color: #30363d; color: #c9d1d9; }
+body.dark .eval-strat-meta { border-top-color: #30363d; }
+
 /* Grade de gregas */
 .greeks-grid {
   display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));

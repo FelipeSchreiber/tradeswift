@@ -19,7 +19,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from backend import hedge_funds
-from src import interpolation, sabr, svi
+from src import interpolation, sabr, strategy_eval, svi
 from src.black_scholes import (
     forward,
     gk_delta,
@@ -93,6 +93,19 @@ class GreeksIn(BaseModel):
     T: float = 0.5
     K: float = 5.40
     method: str = "svi"
+
+
+class ReturnPoint(BaseModel):
+    # 'return' é palavra reservada em Python -> exposto via alias na API
+    date: str
+    ret: float = Field(alias="return")
+
+
+class EvaluateIn(BaseModel):
+    # Aceita qualquer objeto-estratégia com tabela de retornos {date, return}
+    model_config = {"extra": "ignore"}
+    name: str = "Estratégia"
+    returns: list[ReturnPoint] = Field(default_factory=list)
 
 
 # --------------------------------------------------------------------------- #
@@ -328,3 +341,21 @@ def greeks(inp: GreeksIn):
     out["K"] = float(inp.K)
     out["T"] = float(inp.T)
     return out
+
+
+# --------------------------------------------------------------------------- #
+# Avaliação genérica de estratégias
+# --------------------------------------------------------------------------- #
+@app.get("/api/evaluation/strategies")
+def evaluation_strategies():
+    """Objetos-estratégia simulados (GBM, OU, Merton) para seleção."""
+    return {"strategies": strategy_eval.simulate_strategies()}
+
+
+@app.post("/api/evaluation/evaluate")
+def evaluation_evaluate(inp: EvaluateIn):
+    """Avalia qualquer objeto-estratégia (tabela genérica date/return)."""
+    table = [{"date": pt.date, "return": pt.ret} for pt in inp.returns]
+    res = strategy_eval.evaluate_strategy(table)
+    res["name"] = inp.name
+    return res

@@ -30,6 +30,8 @@ export const api = {
     post('/api/price', { market, option, style, T, K, n_paths, method }),
   greeks: (market, option, style, T, K, method) =>
     post('/api/greeks', { market, option, style, T, K, method }),
+  evaluationStrategies: () => get('/api/evaluation/strategies'),
+  evaluateStrategy: (strategy) => post('/api/evaluation/evaluate', strategy),
   hedgeFundTable: () => get('/api/hedge-funds/fund-table'),
   topQuantFunds: () => get('/api/hedge-funds/top-quant-funds'),
   selectedQuantFunds: () => get('/api/hedge-funds/selected-quant-funds'),
