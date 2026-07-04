@@ -21,7 +21,7 @@ from pydantic import BaseModel, Field
 from fastapi import HTTPException
 
 from backend import hedge_funds
-from src import binance_data, binance_surface, interpolation, sabr, strategy_eval, svi
+from src import binance_data, binance_surface, interpolation, portfolio_opt, sabr, strategy_eval, svi
 from src.black_scholes import (
     forward,
     gk_delta,
@@ -361,6 +361,50 @@ def evaluation_evaluate(inp: EvaluateIn):
     res = strategy_eval.evaluate_strategy(table)
     res["name"] = inp.name
     return res
+
+
+# --------------------------------------------------------------------------- #
+# Otimização de portfólio — comparação de algoritmos in-sample
+# --------------------------------------------------------------------------- #
+class OptimizeIn(BaseModel):
+    metric: str = "sharpe"
+    direction: str | None = None                 # None -> default da métrica
+    algorithms: list[str] | None = None          # None -> todos
+    seed: int = 7
+    n_assets: int = Field(default=30, ge=2, le=100)
+    n: int = Field(default=756, ge=60, le=2520)
+
+
+@app.get("/api/portfolio-opt/catalog")
+def portfolio_opt_catalog():
+    """Métricas otimizáveis e algoritmos disponíveis (para popular a UI)."""
+    return {
+        "metrics": portfolio_opt.metrics_catalog(),
+        "algorithms": portfolio_opt.algorithms_catalog(),
+    }
+
+
+@app.get("/api/portfolio-opt/assets")
+def portfolio_opt_assets(seed: int = 7, n_assets: int = 30, n: int = 756):
+    """Metadados dos ativos simulados (sem a matriz de retornos)."""
+    sim = portfolio_opt.simulate_assets(seed=seed, n_assets=n_assets, n=n)
+    return {"dates": sim["dates"], "assets": sim["assets"]}
+
+
+@app.post("/api/portfolio-opt/optimize")
+def portfolio_opt_optimize(inp: OptimizeIn):
+    """Roda os algoritmos selecionados para uma métrica e compara os resultados."""
+    try:
+        return portfolio_opt.run_optimization(
+            metric=inp.metric,
+            direction=inp.direction,
+            algorithms=inp.algorithms,
+            seed=inp.seed,
+            n_assets=inp.n_assets,
+            n=inp.n,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
 
 # --------------------------------------------------------------------------- #

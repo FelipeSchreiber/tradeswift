@@ -41,8 +41,18 @@ export const api = {
   binanceSimulate: (underlying, method, T, n_paths, n_keep) =>
     post('/api/binance/simulate', { underlying, method, T, n_paths, n_keep }),
   binanceStatus: () => get('/api/binance/status'),
+  // Catálogo CKAN (Get Data → pipe de dados)
+  dataCatalog: () => get('/api/data/catalog'),
+  dataDataset: (org, name) =>
+    get(`/api/data/dataset/${encodeURIComponent(org)}/${encodeURIComponent(name)}`),
+  dataResourcePreview: (org, name, resource, limit = 20) =>
+    get(`/api/data/dataset/${encodeURIComponent(org)}/${encodeURIComponent(name)}/resource/${encodeURIComponent(resource)}/preview?limit=${limit}`),
+  dataIngestBinance: (body) => post('/api/data/ingest/binance', body),
   evaluationStrategies: () => get('/api/evaluation/strategies'),
   evaluateStrategy: (strategy) => post('/api/evaluation/evaluate', strategy),
+  // Otimização de portfólio — comparação de algoritmos
+  portfolioOptCatalog: () => get('/api/portfolio-opt/catalog'),
+  portfolioOptimize: (body) => post('/api/portfolio-opt/optimize', body),
   hedgeFundTable: () => get('/api/hedge-funds/fund-table'),
   topQuantFunds: () => get('/api/hedge-funds/top-quant-funds'),
   selectedQuantFunds: () => get('/api/hedge-funds/selected-quant-funds'),

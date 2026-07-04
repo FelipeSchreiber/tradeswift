@@ -1,14 +1,26 @@
 # %%
 import requests
 import os
+import sys
 import zipfile
+from pathlib import Path
+
+# Resolve o data_lake via config.settings (fonte única de verdade de paths).
+_PROJECT_ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(_PROJECT_ROOT))
+from config import settings  # noqa: E402
+
+# data_lake/cvm/assets_industry_consolidated/ guarda o cadastro consolidado
+# de fundos/classes da CVM (registro_fundo_classe).
+CVM_CONSOLIDATED_DIR = settings.DATA_LAKE_DIR / "cvm" / "assets_industry_consolidated"
+
 
 def download_and_extract():
     # Get the current script directory
     script_dir = os.path.dirname(os.path.abspath(__file__))
 
     # Create directory for extracted files
-    extract_dir = os.path.join(script_dir, "..", "..", "..", "data_lake", "cvm", "assets_industry_consolidated")
+    extract_dir = str(CVM_CONSOLIDATED_DIR)
     if not os.path.exists(extract_dir):
         os.makedirs(extract_dir)
 

@@ -8,7 +8,7 @@ dashboard React `tradeswift/dashboards/`.
 
 - `tradeswift/raw_data/fundos/funds_csv.csv` - registro dos fundos com a coluna
   `flag_fundo_quant_42000` marcando quem e quant.
-- `tradeswift/etl/get_or_generate_data/cvm_funds_data/extracted_files/combined_data.csv`
+- `tradeswift/data_lake/cvm/asset_nav_aum/extracted_files/combined_data.csv`
   - serie diaria de NAV/AUM da CVM (`DT_COMPTC`, `CNPJ_FUNDO`, `VL_PATRIM_LIQ`).
 
 Se o `combined_data.csv` ainda nao existir, gere ele rodando primeiro

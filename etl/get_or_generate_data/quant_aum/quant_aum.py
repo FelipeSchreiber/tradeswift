@@ -3,7 +3,7 @@
 
 Reads:
     - tradeswift/raw_data/fundos/funds_csv.csv (registry with `flag_fundo_quant_42000`)
-    - tradeswift/etl/get_or_generate_data/cvm_funds_data/extracted_files/combined_data.csv
+    - tradeswift/data_lake/cvm/asset_nav_aum/extracted_files/combined_data.csv
       (daily NAV/AUM time series from CVM)
 
 Writes:
@@ -102,9 +102,9 @@ if __name__ == "__main__":
     funds_csv_path = project_root / "raw_data" / "fundos" / "funds_csv.csv"
     combined_data_path = (
         project_root
-        / "etl"
-        / "get_or_generate_data"
-        / "cvm_funds_data"
+        / "data_lake"
+        / "cvm"
+        / "asset_nav_aum"
         / "extracted_files"
         / "combined_data.csv"
     )

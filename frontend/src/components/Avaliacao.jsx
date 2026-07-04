@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { api } from '../api.js'
 import Plot from './Plot.jsx'
 import { Tex, TexBlock } from './Tex.jsx'
+import OtimizacaoPortfolio from './OtimizacaoPortfolio.jsx'
 
 // Arquitetura genérica de avaliação de estratégias.
 // Uma "estratégia" é qualquer objeto com uma tabela de retornos {date, return}.
@@ -11,6 +12,7 @@ import { Tex, TexBlock } from './Tex.jsx'
 // 1 (aba "1 Estratégia") ou 2 lado a lado (aba "2 Estratégias").
 export default function Avaliacao({ evalType = 'one' }) {
   if (evalType === 'sobre') return <AvaliacaoSobre />
+  if (evalType === 'optim') return <OtimizacaoPortfolio />
   const count = evalType === 'two' ? 2 : 1
   return <AvaliacaoRunner count={count} />
 }
@@ -242,7 +244,12 @@ const TABLE_COLS = [
   { key: 'ann_vol', label: 'Vol a.a.', fmt: (v) => `${(v * 100).toFixed(2)}%` },
   { key: 'sharpe', label: 'Sharpe', fmt: (v) => v.toFixed(2) },
   { key: 'sortino', label: 'Sortino', fmt: (v) => v.toFixed(2) },
+  { key: 'calmar', label: 'Calmar', fmt: (v) => v.toFixed(2) },
   { key: 'max_drawdown', label: 'Max DD', fmt: (v) => `${(v * 100).toFixed(2)}%` },
+  { key: 'mdd_vol', label: 'MoV', fmt: (v) => v.toFixed(2) },
+  { key: 'var', label: 'VaR 95%', fmt: (v) => `${(v * 100).toFixed(2)}%` },
+  { key: 'cvar', label: 'CVaR 95%', fmt: (v) => `${(v * 100).toFixed(2)}%` },
+  { key: 'worst', label: 'Pior', fmt: (v) => `${(v * 100).toFixed(2)}%` },
   { key: 'hit_ratio', label: 'Hit', fmt: (v) => `${(v * 100).toFixed(1)}%` },
   { key: 'skew', label: 'Assimetria', fmt: (v) => v.toFixed(2) },
   { key: 'kurtosis', label: 'Curtose', fmt: (v) => v.toFixed(2) },
@@ -315,6 +322,15 @@ function AvaliacaoSobre() {
         <TexBlock>{rs`R_{\text{tot}} = E_n - 1, \qquad R_{\text{a.a.}} = E_n^{\,A/n} - 1, \qquad \sigma_{\text{a.a.}} = \hat\sigma\sqrt{A}.`}</TexBlock>
         <TexBlock>{rs`\text{Sharpe} = \frac{R_{\text{a.a.}}}{\sigma_{\text{a.a.}}}, \qquad \text{Sortino} = \frac{R_{\text{a.a.}}}{\sigma^{-}\sqrt{A}}, \quad \sigma^{-} = \mathrm{sd}\big(r_i \mid r_i < 0\big),`}</TexBlock>
         <TexBlock>{rs`\text{Hit ratio} = \frac1n \#\{\, i : r_i > 0 \,\}.`}</TexBlock>
+        <p>
+          Métricas adicionais de cauda e de risco relativo (com <Tex>{rs`\alpha = 5\%`}</Tex>):
+        </p>
+        <TexBlock>{rs`\text{Calmar} = \frac{R_{\text{a.a.}}}{|\mathrm{MaxDD}|}, \qquad \text{MoV} = \frac{|\mathrm{MaxDD}|}{\sigma_{\text{a.a.}}}, \qquad \text{Pior} = \min_i r_i.`}</TexBlock>
+        <TexBlock>{rs`\mathrm{VaR}_\alpha = Q_\alpha(\{r_i\}), \qquad \mathrm{CVaR}_\alpha = \mathbb{E}\!\left[\, r_i \mid r_i \le \mathrm{VaR}_\alpha \,\right],`}</TexBlock>
+        <p className="muted small">
+          onde <Tex>{rs`Q_\alpha`}</Tex> é o quantil-<Tex>{rs`\alpha`}</Tex> histórico dos retornos
+          (VaR 95% = quantil de 5%) e o CVaR (Expected Shortfall) é a média da cauda abaixo dele.
+        </p>
         <p className="muted small">
           A tabela “Métricas por ano” aplica exatamente estas fórmulas a cada recorte anual da
           amostra (e à amostra inteira, na linha Total), reusando a mesma função de cálculo.

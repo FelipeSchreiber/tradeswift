@@ -1,10 +1,21 @@
 # %%
 import requests
 import os
+import sys
 import zipfile
 from datetime import datetime, timedelta
+from pathlib import Path
 import holidays
 import pandas as pd
+
+# Resolve o data_lake via config.settings (fonte única de verdade de paths).
+_PROJECT_ROOT = Path(__file__).resolve().parents[4]
+sys.path.insert(0, str(_PROJECT_ROOT))
+from config import settings  # noqa: E402
+
+# data_lake/cvm/asset_nav_aum/ guarda o informe diario (NAV/AUM) da CVM.
+CVM_NAV_AUM_DIR = settings.DATA_LAKE_DIR / "cvm" / "asset_nav_aum"
+EXTRACT_DIR = CVM_NAV_AUM_DIR / "extracted_files"
 
 
 def download_and_extract(year, month=None):
@@ -12,7 +23,7 @@ def download_and_extract(year, month=None):
     script_dir = os.path.dirname(os.path.abspath(__file__))
 
     # Create directory for extracted files
-    extract_dir = os.path.join(script_dir, "..", "..", "..", "data_lake", "cvm", "asset_nav_aum","extracted_files")
+    extract_dir = str(EXTRACT_DIR)
     if not os.path.exists(extract_dir):
         os.makedirs(extract_dir)
 
@@ -75,11 +86,8 @@ def download_data(primeiro_ano):
 
 
 def gather_csv_data():
-    # Get the current script directory
-    script_dir = os.path.dirname(os.path.abspath(__file__))
-
     # Create directory for extracted files
-    extract_dir = os.path.join(script_dir, "..", "..", "..", "data_lake", "cvm", "asset_nav_aum","extracted_files")
+    extract_dir = str(EXTRACT_DIR)
 
     # Initialize an empty DataFrame
     combined_df = pd.DataFrame()
@@ -97,9 +105,7 @@ def gather_csv_data():
 
 def save_and_clean_up(combined_df):
     # Directory containing the extracted CSV files
-    extract_dir = os.path.join(
-        os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "data_lake", "cvm", "asset_nav_aum"
-    )
+    extract_dir = str(CVM_NAV_AUM_DIR)
 
     # Directory containing the extracted CSV files
     cdi_dir = os.path.join(

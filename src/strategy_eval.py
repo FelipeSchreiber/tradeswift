@@ -88,41 +88,138 @@ def simulate_strategies(seed: int = 7, n: int = 756) -> list[dict]:
     return out
 
 
+# --------------------------------------------------------------------------- #
+# Métricas individuais — uma função por métrica, reutilizáveis isoladamente.
+#
+# Cada função recebe o vetor de retornos ``r`` (np.ndarray de float) já limpo e,
+# quando anualiza, a frequência ``freq``. :func:`compute_metrics` apenas compõe
+# estas funções; qualquer código externo pode importar e chamar cada uma sozinha.
+# --------------------------------------------------------------------------- #
+def equity_curve(r: np.ndarray) -> np.ndarray:
+    """Capital acumulado por capitalização composta a partir de base 1.0."""
+    return np.cumprod(1.0 + r)
+
+
+def drawdown_series(r: np.ndarray) -> np.ndarray:
+    """Série de drawdown (queda relativa ao pico histórico do capital, ≤ 0)."""
+    equity = equity_curve(r)
+    running_max = np.maximum.accumulate(equity)
+    return equity / running_max - 1.0
+
+
+def total_return(r: np.ndarray) -> float:
+    """Retorno total composto no período (Eₙ − 1)."""
+    return float(equity_curve(r)[-1] - 1.0)
+
+
+def annualized_return(r: np.ndarray, freq: int = TRADING_DAYS) -> float:
+    """Retorno anualizado por capitalização composta (Eₙ^(freq/n) − 1)."""
+    return float(equity_curve(r)[-1] ** (freq / len(r)) - 1.0)
+
+
+def annualized_vol(r: np.ndarray, freq: int = TRADING_DAYS) -> float:
+    """Volatilidade anualizada (desvio-padrão amostral × √freq)."""
+    return float(r.std(ddof=1) * np.sqrt(freq)) if len(r) > 1 else 0.0
+
+
+def downside_vol(r: np.ndarray, freq: int = TRADING_DAYS) -> float:
+    """Volatilidade anualizada apenas dos retornos negativos (downside)."""
+    downside = r[r < 0]
+    return float(downside.std(ddof=1) * np.sqrt(freq)) if downside.size > 1 else 0.0
+
+
+def sharpe_ratio(r: np.ndarray, freq: int = TRADING_DAYS) -> float:
+    """Índice de Sharpe (rf = 0): retorno a.a. / volatilidade a.a."""
+    vol = annualized_vol(r, freq)
+    return float(annualized_return(r, freq) / vol) if vol > 0 else 0.0
+
+
+def sortino_ratio(r: np.ndarray, freq: int = TRADING_DAYS) -> float:
+    """Índice de Sortino (rf = 0): retorno a.a. / volatilidade de downside a.a."""
+    dvol = downside_vol(r, freq)
+    return float(annualized_return(r, freq) / dvol) if dvol > 0 else 0.0
+
+
+def max_drawdown(r: np.ndarray) -> float:
+    """Máximo drawdown do período (mínimo da série de drawdown)."""
+    return float(drawdown_series(r).min())
+
+
+def calmar_ratio(r: np.ndarray, freq: int = TRADING_DAYS) -> float:
+    """Índice de Calmar: retorno a.a. / |máximo drawdown|."""
+    mdd = abs(max_drawdown(r))
+    return float(annualized_return(r, freq) / mdd) if mdd > 0 else 0.0
+
+
+def value_at_risk(r: np.ndarray, alpha: float = 0.05) -> float:
+    """VaR histórico ao nível ``alpha``: quantil-α dos retornos (≤ 0, perda)."""
+    return float(np.quantile(r, alpha)) if len(r) > 0 else 0.0
+
+
+def conditional_var(r: np.ndarray, alpha: float = 0.05) -> float:
+    """CVaR/Expected Shortfall: média dos retornos no pior ``alpha`` da cauda."""
+    if len(r) == 0:
+        return 0.0
+    var = np.quantile(r, alpha)
+    tail = r[r <= var]
+    return float(tail.mean()) if tail.size > 0 else float(var)
+
+
+def worst_return(r: np.ndarray) -> float:
+    """Pior retorno observado no período (mínimo do vetor)."""
+    return float(r.min()) if len(r) > 0 else 0.0
+
+
+def mdd_vol_ratio(r: np.ndarray, freq: int = TRADING_DAYS) -> float:
+    """MoV: |máximo drawdown| / volatilidade a.a. (drawdown por unidade de vol)."""
+    vol = annualized_vol(r, freq)
+    return float(abs(max_drawdown(r)) / vol) if vol > 0 else 0.0
+
+
+def hit_ratio(r: np.ndarray) -> float:
+    """Taxa de acerto: fração de observações com retorno positivo."""
+    return float((r > 0).mean())
+
+
+def skewness(r: np.ndarray) -> float:
+    """Assimetria (skewness) da distribuição dos retornos."""
+    return float(skew(r)) if len(r) > 2 else 0.0
+
+
+def excess_kurtosis(r: np.ndarray) -> float:
+    """Curtose em excesso (kurt − 3) da distribuição dos retornos."""
+    return float(kurtosis(r)) if len(r) > 3 else 0.0
+
+
 def compute_metrics(returns, freq: int = TRADING_DAYS) -> dict | None:
     """Bloco de métricas de performance/risco para um vetor de retornos.
 
     Função genérica e reutilizável: a avaliação total, a por ano e qualquer
     recorte por período chamam esta mesma função sobre o subconjunto filtrado.
+    Aqui apenas compõe as métricas individuais definidas acima.
     """
     r = np.asarray(returns, dtype=float)
     n = len(r)
     if n == 0:
         return None
 
-    equity = np.cumprod(1.0 + r)
-    running_max = np.maximum.accumulate(equity)
-    drawdown = equity / running_max - 1.0
-
-    ann_return = float(equity[-1] ** (freq / n) - 1.0)
-    ann_vol = float(r.std(ddof=1) * np.sqrt(freq)) if n > 1 else 0.0
-    sharpe = float(ann_return / ann_vol) if ann_vol > 0 else 0.0
-    downside = r[r < 0]
-    dvol = float(downside.std(ddof=1) * np.sqrt(freq)) if downside.size > 1 else 0.0
-    sortino = float(ann_return / dvol) if dvol > 0 else 0.0
-
     return {
         "n": int(n),
-        "total_return": float(equity[-1] - 1.0),
-        "ann_return": ann_return,
-        "ann_vol": ann_vol,
-        "sharpe": sharpe,
-        "sortino": sortino,
-        "max_drawdown": float(drawdown.min()),
-        "hit_ratio": float((r > 0).mean()),
-        "skew": float(skew(r)) if n > 2 else 0.0,
-        "kurtosis": float(kurtosis(r)) if n > 3 else 0.0,
+        "total_return": total_return(r),
+        "ann_return": annualized_return(r, freq),
+        "ann_vol": annualized_vol(r, freq),
+        "sharpe": sharpe_ratio(r, freq),
+        "sortino": sortino_ratio(r, freq),
+        "calmar": calmar_ratio(r, freq),
+        "max_drawdown": max_drawdown(r),
+        "mdd_vol": mdd_vol_ratio(r, freq),
+        "var": value_at_risk(r),
+        "cvar": conditional_var(r),
+        "hit_ratio": hit_ratio(r),
+        "skew": skewness(r),
+        "kurtosis": excess_kurtosis(r),
         "best": float(r.max()),
-        "worst": float(r.min()),
+        "worst": worst_return(r),
         "mean_daily": float(r.mean()),
         "vol_daily": float(r.std(ddof=1)) if n > 1 else 0.0,
     }
@@ -172,9 +269,8 @@ def evaluate_strategy(returns_table, freq: int = TRADING_DAYS, n_bins: int = 50)
     dates = df["date"].dt.strftime("%Y-%m-%d").tolist()
     r = df["return"].to_numpy(dtype=float)
 
-    equity = np.cumprod(1.0 + r)
-    running_max = np.maximum.accumulate(equity)
-    drawdown = equity / running_max - 1.0
+    equity = equity_curve(r)
+    drawdown = drawdown_series(r)
 
     counts, edges = np.histogram(r, bins=n_bins, density=True)
     centers = 0.5 * (edges[:-1] + edges[1:])

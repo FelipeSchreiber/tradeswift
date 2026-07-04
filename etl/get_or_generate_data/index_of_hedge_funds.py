@@ -235,7 +235,8 @@ def load_all_quant_funds_aum_data():
     # Load CVM data
     script_dir = os.path.dirname(os.path.abspath(__file__))
     file_path = os.path.join(
-        script_dir, "cvm_funds_data", "extracted_files", "combined_data.csv"
+        os.path.dirname(os.path.dirname(script_dir)),
+        "data_lake", "cvm", "asset_nav_aum", "extracted_files", "combined_data.csv"
     )
     
     # Read and filter data
@@ -419,14 +420,10 @@ def create_quant_hedge_fund_index():
     # Getting the current script directory
     script_dir = os.path.dirname(os.path.abspath(__file__))
 
-    # Create a directory for extracted files if it doesn't exist
-    extract_dir = os.path.join(script_dir, "extracted_files")
-    if not os.path.exists(extract_dir):
-        os.makedirs(extract_dir)
-
     # File path for the CSV data
     file_path = os.path.join(
-        script_dir, "cvm_funds_data", "extracted_files", "combined_data.csv"
+        os.path.dirname(os.path.dirname(script_dir)),
+        "data_lake", "cvm", "asset_nav_aum", "extracted_files", "combined_data.csv"
     )
 
     # Reading data in chunks and filtering based on CNPJ

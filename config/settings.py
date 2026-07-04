@@ -19,6 +19,11 @@ API_DIR = PROJECT_ROOT / "api"
 DATA_LAKE_DIR = PROJECT_ROOT / "data_lake"
 DATA_LAKE_DIR.mkdir(exist_ok=True)
 
+# Catálogo CKAN dentro do data lake: organizações → datasets → recursos.
+# Cada dataset carrega um datapackage.json (padrão Frictionless/CKAN) e um
+# catalog.json global indexa todos os datasets ingeridos.
+CKAN_DIR = DATA_LAKE_DIR / "ckan"
+
 # Dependências externas (com defaults)
 MACROSWIFT_PATH = Path(
     os.getenv(
@@ -42,5 +47,6 @@ __all__ = [
     "EVALUATION_DIR",
     "API_DIR",
     "DATA_LAKE_DIR",
+    "CKAN_DIR",
     "MACROSWIFT_PATH",
 ]

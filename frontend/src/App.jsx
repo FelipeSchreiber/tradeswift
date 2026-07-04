@@ -19,7 +19,7 @@ const DEFAULT_MARKET = {
 
 const FLOW_BLOCKS = [
   { id: 'dados', label: 'Get Data', icon: '📊' },
-  { id: 'processamento', label: 'Data Process', icon: '⚙️' },
+  { id: 'processamento', label: 'View & Process', icon: '⚙️' },
   { id: 'sinais', label: 'Sinais', icon: '🧠' },
   { id: 'backtest', label: 'Backtest', icon: '🔁' },
   { id: 'execucao', label: 'Execução', icon: '🚀' },
@@ -31,6 +31,7 @@ const AVALIACAO_TYPES = [
   { id: 'one', label: '1 Estratégia' },
   { id: 'two', label: '2 Estratégias' },
   { id: 'period', label: 'Período' },
+  { id: 'optim', label: '🧮 Otimização' },
   { id: 'sobre', label: 'Sobre' }
 ]
 
@@ -39,10 +40,22 @@ const EVAL_TYPE_TO_SLUG = {
   one: '1_estrategia',
   two: '2_estrategias',
   period: 'periodo',
+  optim: 'otimizacao',
   sobre: 'sobre'
 }
 const SLUG_TO_EVAL_TYPE = Object.fromEntries(
   Object.entries(EVAL_TYPE_TO_SLUG).map(([t, s]) => [s, t])
+)
+
+// Sub-views de View & Process exibidas na barra abaixo do header
+const PROCESSAMENTO_VIEWS = [
+  { id: 'price', label: 'Price' },
+  { id: 'other', label: 'Other data' },
+  { id: 'pipe', label: 'Pipe' }
+]
+const PROC_VIEW_TO_SLUG = { price: 'price', other: 'other_data', pipe: 'pipe' }
+const SLUG_TO_PROC_VIEW = Object.fromEntries(
+  Object.entries(PROC_VIEW_TO_SLUG).map(([t, s]) => [s, t])
 )
 
 // Tipos de dados exibidos na barra abaixo do header (somente em /dados)
@@ -77,7 +90,7 @@ const BLOCK_TO_TAB = {
 const TAB_TO_PATH = {
   home: '/',
   dados: '/dados',
-  processamento: '/processamento',
+  processamento: '/view_and_process',
   estrategias: '/sinais',
   backtest: '/backtest',
   execucao: '/execucao',
@@ -112,7 +125,7 @@ const calcPath = ({ tab, sobre }) =>
 // Lê a rota atual e devolve { tab, sinaisView, calc, evalType }
 const routeFromPath = () => {
   const path = window.location.pathname
-  const base = { sinaisView: 'hub', calc: DEFAULT_CALC, evalType: 'one', dadosType: 'history', dadosView: 'price' }
+  const base = { sinaisView: 'hub', calc: DEFAULT_CALC, evalType: 'one', dadosType: 'history', dadosView: 'price', procView: 'price' }
   // Compatibilidade com o link antigo /sinais/calculadora
   if (path === '/sinais/calculadora') {
     return { ...base, tab: 'estrategias', sinaisView: 'calculadora_opcoes' }
@@ -127,6 +140,11 @@ const routeFromPath = () => {
   if (path === '/avaliacao' || path.startsWith('/avaliacao/')) {
     const rest = path.slice('/avaliacao'.length).split('/').filter(Boolean)
     return { ...base, tab: 'avaliacao', evalType: SLUG_TO_EVAL_TYPE[rest[0]] ?? 'one' }
+  }
+  // Sub-views de View & Process: /view_and_process/<slug>
+  if (path === '/view_and_process' || path.startsWith('/view_and_process/')) {
+    const rest = path.slice('/view_and_process'.length).split('/').filter(Boolean)
+    return { ...base, tab: 'processamento', procView: SLUG_TO_PROC_VIEW[rest[0]] ?? 'price' }
   }
   // Tipos de dados: /dados/<slug>[/<view>]
   if (path === '/dados' || path.startsWith('/dados/')) {
@@ -150,6 +168,7 @@ export default function App() {
   const [evalType, setEvalType] = useState(initialRoute.evalType)
   const [dadosType, setDadosType] = useState(initialRoute.dadosType)
   const [dadosView, setDadosView] = useState(initialRoute.dadosView)
+  const [procView, setProcView] = useState(initialRoute.procView)
   const [dark, setDark] = useState(true)
 
   useEffect(() => {
@@ -166,6 +185,7 @@ export default function App() {
       setEvalType(r.evalType)
       setDadosType(r.dadosType)
       setDadosView(r.dadosView)
+      setProcView(r.procView)
     }
     window.addEventListener('popstate', onPopState)
     return () => window.removeEventListener('popstate', onPopState)
@@ -227,6 +247,13 @@ export default function App() {
     }
   }
 
+  // Seleciona a sub-view de View & Process (/view_and_process/<slug>)
+  const goToProcView = (view) => {
+    setTab('processamento')
+    setProcView(view)
+    pushPath(`/view_and_process/${PROC_VIEW_TO_SLUG[view]}`)
+  }
+
   // Seleciona a sub-view do stream (/dados/market_data_stream/<view>)
   const goToDadosView = (view) => {
     setTab('dados')
@@ -271,6 +298,21 @@ export default function App() {
               onClick={() => goToEvalType(t.id)}
             >
               {t.label}
+            </button>
+          ))}
+        </nav>
+      )}
+
+      {/* Barra de sub-views de View & Process — Price | Other data | Pipe */}
+      {tab === 'processamento' && (
+        <nav className="subheader">
+          {PROCESSAMENTO_VIEWS.map((v) => (
+            <button
+              key={v.id}
+              className={procView === v.id ? 'header-block active' : 'header-block'}
+              onClick={() => goToProcView(v.id)}
+            >
+              {v.label}
             </button>
           ))}
         </nav>
@@ -351,7 +393,7 @@ export default function App() {
             )}
             {tab === 'estrategias' && sinaisView === 'hedge' && <HedgeFunds />}
             {tab === 'dados' && <Dados dadosType={dadosType} dadosView={dadosView} />}
-            {tab === 'processamento' && <Processamento />}
+            {tab === 'processamento' && <Processamento view={procView} />}
             {tab === 'backtest' && <Backtest />}
             {tab === 'execucao' && <Execucao />}
           </section>

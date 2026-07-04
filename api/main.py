@@ -18,6 +18,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from api.routers import (
+    data_catalog,
     execution,
     hedge_funds,
     intelligence,
@@ -35,6 +36,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(data_catalog.router)
 app.include_router(options.router)
 app.include_router(hedge_funds.router)
 app.include_router(intelligence.router)

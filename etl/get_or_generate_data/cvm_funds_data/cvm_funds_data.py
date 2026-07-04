@@ -12,6 +12,7 @@ back to the legacy names so `combined_data.csv` keeps a single, stable schema.
 """
 import argparse
 import os
+import sys
 import zipfile
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -20,8 +21,19 @@ import holidays
 import pandas as pd
 import requests
 
+# Resolve paths via config.settings so all CVM data lands in the project's
+# data_lake/ (single source of truth, no hardcoded relative paths).
+_PROJECT_ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(_PROJECT_ROOT))
+from config import settings  # noqa: E402
+
 COMBINED_FILENAME = "combined_data.csv"
 LAST_DATE_CHUNK_SIZE = 200_000
+
+# data_lake/cvm/asset_nav_aum/ holds the daily informe (NAV/AUM) dataset:
+# the extracted CVM csvs plus the appended combined_data.csv.
+CVM_NAV_AUM_DIR = settings.DATA_LAKE_DIR / "cvm" / "asset_nav_aum"
+EXTRACT_DIR = CVM_NAV_AUM_DIR / "extracted_files"
 
 
 def download_and_extract(extract_dir: str, year: int, month: int | None = None) -> None:
@@ -275,8 +287,7 @@ def parse_args() -> argparse.Namespace:
 if __name__ == "__main__":
     args = parse_args()
 
-    script_dir = Path(__file__).resolve().parent
-    extract_dir = str(script_dir / "extracted_files")
+    extract_dir = str(EXTRACT_DIR)
     os.makedirs(extract_dir, exist_ok=True)
     combined_csv_path = os.path.join(extract_dir, COMBINED_FILENAME)
 
