@@ -125,6 +125,54 @@ def _ordered_tenors(surface) -> list[str]:
     return sorted(surface["tenor"].unique(), key=lambda t: TENORS.get(t, 0))
 
 
+# Pivôs da tabela de smile na convenção FX, em call-delta:
+# 0.95/0.90/0.75/0.50/0.25/0.10/0.05 ≡ 5Δp/10Δp/25Δp/ATM/25Δc/10Δc/5Δc.
+SMILE_DELTAS = {
+    "c5": 0.05, "c10": 0.10, "c25": 0.25, "atm": 0.50,
+    "p25": 0.75, "p10": 0.90, "p5": 0.95,
+}
+DU_PER_YEAR = 252   # dias úteis por ano (convenção brasileira)
+DC_PER_YEAR = 365   # dias corridos por ano (ACT/365 — convenção cripto)
+
+
+def _smile_pivots(spot: float, rd: float, rf: float, T: float, ks, ivs) -> dict:
+    """IV nos pivôs de delta de um slice (k, iv) do smile.
+
+    Interpola a IV numa grade densa de k, calcula o call-delta ao longo dela e
+    inverte por interpolação para achar a IV em cada delta-alvo. Pivô fora do
+    range de strikes observado vira None.
+    """
+    F = forward(spot, rd, rf, T)
+    k_dense = np.linspace(float(np.min(ks)), float(np.max(ks)), 201)
+    iv_dense = np.interp(k_dense, ks, ivs)
+    delta = np.array([
+        float(gk_delta(spot, F * np.exp(kk), T, rd, rf, vv, "call"))
+        for kk, vv in zip(k_dense, iv_dense)
+    ])
+    order = np.argsort(delta)
+    d_sorted, iv_sorted = delta[order], iv_dense[order]
+    out = {}
+    for name, d in SMILE_DELTAS.items():
+        if d < d_sorted[0] or d > d_sorted[-1]:
+            out[name] = None
+        else:
+            out[name] = round(float(np.interp(d, d_sorted, iv_sorted)), 6)
+    return out
+
+
+def _smile_table(spot: float, rd: float, rf: float, tenors, Ts, ks, z) -> list[dict]:
+    """Tabela de smile por tenor: prazo em DU × IV nos pivôs de delta."""
+    return [
+        {
+            "tenor": tenor,
+            "T": float(T),
+            "du": int(round(float(T) * DU_PER_YEAR)),
+            **_smile_pivots(spot, rd, rf, float(T), ks, zrow),
+        }
+        for tenor, T, zrow in zip(tenors, Ts, z)
+    ]
+
+
 # --------------------------------------------------------------------------- #
 # Endpoints
 # --------------------------------------------------------------------------- #
@@ -253,6 +301,7 @@ def observed_vol(m: MarketIn):
         "z": z,
         "tenors": tenors,
         "points": rows,
+        "smile": _smile_table(p.spot, p.rd, p.rf, tenors, Ts, k_grid, z),
     }
 
 
@@ -411,8 +460,13 @@ def portfolio_opt_optimize(inp: OptimizeIn):
 # Proxy de opções da Binance (market data público, sem autenticação)
 # --------------------------------------------------------------------------- #
 @app.get("/api/binance/options/chain")
-def binance_options_chain(underlying: str = "BTCUSDT", n_expiries: int = 5, n_strikes: int = 5):
-    """Cadeia de opções: por vencimento, n_strikes abaixo/acima do spot (bid/ask/mid)."""
+def binance_options_chain(underlying: str = "BTCUSDT", n_expiries: int = 14, n_strikes: int = 16):
+    """Cadeia de opções: por vencimento, n_strikes abaixo/acima do spot (bid/ask/mid).
+
+    Coleta ampla por padrão (14 vencimentos × 16 strikes/lado) — o ticker da
+    Binance vem inteiro numa chamada, então coletar mais opções é ~grátis.
+    Ajustável via query params (?n_expiries=&n_strikes=).
+    """
     try:
         return binance_data.options_chain(underlying, n_expiries, n_strikes)
     except Exception as e:  # noqa: BLE001 — repassa falha da Binance como 502
@@ -466,6 +520,9 @@ def binance_options_surface(underlying: str = "BTCUSDT"):
         "underlying": surf["underlying"], "spot": surf["spot"],
         "ks": surf["ks"], "Ts": surf["Ts"], "z": surf["z"],
         "tenors": surf["tenors"], "points": surf["points"],
+        "smile": _smile_table(
+            surf["spot"], 0.0, 0.0, surf["tenors"], surf["Ts"], surf["ks"], surf["z"]
+        ),
     }
 
 

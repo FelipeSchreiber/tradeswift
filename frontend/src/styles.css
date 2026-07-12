@@ -116,6 +116,118 @@ body {
   margin-left: auto;
 }
 
+/* Sub-navegação dentro de uma etapa (SubTabs) — mesmo visual do header */
+.subtabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 0 0 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.subtab {
+  padding: 6px 12px;
+  background: #f3f4f6;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 12px;
+  color: #374151;
+  font-weight: 500;
+  transition: all 0.2s;
+  white-space: nowrap;
+}
+
+.subtab:hover,
+.subtab.active {
+  background: var(--accent);
+  color: white;
+  border-color: var(--accent);
+}
+
+.subtab.active { font-weight: 600; }
+
+body.dark .subtab {
+  background: #0d1117;
+  border-color: #30363d;
+  color: #c9d1d9;
+}
+
+body.dark .subtab:hover,
+body.dark .subtab.active {
+  background: var(--accent);
+  color: white;
+  border-color: var(--accent);
+}
+
+/* Tela de Estruturas (payoff) — layout compacto: espaços reduzidos */
+.payoff-compact h2 { font-size: 1.05rem; margin: 2px 0 4px; }
+.payoff-compact p { margin: 2px 0; font-size: 12px; line-height: 1.35; }
+.payoff-compact .toolbar { gap: 10px; margin: 6px 0; }
+.payoff-compact .field { gap: 2px; margin-bottom: 0; }
+.payoff-compact .field span { font-size: 11px; }
+.payoff-compact .field input, .payoff-compact .field select { padding: 2px 6px; font-size: 12px; }
+.payoff-compact .metrics { gap: 6px; margin: 6px 0; }
+.payoff-compact .metric { min-width: 0; padding: 4px 10px; border-radius: 6px; }
+.payoff-compact .metric-label { font-size: 10px; }
+.payoff-compact .metric-value { font-size: 15px; font-weight: 600; }
+.payoff-compact table { font-size: 12px; }
+.payoff-compact th, .payoff-compact td { padding: 1px 6px; }
+.payoff-compact td select, .payoff-compact td input { padding: 1px 4px; font-size: 12px; }
+.payoff-compact .table-wrap { margin-bottom: 6px; }
+.payoff-compact .btn-small { padding: 2px 8px; font-size: 11px; }
+.payoff-compact .error { margin: 4px 0; padding: 4px 8px; }
+
+/* Barra de escopo fonte/ativo da Calculadora (refletida na URL) */
+.calc-scope {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 4px 0 16px;
+}
+
+.scope-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.scope-label {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted, #6b7280);
+  min-width: 46px;
+}
+
+/* Painel de sliders do SVI Lab */
+.svi-params {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px 18px;
+  margin: 4px 0 16px;
+}
+
+.svi-param {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 12px;
+}
+
+.svi-param .svi-param-head {
+  display: flex;
+  justify-content: space-between;
+  font-weight: 600;
+}
+
+.svi-param .svi-param-head code { color: var(--accent); }
+
+.svi-param input[type='range'] { width: 100%; }
+
 .theme-toggle {
   margin-left: auto;
   flex-shrink: 0;

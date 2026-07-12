@@ -1,5 +1,11 @@
 import { useState, useEffect } from 'react'
-import CalculadoraOpcoes, { TABS as CALC_TABS_LIST } from './components/CalculadoraOpcoes.jsx'
+import CalculadoraOpcoes, {
+  TABS as CALC_TABS_LIST,
+  PIPE_TABS as CALC_PIPE_TABS,
+  viewsOf,
+  sourceById,
+  assetsOf,
+} from './components/CalculadoraOpcoes.jsx'
 import HedgeFunds from './components/HedgeFunds.jsx'
 import Home from './components/Home.jsx'
 import Sinais from './components/Sinais.jsx'
@@ -113,14 +119,43 @@ const PATH_TO_SINAIS_VIEW = Object.fromEntries(
 )
 
 // Rotas profundas da Calculadora de Opções:
-//   /sinais/calculadora_opcoes/<etapa>            -> conteúdo da etapa
-//   /sinais/calculadora_opcoes/<etapa>/sobre      -> documentação da etapa
+//   /sinais/calculadora_opcoes/<tab>                          -> conteúdo da etapa
+//   /sinais/calculadora_opcoes/<tab>/sobre                    -> documentação da etapa
+//   /sinais/calculadora_opcoes/<tab>/<source>/<asset>         -> etapa do pipe (fonte+ativo)
+//   /sinais/calculadora_opcoes/<tab>/<source>/<asset>/<view>  -> sub-view específica
 const CALC_BASE = '/sinais/calculadora_opcoes'
-const CALC_TABS = ['sobre', 'insumos', 'vol', 'interp', 'lv', 'sim', 'preco', 'greeks']
-const DEFAULT_CALC = { tab: 'sobre', sobre: false }
+const CALC_TABS = CALC_TABS_LIST.map((t) => t.id)
+const DEFAULT_SOURCE = 'sim'
 
-const calcPath = ({ tab, sobre }) =>
-  `${CALC_BASE}/${tab}${sobre ? '/sobre' : ''}`
+const defaultAsset = (sourceId) => assetsOf(sourceId)[0]?.id ?? null
+const defaultView = (tabId, sourceId) => viewsOf(tabId, sourceId)[0]?.id ?? null
+
+// Preenche/valida um objeto de rota parcial contra os registros (TABS/SOURCES).
+// A view é validada contra as views DISPONÍVEIS para a fonte (viewsOf(tab, source)).
+const normalizeCalc = (c = {}) => {
+  const tab = CALC_TABS.includes(c.tab) ? c.tab : 'sobre'
+  const source = sourceById(c.source) ? c.source : DEFAULT_SOURCE
+  const asset = assetsOf(source).some((a) => a.id === c.asset)
+    ? c.asset
+    : defaultAsset(source)
+  const view = viewsOf(tab, source).some((v) => v.id === c.view)
+    ? c.view
+    : defaultView(tab, source)
+  const sobre = !!c.sobre && tab !== 'sobre'
+  return { tab, source, asset, view, sobre }
+}
+
+const DEFAULT_CALC = normalizeCalc({ tab: 'sobre' })
+
+const calcPath = ({ tab, source, asset, view, sobre }) => {
+  if (sobre) return `${CALC_BASE}/${tab}/sobre`
+  let p = `${CALC_BASE}/${tab}`
+  if (CALC_PIPE_TABS.includes(tab)) {
+    p += `/${source}/${asset}`
+    if (view) p += `/${view}`
+  }
+  return p
+}
 
 // Lê a rota atual e devolve { tab, sinaisView, calc, evalType }
 const routeFromPath = () => {
@@ -133,8 +168,23 @@ const routeFromPath = () => {
   if (path === CALC_BASE || path.startsWith(CALC_BASE + '/')) {
     const rest = path.slice(CALC_BASE.length).split('/').filter(Boolean)
     const tab = CALC_TABS.includes(rest[0]) ? rest[0] : 'sobre'
-    const sobre = rest[1] === 'sobre' && tab !== 'sobre'
-    return { ...base, tab: 'estrategias', sinaisView: 'calculadora_opcoes', calc: { tab, sobre } }
+    let seg = rest.slice(1)
+    let sobre = false
+    if (seg[seg.length - 1] === 'sobre') {
+      sobre = true
+      seg = seg.slice(0, -1)
+    }
+    // seg pode ser [source, asset, view] ou apenas [view] (compat. links antigos)
+    let source, asset, view
+    if (seg.length && sourceById(seg[0])) {
+      source = seg[0]
+      asset = seg[1]
+      view = seg[2]
+    } else {
+      view = seg[0]
+    }
+    const calc = normalizeCalc({ tab, source, asset, view, sobre })
+    return { ...base, tab: 'estrategias', sinaisView: 'calculadora_opcoes', calc }
   }
   // Tipos de avaliação: /avaliacao/<slug>
   if (path === '/avaliacao' || path.startsWith('/avaliacao/')) {
@@ -215,9 +265,10 @@ export default function App() {
     }
   }
 
-  // Navega entre etapas da Calculadora de Opções (e suas páginas "sobre")
-  const goToCalc = (nextTab, sobre = false) => {
-    const next = { tab: nextTab, sobre }
+  // Navega na Calculadora de Opções. Recebe uma rota PARCIAL ({tab?, source?,
+  // asset?, view?, sobre?}) que é mesclada com a rota atual e normalizada.
+  const goToCalc = (partial = {}) => {
+    const next = normalizeCalc({ ...calc, ...partial })
     setTab('estrategias')
     setSinaisView('calculadora_opcoes')
     setCalc(next)
@@ -343,7 +394,7 @@ export default function App() {
             <button
               key={t.id}
               className={calc.tab === t.id ? 'header-block active' : 'header-block'}
-              onClick={() => goToCalc(t.id)}
+              onClick={() => goToCalc({ tab: t.id })}
             >
               {t.label}
             </button>

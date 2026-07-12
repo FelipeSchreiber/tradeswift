@@ -24,6 +24,17 @@ TENORS: dict[str, float] = {
     "6M": 6 / 12,
     "9M": 9 / 12,
     "1Y": 1.0,
+    # Extensao da estrutura a termo alem de 1 ano (10 vencimentos longos)
+    "15M": 15 / 12,
+    "18M": 18 / 12,
+    "2Y": 2.0,
+    "3Y": 3.0,
+    "4Y": 4.0,
+    "5Y": 5.0,
+    "7Y": 7.0,
+    "10Y": 10.0,
+    "15Y": 15.0,
+    "20Y": 20.0,
 }
 
 

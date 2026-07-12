@@ -31,7 +31,7 @@ DELTA_GRID = (0.10, 0.25, 0.50, 0.75, 0.90)
 
 
 def observed_surface(
-    underlying: str = "BTCUSDT", n_expiries: int = 5, n_strikes: int = 8, n_grid: int = 41
+    underlying: str = "BTCUSDT", n_expiries: int = 14, n_strikes: int = 16, n_grid: int = 61
 ) -> dict:
     """Superficie de IV observada + DataFrame tidy a partir da cadeia real.
 
