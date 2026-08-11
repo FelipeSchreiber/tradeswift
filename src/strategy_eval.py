@@ -37,15 +37,31 @@ def _obj(sid, name, model, desc, params, dates, returns) -> dict:
     }
 
 
-def simulate_strategies(seed: int = 7, n: int = 756) -> list[dict]:
-    """Tres objetos-estratégia simulados (GBM, OU e Merton jump-diffusion)."""
+# Parâmetros centralizados dos modelos simulados (defaults da UI).
+DEFAULT_N = 756       # pontos (dias úteis) da amostra simulada
+DEFAULT_MU = 0.12     # tendência anual (drift) do GBM
+DEFAULT_SIGMA = 0.18  # volatilidade anual do GBM
+
+
+def simulate_strategies(
+    seed: int = 7,
+    n: int = DEFAULT_N,
+    mu: float = DEFAULT_MU,
+    sigma: float = DEFAULT_SIGMA,
+) -> list[dict]:
+    """Tres objetos-estratégia simulados (GBM, OU e Merton jump-diffusion).
+
+    ``n`` (pontos), ``mu`` e ``sigma`` são centralizados e configuráveis pela UI:
+    ``n`` define o tamanho da amostra dos tres modelos; ``mu``/``sigma`` são o
+    drift e a volatilidade anuais aplicados aos tres (no GBM diretamente; na
+    reversão à média como nível de longo prazo/vol; no Merton como difusão base).
+    """
     rng = np.random.default_rng(seed)
     dates = _dates(n)
     dt = 1.0 / TRADING_DAYS
     out = []
 
     # 1) GBM — retornos i.i.d. lognormais (tendência + vol constantes)
-    mu, sigma = 0.12, 0.18
     z = rng.standard_normal(n)
     r_gbm = (mu - 0.5 * sigma**2) * dt + sigma * np.sqrt(dt) * z
     out.append(_obj(
@@ -55,7 +71,8 @@ def simulate_strategies(seed: int = 7, n: int = 756) -> list[dict]:
     ))
 
     # 2) OU — retornos com reversão à média (mean-reverting)
-    theta, mu_ou, sigma_ou = 15.0, 0.0006, 0.020
+    # mu (a.a.) vira nível diário de longo prazo; sigma (a.a.) é a vol do processo.
+    theta, mu_ou, sigma_ou = 15.0, mu / TRADING_DAYS, sigma
     r_ou = np.empty(n)
     r_ou[0] = mu_ou
     for t in range(1, n):
@@ -71,7 +88,8 @@ def simulate_strategies(seed: int = 7, n: int = 756) -> list[dict]:
     ))
 
     # 3) Merton — difusão gaussiana + saltos de Poisson (caudas pesadas)
-    mu_j, sigma_j = 0.10, 0.15
+    # Difusão base usa o mu/sigma centralizados; os saltos têm parâmetros próprios.
+    mu_j, sigma_j = mu, sigma
     lam_year, jmu, jsig = 25.0, -0.010, 0.030
     z = rng.standard_normal(n)
     diff = (mu_j - 0.5 * sigma_j**2) * dt + sigma_j * np.sqrt(dt) * z

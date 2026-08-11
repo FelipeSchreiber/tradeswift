@@ -18,10 +18,10 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-from fastapi import HTTPException
+from fastapi import HTTPException, Query
 
 from backend import hedge_funds
-from src import binance_data, binance_surface, interpolation, portfolio_opt, sabr, strategy_eval, svi
+from src import binance_data, binance_surface, cvm_funds, interpolation, portfolio_opt, sabr, strategy_eval, svi
 from src.black_scholes import (
     forward,
     gk_delta,
@@ -398,9 +398,40 @@ def greeks(inp: GreeksIn):
 # Avaliação genérica de estratégias
 # --------------------------------------------------------------------------- #
 @app.get("/api/evaluation/strategies")
-def evaluation_strategies():
-    """Objetos-estratégia simulados (GBM, OU, Merton) para seleção."""
-    return {"strategies": strategy_eval.simulate_strategies()}
+def evaluation_strategies(
+    pontos: int = Query(default=strategy_eval.DEFAULT_N, ge=60, le=5040),
+    mu: float = Query(default=strategy_eval.DEFAULT_MU, ge=-2.0, le=2.0),
+    sigma: float = Query(default=strategy_eval.DEFAULT_SIGMA, gt=0.0, le=5.0),
+):
+    """Objetos-estratégia simulados (GBM, OU, Merton) com parâmetros centralizados.
+
+    ``pontos``/``mu``/``sigma`` são configuráveis pela UI (com defaults); ``defaults``
+    devolve os valores-padrão para o frontend poder oferecer "restaurar padrão".
+    """
+    return {
+        "strategies": strategy_eval.simulate_strategies(n=pontos, mu=mu, sigma=sigma),
+        "params": {"pontos": pontos, "mu": mu, "sigma": sigma},
+        "defaults": {
+            "pontos": strategy_eval.DEFAULT_N,
+            "mu": strategy_eval.DEFAULT_MU,
+            "sigma": strategy_eval.DEFAULT_SIGMA,
+        },
+    }
+
+
+@app.get("/api/evaluation/cvm-funds")
+def evaluation_cvm_funds(q: str = "", limit: int = Query(default=200, ge=1, le=1000)):
+    """Fundos CVM disponíveis para busca/seleção (nova dimensão de estratégia)."""
+    return {"funds": cvm_funds.list_funds(q, limit)}
+
+
+@app.get("/api/evaluation/cvm-fund")
+def evaluation_cvm_fund(cnpj: str):
+    """Objeto-estratégia de um fundo CVM (retornos = variação % da cota)."""
+    obj = cvm_funds.fund_strategy(cnpj)
+    if obj is None:
+        raise HTTPException(status_code=404, detail="fundo CVM não encontrado")
+    return obj
 
 
 @app.post("/api/evaluation/evaluate")

@@ -396,6 +396,21 @@ button.primary:disabled { opacity: .6; cursor: default; }
 .eval-strat-meta { border-top: 1px solid var(--border); padding-top: 10px; }
 .eval-slot { display: flex; flex-direction: column; gap: 10px; }
 .eval-slot + .eval-slot { border-top: 1px dashed var(--border); padding-top: 12px; }
+
+/* Busca de fundo CVM (acima do combobox) */
+.eval-fund-search {
+  padding: 7px 8px; border: 1px solid var(--border); border-radius: 6px; background: #fff;
+  margin-bottom: 6px;
+}
+
+/* Célula editável dentro da tabela kv (parâmetros centralizados pontos/mu/sigma) */
+.eval-kv-input {
+  width: 90px; padding: 3px 6px; text-align: right; font-variant-numeric: tabular-nums;
+  border: 1px solid var(--border); border-radius: 5px; background: #fff; font-size: 13px;
+}
+
+body.dark .eval-fund-search,
+body.dark .eval-kv-input { background: #161b22; border-color: #30363d; color: #c9d1d9; }
 .metrics-total td { font-weight: 700; border-top: 2px solid var(--accent); }
 
 .eval-run-bar { display: flex; margin-bottom: 14px; }

@@ -17,46 +17,93 @@ export default function Avaliacao({ evalType = 'one' }) {
   return <AvaliacaoRunner count={count} />
 }
 
+// Parâmetros centralizados dos modelos simulados (defaults; o backend confirma).
+const SIM_DEFAULTS = { pontos: 756, mu: 0.12, sigma: 0.18 }
+
 function AvaliacaoRunner({ count }) {
+  // Parâmetros centralizados da simulação (pontos, mu, sigma) — "aplicados".
+  const [simParams, setSimParams] = useState(SIM_DEFAULTS)
   const [strategies, setStrategies] = useState([])
-  const [selectedIds, setSelectedIds] = useState([])
+  const [cvmFunds, setCvmFunds] = useState([])
+  // Um slot por estratégia: { source:'sim'|'cvm', simId, cnpj, obj }.
+  const [slots, setSlots] = useState([])
   const [results, setResults] = useState(null)
   const [err, setErr] = useState(null)
   const [loadingList, setLoadingList] = useState(true)
   const [running, setRunning] = useState(false)
   const [panelOpen, setPanelOpen] = useState(true)
 
-  // Carrega a lista de objetos-estratégia uma vez.
+  // Estratégias simuladas — refeitas quando os parâmetros centralizados mudam.
   useEffect(() => {
     let alive = true
+    setLoadingList(true)
+    setResults(null)
     api
-      .evaluationStrategies()
+      .evaluationStrategies(simParams)
       .then((d) => alive && setStrategies(d.strategies))
       .catch((e) => alive && setErr(e.message))
       .finally(() => alive && setLoadingList(false))
     return () => { alive = false }
+  }, [simParams])
+
+  // Lista de fundos CVM (nova dimensão) — carregada uma vez.
+  useEffect(() => {
+    let alive = true
+    api
+      .evaluationCvmFunds()
+      .then((d) => alive && setCvmFunds(d.funds ?? []))
+      .catch(() => {})
+    return () => { alive = false }
   }, [])
 
-  // Define a seleção default (N estratégias distintas) e limpa resultados ao
-  // trocar a quantidade ou quando a lista chega.
+  // Seleção default: N slots simulados distintos. Reinicia ao trocar a
+  // quantidade; ao só refazer os parâmetros, preserva as escolhas do usuário.
   useEffect(() => {
     if (!strategies.length) return
-    const ids = strategies.map((s) => s.id)
-    setSelectedIds(Array.from({ length: count }, (_, i) => ids[Math.min(i, ids.length - 1)]))
-    setResults(null)
+    setSlots((prev) => {
+      if (prev.length === count) return prev
+      const ids = strategies.map((s) => s.id)
+      return Array.from({ length: count }, (_, i) => ({
+        source: 'sim', simId: ids[Math.min(i, ids.length - 1)], cnpj: null, obj: null,
+      }))
+    })
   }, [count, strategies])
 
-  const setSelectedAt = (i, id) =>
-    setSelectedIds((prev) => prev.map((v, j) => (j === i ? id : v)))
+  const updateSlot = (i, patch) =>
+    setSlots((prev) => prev.map((s, j) => (j === i ? { ...s, ...patch } : s)))
 
-  const canRun = selectedIds.length === count && selectedIds.every(Boolean)
+  const setSource = (i, source) =>
+    setSlots((prev) => prev.map((s, j) => {
+      if (j !== i) return s
+      if (source === 'sim' && !s.simId) return { ...s, source, simId: strategies[0]?.id }
+      return { ...s, source }
+    }))
+
+  const selectSim = (i, id) => updateSlot(i, { source: 'sim', simId: id })
+
+  const selectCvm = async (i, cnpj) => {
+    updateSlot(i, { source: 'cvm', cnpj, obj: null })
+    if (!cnpj) return
+    try {
+      const obj = await api.evaluationCvmFund(cnpj)
+      setSlots((prev) => prev.map((s, j) => (j === i && s.cnpj === cnpj ? { ...s, obj } : s)))
+    } catch (e) {
+      setErr(e.message)
+    }
+  }
+
+  // Objeto-estratégia resolvido de um slot (simulado do catálogo; CVM buscado).
+  const slotObj = (slot) =>
+    slot.source === 'cvm' ? slot.obj : (strategies.find((s) => s.id === slot.simId) ?? null)
+
+  const canRun = slots.length === count && slots.every((s) => slotObj(s))
 
   const run = async () => {
     if (!canRun) return
     setRunning(true)
     setErr(null)
     try {
-      const objs = selectedIds.map((id) => strategies.find((s) => s.id === id))
+      const objs = slots.map(slotObj)
       const res = await Promise.all(objs.map((o) => api.evaluateStrategy(o)))
       setResults(res)
     } catch (e) {
@@ -91,11 +138,16 @@ function AvaliacaoRunner({ count }) {
       <StrategyPicker
         open={panelOpen}
         onToggle={() => setPanelOpen((o) => !o)}
-        strategies={strategies}
         loading={loadingList}
         count={count}
-        selectedIds={selectedIds}
-        onSelect={setSelectedAt}
+        strategies={strategies}
+        cvmFunds={cvmFunds}
+        slots={slots}
+        simParams={simParams}
+        onApplyParams={setSimParams}
+        onSetSource={setSource}
+        onSelectSim={selectSim}
+        onSelectCvm={selectCvm}
       />
     </div>
   )
@@ -104,7 +156,10 @@ function AvaliacaoRunner({ count }) {
 // --------------------------------------------------------------------------- //
 // Seleção de objeto-estratégia (reutilizável p/ 1 ou N estratégias)
 // --------------------------------------------------------------------------- //
-function StrategyPicker({ open, onToggle, strategies, loading, count, selectedIds, onSelect }) {
+function StrategyPicker({
+  open, onToggle, loading, count, strategies, cvmFunds, slots,
+  simParams, onApplyParams, onSetSource, onSelectSim, onSelectCvm,
+}) {
   return (
     <aside className={open ? 'eval-panel open' : 'eval-panel'}>
       <button className="eval-panel-toggle" onClick={onToggle} title={open ? 'Recolher' : 'Expandir'}>
@@ -117,14 +172,19 @@ function StrategyPicker({ open, onToggle, strategies, loading, count, selectedId
           {loading ? (
             <div className="muted">Carregando…</div>
           ) : (
-            Array.from({ length: count }).map((_, i) => (
+            slots.map((slot, i) => (
               <StrategySlot
                 key={i}
                 index={i}
                 count={count}
+                slot={slot}
                 strategies={strategies}
-                selectedId={selectedIds[i]}
-                onSelect={(id) => onSelect(i, id)}
+                cvmFunds={cvmFunds}
+                simParams={simParams}
+                onApplyParams={onApplyParams}
+                onSetSource={(src) => onSetSource(i, src)}
+                onSelectSim={(id) => onSelectSim(i, id)}
+                onSelectCvm={(cnpj) => onSelectCvm(i, cnpj)}
               />
             ))
           )}
@@ -134,31 +194,142 @@ function StrategyPicker({ open, onToggle, strategies, loading, count, selectedId
   )
 }
 
-function StrategySlot({ index, count, strategies, selectedId, onSelect }) {
-  const selected = strategies.find((s) => s.id === selectedId) ?? null
+function StrategySlot({
+  index, count, slot, strategies, cvmFunds, simParams, onApplyParams,
+  onSetSource, onSelectSim, onSelectCvm,
+}) {
+  const selected =
+    slot.source === 'cvm' ? slot.obj : (strategies.find((s) => s.id === slot.simId) ?? null)
+  const loadingCvm = slot.source === 'cvm' && slot.cnpj && !slot.obj
+
   return (
     <div className="eval-slot">
+      {/* Fonte da estratégia (combobox) */}
       <label className="field">
-        <span>{count > 1 ? `Estratégia ${index + 1}` : 'Estratégia'}</span>
-        <select value={selectedId ?? ''} onChange={(e) => onSelect(e.target.value)}>
-          {strategies.map((s) => (
-            <option key={s.id} value={s.id}>{s.name}</option>
-          ))}
+        <span>{count > 1 ? `Estratégia ${index + 1} · Fonte` : 'Fonte'}</span>
+        <select value={slot.source} onChange={(e) => onSetSource(e.target.value)}>
+          <option value="sim">Simulação</option>
+          <option value="cvm">CVM</option>
         </select>
       </label>
+
+      {/* Parâmetros / seleções específicos da fonte */}
+      {slot.source === 'sim' ? (
+        <label className="field">
+          <span>Modelo</span>
+          <select value={slot.simId ?? ''} onChange={(e) => onSelectSim(e.target.value)}>
+            {strategies.map((s) => (
+              <option key={s.id} value={s.id}>{s.name}</option>
+            ))}
+          </select>
+        </label>
+      ) : (
+        <CvmFundPicker funds={cvmFunds} cnpj={slot.cnpj} onSelect={onSelectCvm} />
+      )}
+
+      {loadingCvm && <div className="muted small">Carregando cotas…</div>}
+
       {selected && (
         <div className="eval-strat-meta">
           <p className="muted small">{selected.model} — {selected.description}</p>
           <table className="kv">
             <tbody>
-              <tr><td>pontos</td><td>{selected.returns.length}</td></tr>
-              {Object.entries(selected.params).map(([k, v]) => (
-                <tr key={k}><td>{k}</td><td>{Number(v).toFixed(4)}</td></tr>
-              ))}
+              {slot.source === 'sim' ? (
+                // Parâmetros centralizados editáveis (pontos, mu, sigma) + demais
+                // parâmetros do modelo (read-only). Editar refaz a simulação.
+                <>
+                  <tr>
+                    <td>pontos</td>
+                    <td>
+                      <NumCell
+                        value={simParams.pontos} step="1"
+                        onCommit={(v) => onApplyParams({ ...simParams, pontos: Math.max(60, Math.round(v)) })}
+                      />
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>mu</td>
+                    <td>
+                      <NumCell
+                        value={simParams.mu} step="0.01"
+                        onCommit={(v) => onApplyParams({ ...simParams, mu: v })}
+                      />
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>sigma</td>
+                    <td>
+                      <NumCell
+                        value={simParams.sigma} step="0.01"
+                        onCommit={(v) => onApplyParams({ ...simParams, sigma: Math.max(0.0001, v) })}
+                      />
+                    </td>
+                  </tr>
+                  {Object.entries(selected.params)
+                    .filter(([k]) => k !== 'mu' && k !== 'sigma')
+                    .map(([k, v]) => (
+                      <tr key={k}><td>{k}</td><td>{Number(v).toFixed(4)}</td></tr>
+                    ))}
+                </>
+              ) : (
+                <tr><td>pontos</td><td>{selected.returns.length}</td></tr>
+              )}
             </tbody>
           </table>
         </div>
       )}
+    </div>
+  )
+}
+
+// Célula numérica editável da tabela kv: commita no blur / Enter e refaz a
+// simulação. Volta ao valor atual se a entrada for inválida.
+function NumCell({ value, step, onCommit }) {
+  const [draft, setDraft] = useState(String(value))
+  useEffect(() => setDraft(String(value)), [value])
+
+  const commit = () => {
+    const n = Number(draft)
+    if (Number.isFinite(n) && n !== Number(value)) onCommit(n)
+    else setDraft(String(value))
+  }
+
+  return (
+    <input
+      className="eval-kv-input"
+      type="number" step={step}
+      value={draft}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
+    />
+  )
+}
+
+// Combobox de fundos CVM com busca (a lista é pequena; filtramos no cliente).
+function CvmFundPicker({ funds, cnpj, onSelect }) {
+  const [query, setQuery] = useState('')
+  const q = query.trim().toLowerCase()
+  const filtered = q
+    ? funds.filter((f) => f.name.toLowerCase().includes(q) || f.cnpj.toLowerCase().includes(q))
+    : funds
+
+  return (
+    <div className="field">
+      <span>Fundo</span>
+      <input
+        type="text"
+        className="eval-fund-search"
+        placeholder="Buscar por nome ou CNPJ…"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+      />
+      <select value={cnpj ?? ''} onChange={(e) => onSelect(e.target.value)}>
+        <option value="">{funds.length ? `Selecione um fundo (${filtered.length})` : 'Sem fundos disponíveis'}</option>
+        {filtered.map((f) => (
+          <option key={f.cnpj} value={f.cnpj}>{f.name} — {f.cnpj}</option>
+        ))}
+      </select>
     </div>
   )
 }

@@ -48,8 +48,20 @@ export const api = {
   dataResourcePreview: (org, name, resource, limit = 20) =>
     get(`/api/data/dataset/${encodeURIComponent(org)}/${encodeURIComponent(name)}/resource/${encodeURIComponent(resource)}/preview?limit=${limit}`),
   dataIngestBinance: (body) => post('/api/data/ingest/binance', body),
-  evaluationStrategies: () => get('/api/evaluation/strategies'),
+  evaluationStrategies: ({ pontos, mu, sigma } = {}) => {
+    const qs = new URLSearchParams()
+    if (pontos != null) qs.set('pontos', pontos)
+    if (mu != null) qs.set('mu', mu)
+    if (sigma != null) qs.set('sigma', sigma)
+    const q = qs.toString()
+    return get(`/api/evaluation/strategies${q ? `?${q}` : ''}`)
+  },
   evaluateStrategy: (strategy) => post('/api/evaluation/evaluate', strategy),
+  // Fundos CVM — nova dimensão de objeto-estratégia (retornos = variação da cota)
+  evaluationCvmFunds: (q = '') =>
+    get(`/api/evaluation/cvm-funds?q=${encodeURIComponent(q)}`),
+  evaluationCvmFund: (cnpj) =>
+    get(`/api/evaluation/cvm-fund?cnpj=${encodeURIComponent(cnpj)}`),
   // Otimização de portfólio — comparação de algoritmos
   portfolioOptCatalog: () => get('/api/portfolio-opt/catalog'),
   portfolioOptimize: (body) => post('/api/portfolio-opt/optimize', body),
