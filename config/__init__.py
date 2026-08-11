@@ -1,0 +1,1 @@
+"""Configuração centralizada do TradeSwift."""

@@ -1,0 +1,524 @@
+import { useEffect, useState } from 'react'
+import { api } from '../api.js'
+import Plot from './Plot.jsx'
+import { Tex, TexBlock } from './Tex.jsx'
+import OtimizacaoPortfolio from './OtimizacaoPortfolio.jsx'
+
+// Arquitetura genérica de avaliação de estratégias.
+// Uma "estratégia" é qualquer objeto com uma tabela de retornos {date, return}.
+//
+// Reuso: a seleção (StrategyPicker) e o relatório/gráficos (StrategyReport e os
+// componentes de gráfico) são genéricos. O runner orquestra N estratégias —
+// 1 (aba "1 Estratégia") ou 2 lado a lado (aba "2 Estratégias").
+export default function Avaliacao({ evalType = 'one' }) {
+  if (evalType === 'sobre') return <AvaliacaoSobre />
+  if (evalType === 'optim') return <OtimizacaoPortfolio />
+  const count = evalType === 'two' ? 2 : 1
+  return <AvaliacaoRunner count={count} />
+}
+
+// Parâmetros centralizados dos modelos simulados (defaults; o backend confirma).
+const SIM_DEFAULTS = { pontos: 756, mu: 0.12, sigma: 0.18 }
+
+function AvaliacaoRunner({ count }) {
+  // Parâmetros centralizados da simulação (pontos, mu, sigma) — "aplicados".
+  const [simParams, setSimParams] = useState(SIM_DEFAULTS)
+  const [strategies, setStrategies] = useState([])
+  const [cvmFunds, setCvmFunds] = useState([])
+  // Um slot por estratégia: { source:'sim'|'cvm', simId, cnpj, obj }.
+  const [slots, setSlots] = useState([])
+  const [results, setResults] = useState(null)
+  const [err, setErr] = useState(null)
+  const [loadingList, setLoadingList] = useState(true)
+  const [running, setRunning] = useState(false)
+  const [panelOpen, setPanelOpen] = useState(true)
+
+  // Estratégias simuladas — refeitas quando os parâmetros centralizados mudam.
+  useEffect(() => {
+    let alive = true
+    setLoadingList(true)
+    setResults(null)
+    api
+      .evaluationStrategies(simParams)
+      .then((d) => alive && setStrategies(d.strategies))
+      .catch((e) => alive && setErr(e.message))
+      .finally(() => alive && setLoadingList(false))
+    return () => { alive = false }
+  }, [simParams])
+
+  // Lista de fundos CVM (nova dimensão) — carregada uma vez.
+  useEffect(() => {
+    let alive = true
+    api
+      .evaluationCvmFunds()
+      .then((d) => alive && setCvmFunds(d.funds ?? []))
+      .catch(() => {})
+    return () => { alive = false }
+  }, [])
+
+  // Seleção default: N slots simulados distintos. Reinicia ao trocar a
+  // quantidade; ao só refazer os parâmetros, preserva as escolhas do usuário.
+  useEffect(() => {
+    if (!strategies.length) return
+    setSlots((prev) => {
+      if (prev.length === count) return prev
+      const ids = strategies.map((s) => s.id)
+      return Array.from({ length: count }, (_, i) => ({
+        source: 'sim', simId: ids[Math.min(i, ids.length - 1)], cnpj: null, obj: null,
+      }))
+    })
+  }, [count, strategies])
+
+  const updateSlot = (i, patch) =>
+    setSlots((prev) => prev.map((s, j) => (j === i ? { ...s, ...patch } : s)))
+
+  const setSource = (i, source) =>
+    setSlots((prev) => prev.map((s, j) => {
+      if (j !== i) return s
+      if (source === 'sim' && !s.simId) return { ...s, source, simId: strategies[0]?.id }
+      return { ...s, source }
+    }))
+
+  const selectSim = (i, id) => updateSlot(i, { source: 'sim', simId: id })
+
+  const selectCvm = async (i, cnpj) => {
+    updateSlot(i, { source: 'cvm', cnpj, obj: null })
+    if (!cnpj) return
+    try {
+      const obj = await api.evaluationCvmFund(cnpj)
+      setSlots((prev) => prev.map((s, j) => (j === i && s.cnpj === cnpj ? { ...s, obj } : s)))
+    } catch (e) {
+      setErr(e.message)
+    }
+  }
+
+  // Objeto-estratégia resolvido de um slot (simulado do catálogo; CVM buscado).
+  const slotObj = (slot) =>
+    slot.source === 'cvm' ? slot.obj : (strategies.find((s) => s.id === slot.simId) ?? null)
+
+  const canRun = slots.length === count && slots.every((s) => slotObj(s))
+
+  const run = async () => {
+    if (!canRun) return
+    setRunning(true)
+    setErr(null)
+    try {
+      const objs = slots.map(slotObj)
+      const res = await Promise.all(objs.map((o) => api.evaluateStrategy(o)))
+      setResults(res)
+    } catch (e) {
+      setErr(e.message)
+    } finally {
+      setRunning(false)
+    }
+  }
+
+  return (
+    <div className="eval-layout">
+      {/* Resultados (à direita) — 1 ou 2 relatórios lado a lado */}
+      <section className="eval-main">
+        <div className="eval-run-bar">
+          <button className="primary" onClick={run} disabled={!canRun || running}>
+            {running ? 'Avaliando…' : count > 1 ? '▶ Avaliar estratégias' : '▶ Avaliar estratégia'}
+          </button>
+        </div>
+
+        {err && <div className="error">Erro: {err}</div>}
+
+        {results && (
+          <div className={count > 1 ? 'eval-reports cols' : 'eval-reports'}>
+            {results.map((res, i) => (
+              <StrategyReport key={i} result={res} />
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Menu lateral do objeto-estratégia (colapsa na borda esquerda) */}
+      <StrategyPicker
+        open={panelOpen}
+        onToggle={() => setPanelOpen((o) => !o)}
+        loading={loadingList}
+        count={count}
+        strategies={strategies}
+        cvmFunds={cvmFunds}
+        slots={slots}
+        simParams={simParams}
+        onApplyParams={setSimParams}
+        onSetSource={setSource}
+        onSelectSim={selectSim}
+        onSelectCvm={selectCvm}
+      />
+    </div>
+  )
+}
+
+// --------------------------------------------------------------------------- //
+// Seleção de objeto-estratégia (reutilizável p/ 1 ou N estratégias)
+// --------------------------------------------------------------------------- //
+function StrategyPicker({
+  open, onToggle, loading, count, strategies, cvmFunds, slots,
+  simParams, onApplyParams, onSetSource, onSelectSim, onSelectCvm,
+}) {
+  return (
+    <aside className={open ? 'eval-panel open' : 'eval-panel'}>
+      <button className="eval-panel-toggle" onClick={onToggle} title={open ? 'Recolher' : 'Expandir'}>
+        <span className="eval-panel-caret">{open ? '◂' : '▸'}</span>
+        <span className="eval-panel-label">Objeto-estratégia</span>
+      </button>
+
+      {open && (
+        <div className="eval-panel-body">
+          {loading ? (
+            <div className="muted">Carregando…</div>
+          ) : (
+            slots.map((slot, i) => (
+              <StrategySlot
+                key={i}
+                index={i}
+                count={count}
+                slot={slot}
+                strategies={strategies}
+                cvmFunds={cvmFunds}
+                simParams={simParams}
+                onApplyParams={onApplyParams}
+                onSetSource={(src) => onSetSource(i, src)}
+                onSelectSim={(id) => onSelectSim(i, id)}
+                onSelectCvm={(cnpj) => onSelectCvm(i, cnpj)}
+              />
+            ))
+          )}
+        </div>
+      )}
+    </aside>
+  )
+}
+
+function StrategySlot({
+  index, count, slot, strategies, cvmFunds, simParams, onApplyParams,
+  onSetSource, onSelectSim, onSelectCvm,
+}) {
+  const selected =
+    slot.source === 'cvm' ? slot.obj : (strategies.find((s) => s.id === slot.simId) ?? null)
+  const loadingCvm = slot.source === 'cvm' && slot.cnpj && !slot.obj
+
+  return (
+    <div className="eval-slot">
+      {/* Fonte da estratégia (combobox) */}
+      <label className="field">
+        <span>{count > 1 ? `Estratégia ${index + 1} · Fonte` : 'Fonte'}</span>
+        <select value={slot.source} onChange={(e) => onSetSource(e.target.value)}>
+          <option value="sim">Simulação</option>
+          <option value="cvm">CVM</option>
+        </select>
+      </label>
+
+      {/* Parâmetros / seleções específicos da fonte */}
+      {slot.source === 'sim' ? (
+        <label className="field">
+          <span>Modelo</span>
+          <select value={slot.simId ?? ''} onChange={(e) => onSelectSim(e.target.value)}>
+            {strategies.map((s) => (
+              <option key={s.id} value={s.id}>{s.name}</option>
+            ))}
+          </select>
+        </label>
+      ) : (
+        <CvmFundPicker funds={cvmFunds} cnpj={slot.cnpj} onSelect={onSelectCvm} />
+      )}
+
+      {loadingCvm && <div className="muted small">Carregando cotas…</div>}
+
+      {selected && (
+        <div className="eval-strat-meta">
+          <p className="muted small">{selected.model} — {selected.description}</p>
+          <table className="kv">
+            <tbody>
+              {slot.source === 'sim' ? (
+                // Parâmetros centralizados editáveis (pontos, mu, sigma) + demais
+                // parâmetros do modelo (read-only). Editar refaz a simulação.
+                <>
+                  <tr>
+                    <td>pontos</td>
+                    <td>
+                      <NumCell
+                        value={simParams.pontos} step="1"
+                        onCommit={(v) => onApplyParams({ ...simParams, pontos: Math.max(60, Math.round(v)) })}
+                      />
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>mu</td>
+                    <td>
+                      <NumCell
+                        value={simParams.mu} step="0.01"
+                        onCommit={(v) => onApplyParams({ ...simParams, mu: v })}
+                      />
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>sigma</td>
+                    <td>
+                      <NumCell
+                        value={simParams.sigma} step="0.01"
+                        onCommit={(v) => onApplyParams({ ...simParams, sigma: Math.max(0.0001, v) })}
+                      />
+                    </td>
+                  </tr>
+                  {Object.entries(selected.params)
+                    .filter(([k]) => k !== 'mu' && k !== 'sigma')
+                    .map(([k, v]) => (
+                      <tr key={k}><td>{k}</td><td>{Number(v).toFixed(4)}</td></tr>
+                    ))}
+                </>
+              ) : (
+                <tr><td>pontos</td><td>{selected.returns.length}</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  )
+}
+
+// Célula numérica editável da tabela kv: commita no blur / Enter e refaz a
+// simulação. Volta ao valor atual se a entrada for inválida.
+function NumCell({ value, step, onCommit }) {
+  const [draft, setDraft] = useState(String(value))
+  useEffect(() => setDraft(String(value)), [value])
+
+  const commit = () => {
+    const n = Number(draft)
+    if (Number.isFinite(n) && n !== Number(value)) onCommit(n)
+    else setDraft(String(value))
+  }
+
+  return (
+    <input
+      className="eval-kv-input"
+      type="number" step={step}
+      value={draft}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
+    />
+  )
+}
+
+// Combobox de fundos CVM com busca (a lista é pequena; filtramos no cliente).
+function CvmFundPicker({ funds, cnpj, onSelect }) {
+  const [query, setQuery] = useState('')
+  const q = query.trim().toLowerCase()
+  const filtered = q
+    ? funds.filter((f) => f.name.toLowerCase().includes(q) || f.cnpj.toLowerCase().includes(q))
+    : funds
+
+  return (
+    <div className="field">
+      <span>Fundo</span>
+      <input
+        type="text"
+        className="eval-fund-search"
+        placeholder="Buscar por nome ou CNPJ…"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+      />
+      <select value={cnpj ?? ''} onChange={(e) => onSelect(e.target.value)}>
+        <option value="">{funds.length ? `Selecione um fundo (${filtered.length})` : 'Sem fundos disponíveis'}</option>
+        {filtered.map((f) => (
+          <option key={f.cnpj} value={f.cnpj}>{f.name} — {f.cnpj}</option>
+        ))}
+      </select>
+    </div>
+  )
+}
+
+// --------------------------------------------------------------------------- //
+// Relatório de uma estratégia (reutilizado tantas vezes quantas necessário)
+// --------------------------------------------------------------------------- //
+function StrategyReport({ result }) {
+  return (
+    <div className="eval-report">
+      <h3 className="eval-report-title">{result.name}</h3>
+
+      <h4>Métricas por ano</h4>
+      <MetricsTable rows={result.by_period} />
+
+      <h4>Equity curve (acumulador de retorno)</h4>
+      <EquityChart result={result} />
+
+      <h4>Drawdown</h4>
+      <DrawdownChart result={result} />
+
+      <h4>Distribuição dos retornos</h4>
+      <DistChart result={result} />
+    </div>
+  )
+}
+
+// --- componentes geradores de gráfico (reutilizáveis) --------------------- //
+function EquityChart({ result }) {
+  return (
+    <Plot
+      data={[{
+        type: 'scatter', mode: 'lines', name: 'equity',
+        x: result.dates, y: result.equity, line: { color: '#4e79a7' },
+      }]}
+      layout={{
+        height: 320, margin: { l: 55, r: 10, t: 10, b: 40 },
+        xaxis: { title: 'data' }, yaxis: { title: 'capital (base 1.0)' },
+      }}
+      style={{ height: 320 }}
+    />
+  )
+}
+
+function DrawdownChart({ result }) {
+  return (
+    <Plot
+      data={[{
+        type: 'scatter', mode: 'lines', name: 'drawdown',
+        x: result.dates, y: result.drawdown.map((v) => v * 100),
+        fill: 'tozeroy', line: { color: '#e15759' },
+      }]}
+      layout={{
+        height: 280, margin: { l: 55, r: 10, t: 10, b: 40 },
+        xaxis: { title: 'data' }, yaxis: { title: 'drawdown (%)' },
+      }}
+      style={{ height: 280 }}
+    />
+  )
+}
+
+function DistChart({ result }) {
+  return (
+    <Plot
+      data={[{
+        type: 'bar', name: 'densidade',
+        x: result.hist.x.map((v) => v * 100), y: result.hist.density,
+        marker: { color: 'rgba(89,161,79,0.6)' },
+      }]}
+      layout={{
+        height: 300, margin: { l: 55, r: 10, t: 10, b: 40 }, bargap: 0.02,
+        xaxis: { title: 'retorno diário (%)' }, yaxis: { title: 'densidade' },
+      }}
+      style={{ height: 300 }}
+    />
+  )
+}
+
+// --- tabela de métricas por período --------------------------------------- //
+const TABLE_COLS = [
+  { key: 'n', label: 'Dias', fmt: (v) => v },
+  { key: 'total_return', label: 'Retorno', fmt: (v) => `${(v * 100).toFixed(2)}%` },
+  { key: 'ann_vol', label: 'Vol a.a.', fmt: (v) => `${(v * 100).toFixed(2)}%` },
+  { key: 'sharpe', label: 'Sharpe', fmt: (v) => v.toFixed(2) },
+  { key: 'sortino', label: 'Sortino', fmt: (v) => v.toFixed(2) },
+  { key: 'calmar', label: 'Calmar', fmt: (v) => v.toFixed(2) },
+  { key: 'max_drawdown', label: 'Max DD', fmt: (v) => `${(v * 100).toFixed(2)}%` },
+  { key: 'mdd_vol', label: 'MoV', fmt: (v) => v.toFixed(2) },
+  { key: 'var', label: 'VaR 95%', fmt: (v) => `${(v * 100).toFixed(2)}%` },
+  { key: 'cvar', label: 'CVaR 95%', fmt: (v) => `${(v * 100).toFixed(2)}%` },
+  { key: 'worst', label: 'Pior', fmt: (v) => `${(v * 100).toFixed(2)}%` },
+  { key: 'hit_ratio', label: 'Hit', fmt: (v) => `${(v * 100).toFixed(1)}%` },
+  { key: 'skew', label: 'Assimetria', fmt: (v) => v.toFixed(2) },
+  { key: 'kurtosis', label: 'Curtose', fmt: (v) => v.toFixed(2) },
+]
+
+function MetricsTable({ rows }) {
+  return (
+    <div className="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th className="row-head">Período</th>
+            {TABLE_COLS.map((c) => <th key={c.key}>{c.label}</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => {
+            const total = row.period === 'Total'
+            return (
+              <tr key={row.period} className={total ? 'metrics-total' : undefined}>
+                <td className="row-head">{row.period}</td>
+                {TABLE_COLS.map((c) => (
+                  <td key={c.key}>{c.fmt(row.metrics[c.key])}</td>
+                ))}
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+// --------------------------------------------------------------------------- //
+// Documentação (aba "Sobre")
+// --------------------------------------------------------------------------- //
+const rs = String.raw
+
+function AvaliacaoSobre() {
+  return (
+    <div className="eval-sobre">
+      <h2>📈 Avaliação de Estratégias · Sobre</h2>
+      <div className="doc-page-body">
+        <p>
+          Arquitetura <b>genérica</b> de avaliação: uma estratégia é qualquer objeto com uma
+          tabela de retornos (<code>date</code>, <code>return</code>). Dado o vetor de retornos
+          <Tex>{rs`\;r_1,\dots,r_n`}</Tex>, computam-se as séries e métricas abaixo. Os três tipos
+          de avaliação (1 estratégia, 2 estratégias, período) compartilham a mesma seleção de
+          estratégia e os mesmos geradores de gráfico/métricas.
+        </p>
+
+        <h3>Equity curve (acumulador de retorno)</h3>
+        <p>Capital acumulado por capitalização composta, partindo de base 1:</p>
+        <TexBlock>{rs`E_t = \prod_{i=1}^{t} (1 + r_i).`}</TexBlock>
+
+        <h3>Drawdown</h3>
+        <p>Queda relativa ao pico histórico do capital até o instante <Tex>{rs`t`}</Tex>:</p>
+        <TexBlock>{rs`\mathrm{DD}_t = \frac{E_t}{\max_{s \le t} E_s} - 1 \;\le\; 0, \qquad \mathrm{MaxDD} = \min_t \mathrm{DD}_t.`}</TexBlock>
+
+        <h3>Distribuição dos retornos</h3>
+        <p>
+          Histograma (densidade) de <Tex>{rs`\{r_i\}`}</Tex>, resumido pela média, volatilidade,
+          assimetria e curtose:
+        </p>
+        <TexBlock>{rs`\hat\mu = \frac1n\sum_i r_i, \quad \hat\sigma = \sqrt{\frac{1}{n-1}\sum_i (r_i-\hat\mu)^2},`}</TexBlock>
+        <TexBlock>{rs`\text{skew} = \frac{\frac1n\sum_i (r_i-\hat\mu)^3}{\hat\sigma^3}, \qquad \text{kurt}_{\text{exc}} = \frac{\frac1n\sum_i (r_i-\hat\mu)^4}{\hat\sigma^4} - 3.`}</TexBlock>
+
+        <h3>Métricas de performance e risco</h3>
+        <p>Anualizando com <Tex>{rs`A = 252`}</Tex> dias úteis:</p>
+        <TexBlock>{rs`R_{\text{tot}} = E_n - 1, \qquad R_{\text{a.a.}} = E_n^{\,A/n} - 1, \qquad \sigma_{\text{a.a.}} = \hat\sigma\sqrt{A}.`}</TexBlock>
+        <TexBlock>{rs`\text{Sharpe} = \frac{R_{\text{a.a.}}}{\sigma_{\text{a.a.}}}, \qquad \text{Sortino} = \frac{R_{\text{a.a.}}}{\sigma^{-}\sqrt{A}}, \quad \sigma^{-} = \mathrm{sd}\big(r_i \mid r_i < 0\big),`}</TexBlock>
+        <TexBlock>{rs`\text{Hit ratio} = \frac1n \#\{\, i : r_i > 0 \,\}.`}</TexBlock>
+        <p>
+          Métricas adicionais de cauda e de risco relativo (com <Tex>{rs`\alpha = 5\%`}</Tex>):
+        </p>
+        <TexBlock>{rs`\text{Calmar} = \frac{R_{\text{a.a.}}}{|\mathrm{MaxDD}|}, \qquad \text{MoV} = \frac{|\mathrm{MaxDD}|}{\sigma_{\text{a.a.}}}, \qquad \text{Pior} = \min_i r_i.`}</TexBlock>
+        <TexBlock>{rs`\mathrm{VaR}_\alpha = Q_\alpha(\{r_i\}), \qquad \mathrm{CVaR}_\alpha = \mathbb{E}\!\left[\, r_i \mid r_i \le \mathrm{VaR}_\alpha \,\right],`}</TexBlock>
+        <p className="muted small">
+          onde <Tex>{rs`Q_\alpha`}</Tex> é o quantil-<Tex>{rs`\alpha`}</Tex> histórico dos retornos
+          (VaR 95% = quantil de 5%) e o CVaR (Expected Shortfall) é a média da cauda abaixo dele.
+        </p>
+        <p className="muted small">
+          A tabela “Métricas por ano” aplica exatamente estas fórmulas a cada recorte anual da
+          amostra (e à amostra inteira, na linha Total), reusando a mesma função de cálculo.
+        </p>
+
+        <h3>Modelos dos portfólios simulados</h3>
+        <p>
+          Os objetos-estratégia de exemplo vêm de três processos (passo diário
+          <Tex>{rs`\;\Delta t = 1/252`}</Tex>):
+        </p>
+        <p><b>GBM</b> — retornos i.i.d. gaussianos:</p>
+        <TexBlock>{rs`r_t = \left(\mu - \tfrac12 \sigma^2\right)\Delta t + \sigma\sqrt{\Delta t}\,Z_t.`}</TexBlock>
+        <p><b>Ornstein–Uhlenbeck</b> — retornos com reversão à média:</p>
+        <TexBlock>{rs`r_t = r_{t-1} + \theta(\mu - r_{t-1})\Delta t + \sigma\sqrt{\Delta t}\,Z_t.`}</TexBlock>
+        <p><b>Merton jump-diffusion</b> — difusão + saltos de Poisson (caudas pesadas):</p>
+        <TexBlock>{rs`r_t = \left(\mu - \tfrac12\sigma^2\right)\Delta t + \sigma\sqrt{\Delta t}\,Z_t + \sum_{j=1}^{N_t} Y_j, \quad N_t \sim \text{Poisson}(\lambda\,\Delta t),\;\; Y_j \sim \mathcal{N}(\mu_J, \sigma_J^2).`}</TexBlock>
+      </div>
+    </div>
+  )
+}
