@@ -250,6 +250,12 @@ export default function App() {
   const goToTab = (nextTab) => {
     setTab(nextTab)
     setSinaisView('hub')
+    // Avaliação abre já na sub-aba default (/avaliacao/1_estrategia), não no /avaliacao pelado.
+    if (nextTab === 'avaliacao') {
+      setEvalType('one')
+      pushPath(`/avaliacao/${EVAL_TYPE_TO_SLUG.one}`)
+      return
+    }
     pushPath(TAB_TO_PATH[nextTab] ?? '/')
   }
 
