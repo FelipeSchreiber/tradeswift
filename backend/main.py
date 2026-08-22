@@ -70,6 +70,11 @@ class SurfaceMethodIn(BaseModel):
     method: str = "svi"
 
 
+class DecomposeIn(SurfaceMethodIn):
+    k: float = 0.0
+    T: float = 0.5
+
+
 class SimulateIn(BaseModel):
     market: MarketIn = Field(default_factory=MarketIn)
     method: str = "svi"
@@ -322,6 +327,20 @@ def localvol_surface(inp: SurfaceMethodIn):
     }
 
 
+@app.post("/api/localvol/decompose")
+def localvol_decompose(inp: DecomposeIn):
+    """Decomposição dos termos da fórmula de Gatheral num ponto (k, T) — debug."""
+    method = inp.method if inp.method in interpolation.METHODS else "svi"
+    _, _, tenor_to_T, lv = _build_lv(inp.market, method=method)
+    T_min, T_max = min(tenor_to_T.values()), max(tenor_to_T.values())
+    T = float(np.clip(inp.T, T_min, T_max))
+    return {
+        "method": method,
+        "T_min": float(T_min), "T_max": float(T_max),
+        **lv.local_variance_decomp(inp.k, T),
+    }
+
+
 @app.post("/api/simulate")
 def simulate(inp: SimulateIn):
     """Aba 5 — paths de Monte Carlo + densidade no vencimento."""
@@ -524,6 +543,11 @@ class BinanceSimulateIn(BinanceSurfaceIn):
     n_keep: int = 80
 
 
+class BinanceDecomposeIn(BinanceSurfaceIn):
+    k: float = 0.0
+    T: float = 0.25
+
+
 def _binance_surface(underlying: str):
     surf = binance_surface.observed_surface(underlying)
     if surf["df"].empty:
@@ -590,6 +614,25 @@ def binance_localvol_surface(inp: BinanceSurfaceIn):
         "ks": [float(x) for x in k_grid],
         "Ts": [float(x) for x in T_grid],
         "local": local, "implied": implied,
+    }
+
+
+@app.post("/api/binance/localvol/decompose")
+def binance_localvol_decompose(inp: BinanceDecomposeIn):
+    """Etapa 4 — decomposição de Gatheral num ponto (k, T) sobre dados reais."""
+    try:
+        surf, method, lv = _build_lv_binance(inp.underlying, inp.method)
+    except HTTPException:
+        raise
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(status_code=502, detail=f"Binance EAPI: {e}")
+    Ts = surf["Ts"]
+    T_min, T_max = min(Ts), max(Ts)
+    T = float(np.clip(inp.T, T_min, T_max))
+    return {
+        "method": method,
+        "T_min": float(T_min), "T_max": float(T_max),
+        **lv.local_variance_decomp(inp.k, T),
     }
 
 

@@ -74,7 +74,13 @@ class LocalVolSurface:
         return np.sqrt(np.maximum(self.total_variance(k, T), 1e-10) / T)
 
     # --- variancia local de Gatheral via diferencas finitas ---------------- #
-    def local_variance(self, k, T: float) -> np.ndarray:
+    def _gatheral_terms(self, k, T: float) -> dict:
+        """Termos intermediarios da formula de Gatheral em (k, T).
+
+        Fonte unica da matematica: `local_variance` monta v_loc a partir daqui e
+        o endpoint de decomposicao expoe cada componente para debug. Suporta `k`
+        escalar ou array (numpy).
+        """
         k = np.asarray(k, dtype=float)
         dk = 1e-3
         dT = max(1e-4, T * 1e-3)
@@ -89,15 +95,36 @@ class LocalVolSurface:
         Tm = max(T - dT, 1e-6)
         dwdT = (self.total_variance(k, Tp) - self.total_variance(k, Tm)) / (Tp - Tm)
 
-        denom = (
-            1.0
-            - (k / w) * dwdk
-            + 0.25 * (-0.25 - 1.0 / w + (k**2) / (w**2)) * dwdk**2
-            + 0.5 * d2wdk2
-        )
-        denom = np.maximum(denom, 1e-6)
-        v_loc = np.maximum(dwdT, 1e-8) / denom
-        return np.maximum(v_loc, 1e-8)
+        term_skew = -(k / w) * dwdk
+        term_quartic = 0.25 * (-0.25 - 1.0 / w + (k**2) / (w**2)) * dwdk**2
+        term_curv = 0.5 * d2wdk2
+        denom = np.maximum(1.0 + term_skew + term_quartic + term_curv, 1e-6)
+        v_loc = np.maximum(np.maximum(dwdT, 1e-8) / denom, 1e-8)
+        return {
+            "w": w, "dwdk": dwdk, "d2wdk2": d2wdk2, "dwdT": dwdT,
+            "term_skew": term_skew, "term_quartic": term_quartic,
+            "term_curv": term_curv, "denom": denom, "v_loc": v_loc,
+        }
+
+    def local_variance(self, k, T: float) -> np.ndarray:
+        return self._gatheral_terms(k, T)["v_loc"]
+
+    def local_variance_decomp(self, k: float, T: float) -> dict:
+        """Decomposicao escalar da formula de Gatheral em (k, T), pronta p/ JSON."""
+        t = self._gatheral_terms(float(k), T)
+        w = float(t["w"])
+        v_loc = float(t["v_loc"])
+        return {
+            "k": float(k), "T": float(T),
+            "w": w, "implied_vol": float(np.sqrt(max(w, 1e-10) / T)),
+            "dwdk": float(t["dwdk"]), "d2wdk2": float(t["d2wdk2"]),
+            "dwdT": float(t["dwdT"]),
+            "term_skew": float(t["term_skew"]),
+            "term_quartic": float(t["term_quartic"]),
+            "term_curv": float(t["term_curv"]),
+            "denom": float(t["denom"]),
+            "v_loc": v_loc, "sigma_lv": float(np.sqrt(v_loc)),
+        }
 
     def local_vol(self, k, T: float) -> np.ndarray:
         return np.sqrt(self.local_variance(k, T))

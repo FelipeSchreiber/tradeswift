@@ -24,6 +24,8 @@ export const api = {
     post('/api/interpolation', { market, tenor, beta, method }),
   localvolSurface: (market, method) =>
     post('/api/localvol/surface', { market, method }),
+  localvolDecompose: (market, method, k, T) =>
+    post('/api/localvol/decompose', { market, method, k, T }),
   simulate: (market, method, T, n_paths, n_keep) =>
     post('/api/simulate', { market, method, T, n_paths, n_keep }),
   price: (market, option, style, T, K, n_paths, method) =>
@@ -38,6 +40,8 @@ export const api = {
     get(`/api/binance/options/fit?underlying=${underlying}&method=${method}`),
   binanceLocalvolSurface: (underlying, method) =>
     post('/api/binance/localvol/surface', { underlying, method }),
+  binanceLocalvolDecompose: (underlying, method, k, T) =>
+    post('/api/binance/localvol/decompose', { underlying, method, k, T }),
   binanceSimulate: (underlying, method, T, n_paths, n_keep) =>
     post('/api/binance/simulate', { underlying, method, T, n_paths, n_keep }),
   binanceStatus: () => get('/api/binance/status'),
