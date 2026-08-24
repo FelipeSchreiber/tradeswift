@@ -1,7 +1,12 @@
 """Corrige o buraco de classificação (`TP_FUNDO`) no informe diário da CVM.
 
-Contexto: a CVM só passou a publicar a coluna `TP_FUNDO` (FIF/FACFIF/FITVM/FI/...)
-nos arquivos `inf_diario_fi_*` a partir de 2019 (parcialmente) / 2021 (integralmente).
+Contexto: a coluna `TP_FUNDO` (FIF/FACFIF/FITVM/FI/...) vem 100% nula no informe
+diário (`combined_data.csv`) de 2005 a 2018 inteiro. Em 2019-2020 o padrão mês a mês
+não é gradual nem um corte único — é um zigue-zague (confirmado direto em
+`TP_FUNDO_ORIGINAL` por `year_month`): 100% nulo jan-nov/2019, cai pra 0% em
+dez/2019, VOLTA a 100% nulo em jan-mar/2020, e só aí fica 0% (preenchido) de
+abril/2020 em diante pra sempre. Isso sugere a CVM reprocessando/republicando
+arquivos históricos em lotes diferentes, não uma migração de schema contínua.
 Os arquivos anuais de 2005 a 2018 simplesmente não têm essa coluna — confirmado
 baixando `inf_diario_fi_2010.zip` direto de `dados.cvm.gov.br` e inspecionando o
 cabeçalho bruto (sem `TP_FUNDO`). Não existe fonte alternativa da CVM com esse
