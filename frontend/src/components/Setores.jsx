@@ -104,14 +104,6 @@ function IndustriaFundosTab() {
         tipo — a distância entre o topo da pilha colorida e essa linha é o quanto de
         AUM ainda não está classificado por categoria (maior antes de 2019).
       </p>
-      <p className="warn">
-        ⚠️ <b>FIDC, FII, FIP e outros fundos estruturados reportam em sistemas separados
-        da CVM, não incluídos nesta base.</b> As poucas linhas desses tipos aqui são um
-        resíduo raro (recuperado via cadastro para o buraco de dados 2005-2018) e caem a
-        zero por volta de set/2019 — isso reflete o fim da cobertura da nossa fonte, NÃO
-        o fechamento desses mercados. Não use os valores dessas categorias como o tamanho
-        real da indústria de FIDC/FII/FIP.
-      </p>
       {traces.length > 0 ? (
         <Plot
           data={traces}
