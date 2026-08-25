@@ -138,12 +138,16 @@ def resolve_categoria_cvm(fund_months: pd.DataFrame, hist: pd.DataFrame) -> pd.D
 
     Usa o dia 15 do mês como data de referência pro `merge_asof` (intervalo de
     validade); onde não encontra correspondência (fundo sem histórico de classe),
-    mantém o rótulo original sem alterar.
+    mantém o rótulo original sem alterar. Preserva qualquer coluna extra que
+    `fund_months` já tiver (ex.: VL_PATRIM_LIQ em `aum_by_category.py`) — só mexe em
+    CNPJ_FUNDO/year_month/TP_FUNDO_CORRIGIDO(->CATEGORIA), o resto passa direto.
     """
     fund_months = fund_months.copy()
     is_generic = fund_months["TP_FUNDO_CORRIGIDO"].isin(GENERIC_POST_REFORM_TYPES)
     if not is_generic.any():
-        return fund_months
+        return fund_months.rename(columns={"TP_FUNDO_CORRIGIDO": "CATEGORIA"})
+
+    extra_cols = [c for c in fund_months.columns if c not in ("CNPJ_FUNDO", "year_month", "TP_FUNDO_CORRIGIDO")]
 
     generic = fund_months.loc[is_generic].copy()
     generic["_asof_date"] = pd.PeriodIndex(generic["year_month"], freq="M").to_timestamp() + pd.Timedelta(days=14)
@@ -166,7 +170,7 @@ def resolve_categoria_cvm(fund_months: pd.DataFrame, hist: pd.DataFrame) -> pd.D
     n_resolved = int(resolved.sum())
     print(f"  Categoria CVM resolvida para {n_resolved:,} de {len(generic):,} linhas genéricas pós-reforma")
 
-    merged = merged[["CNPJ_FUNDO", "year_month", "CATEGORIA", "is_inferido"]]
+    merged = merged[["CNPJ_FUNDO", "year_month", "CATEGORIA"] + extra_cols]
 
     fund_months = fund_months.rename(columns={"TP_FUNDO_CORRIGIDO": "CATEGORIA"})
     fund_months = fund_months.loc[~is_generic]
