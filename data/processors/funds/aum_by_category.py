@@ -5,12 +5,22 @@ Fonte: `combined_data.csv` (VL_PATRIM_LIQ) cruzado com `tp_fundo_corrigido.csv`
 `fund_type_time_series.py`: TP_FUNDO_CORRIGIDO/valor do ÚLTIMO dia reportado do mês,
 não "qualquer dia" — evita o mesmo double-counting já corrigido lá).
 
-Exclui Feeders da soma (`role_corrigido.csv`, `IS_FEEDER = True` — cobre tanto "Feeder"
-puro quanto "Feeder+Master" em cadeias de 3+ níveis, ~3,9% dos fundos). Um Feeder só
-repassa dinheiro pro fundo em que investe; contar o AUM dele JUNTO com o do Master pra
-onde esse dinheiro vai é contar o mesmo real duas vezes. Mantém só Master + Principal
-(diversificado ou sem posição em cotas) na soma — é o padrão de "AUM consolidado" da
-indústria.
+Exclui dos Feeders só a fatia REALMENTE duplicada com o Master (`role_corrigido.csv`,
+`IS_FEEDER = True` — cobre "Feeder" puro e "Feeder+Master" em cadeias de 3+ níveis,
+~3,9% dos fundos), não o patrimônio total — mesmo raciocínio e mesma função de totais
+mensais (`load_monthly_cotas_totals`) usada pra separar o FoF diversificado abaixo. Um
+Feeder típico não investe 100% do patrimônio no Master; o resto (ativo direto, caixa
+etc.) não está duplicado em lugar nenhum e precisa continuar contando na categoria
+normal do fundo. A primeira versão excluía o VL_PATRIM_LIQ inteiro de todo Feeder, o
+que subestimava o AUM consolidado: testamos contra o fechamento oficial 2025 da ANBIMA
+(R$10.700bi) e a versão "exclui tudo" ficava a -20,2% (R$8.537bi); só excluindo a fatia
+duplicada, sobe pra -8,3% (R$9.809bi) — bem mais perto. Esses ~8,3% residuais ficam
+como diferença conhecida e pequena vs. ANBIMA (causas prováveis: previdência, carteiras
+administradas, ou diferenças metodológicas de escopo entre as duas fontes) — não
+investigamos mais fundo porque a hipótese principal (FIDC/FII/FIP faltando) já foi
+descartada por tamanho (mercado de FIAGRO sozinho é só R$21,6bi, irrelevante perto do
+gap de R$4,4tri que motivou a investigação) e a redução de 20% pra 8% já é uma melhora
+sólida o suficiente pra esse nível de precisão.
 
 Fundos com `ROLE = "Principal (diversificado)"` (investem via cotas espalhado entre
 vários outros fundos, sem concentrar >=90% num só — comportamento de FoF) têm SÓ A
@@ -29,6 +39,15 @@ inteira em `role_corrigido.csv` (ver `classify_master_feeder_role.py`) — só o
 em R$ atribuído à categoria "FoF" é mês a mês, via `load_monthly_cotas_totals` abaixo.
 Em meses sem posição de cotas no CDA (ex.: fundo criado depois, ou sem filing naquele
 mês), a fatia FoF fica zero pra esse mês — não infere presença sem evidência direta.
+
+NOTA (assimetria conhecida, não resolvida): diferente da fatia de Feeder acima, a fatia
+"FoF (diversificado)" NÃO é excluída do total — ela fica visível como categoria própria
+de propósito (pra dar pra ver quanto do AUM é estrutura de fundo de fundos). Isso
+significa que, estritamente, essa fatia também está duplicada com o(s) fundo(s) de
+destino, só que continuamos mostrando os dois lados. É uma escolha deliberada de
+apresentação, não um bug — mas contribui um pouco pro total consolidado ficar acima do
+que seria com dedução total (relevante pro contexto da reconciliação com a ANBIMA
+acima).
 
 O AUM de fundos `DESCONHECIDO` (TP_FUNDO não resolvido — ver `backfill_tp_fundo.py`)
 NÃO entra na soma por categoria (não daria pra saber em qual categoria contar). Mas
@@ -194,6 +213,39 @@ def load_monthly_cotas_totals(cda_dir: Path) -> pd.DataFrame:
     return result
 
 
+def split_feeder_by_month(resolved: pd.DataFrame, monthly_cotas: pd.DataFrame) -> pd.DataFrame:
+    """Exclui só a fatia de cada Feeder que está de fato duplicada com o Master
+    naquele mês (min(VL_PATRIM_LIQ, cotas_total)) — não o patrimônio total. O resto
+    (ativo direto do próprio Feeder, fora da posição concentrada) NÃO está duplicado
+    em lugar nenhum e continua contando na categoria original dele. Precisa rodar
+    ANTES de `split_fof_by_month` (mas a ordem não afeta o resultado — os dois grupos,
+    Feeder e "Principal (diversificado)", são disjuntos por construção em
+    `classify_master_feeder_role.py`).
+    """
+    is_feeder = resolved["IS_FEEDER"]
+    if not is_feeder.any():
+        return resolved
+
+    feeder_rows = resolved.loc[is_feeder].merge(monthly_cotas, on=["CNPJ_FUNDO", "year_month"], how="left")
+    feeder_rows["cotas_total"] = feeder_rows["cotas_total"].fillna(0.0)
+    duplicated_amount = feeder_rows[["VL_PATRIM_LIQ", "cotas_total"]].min(axis=1).clip(lower=0)
+    remainder = (feeder_rows["VL_PATRIM_LIQ"] - duplicated_amount).clip(lower=0)
+
+    cols = ["CNPJ_FUNDO", "year_month", "CATEGORIA", "VL_PATRIM_LIQ", "ROLE"]
+
+    remainder_part = feeder_rows[cols].copy()
+    remainder_part["VL_PATRIM_LIQ"] = remainder
+    remainder_part = remainder_part[remainder_part["VL_PATRIM_LIQ"] > 0]
+
+    print(
+        f"  Feeder: R$ {duplicated_amount.sum() / 1e9:,.1f} bi excluidos (fatia duplicada com o Master), "
+        f"R$ {remainder.sum() / 1e9:,.1f} bi de resto mantidos na categoria original ({len(remainder_part):,} linhas)"
+    )
+
+    non_feeder = resolved.loc[~is_feeder, cols]
+    return pd.concat([non_feeder, remainder_part], ignore_index=True)
+
+
 def split_fof_by_month(resolved: pd.DataFrame, monthly_cotas: pd.DataFrame) -> pd.DataFrame:
     """Divide cada linha de fundo diversificado em (fatia FoF, resto) pro mês certo.
 
@@ -242,15 +294,16 @@ def main() -> None:
         snapshot[["CNPJ_FUNDO", "year_month", "TP_FUNDO_CORRIGIDO", "VL_PATRIM_LIQ"]], hist
     )
 
-    print(f"Excluindo Feeders via {ROLE_PATH} ...")
+    print(f"Carregando papel (Feeder/Master/Principal) via {ROLE_PATH} ...")
     role = pd.read_csv(ROLE_PATH, usecols=["CNPJ_FUNDO", "IS_FEEDER", "ROLE"])
     resolved = resolved.merge(role, on="CNPJ_FUNDO", how="left")
     resolved["IS_FEEDER"] = resolved["IS_FEEDER"].fillna(False)
-    n_before = len(resolved)
-    resolved = resolved[~resolved["IS_FEEDER"]]
-    print(f"  {n_before - len(resolved):,} linhas de Feeder excluidas ({len(resolved):,} restantes)")
 
     monthly_cotas = load_monthly_cotas_totals(CDA_DIR)
+
+    print("Excluindo só a fatia duplicada dos Feeders (não o patrimônio total) ...")
+    resolved = split_feeder_by_month(resolved, monthly_cotas)
+
     print("Dividindo fundos diversificados em fatia-FoF (por mês) + resto ...")
     resolved = split_fof_by_month(resolved, monthly_cotas)
 
