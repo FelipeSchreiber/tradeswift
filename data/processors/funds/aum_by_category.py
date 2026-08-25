@@ -12,6 +12,24 @@ onde esse dinheiro vai é contar o mesmo real duas vezes. Mantém só Master + P
 (diversificado ou sem posição em cotas) na soma — é o padrão de "AUM consolidado" da
 indústria.
 
+Fundos com `ROLE = "Principal (diversificado)"` (investem via cotas espalhado entre
+vários outros fundos, sem concentrar >=90% num só — comportamento de FoF) têm SÓ A
+FATIA que de fato está em cotas de outros fundos naquele mês (soma de
+`VL_MERC_POS_FINAL` do CDA, bloco "Cotas de Fundos", por CNPJ/mês) reclassificada pra
+`"FoF (diversificado)"`; o resto do patrimônio (o fundo pode ter só uma fração da
+carteira em cotas, o resto em ativo direto) continua na categoria normal
+(Multimercado/Renda Fixa/Ações/...). Sem essa separação por fundo/mês, atribuir o
+VL_PATRIM_LIQ INTEIRO de todo fundo diversificado pra "FoF" infla a categoria de forma
+enganosa — testamos: o maior fundo do dataset (BB TOP RF ARROJADO, R$132,7bi de
+patrimônio) só tem 4,9% disso de fato em cotas diversificadas; contar os R$132,7bi
+inteiros como "FoF" estaria errado.
+
+`ROLE` em si (decidir SE um fundo entra nesse grupo) ainda vem do agregado de vida
+inteira em `role_corrigido.csv` (ver `classify_master_feeder_role.py`) — só o VALOR
+em R$ atribuído à categoria "FoF" é mês a mês, via `load_monthly_cotas_totals` abaixo.
+Em meses sem posição de cotas no CDA (ex.: fundo criado depois, ou sem filing naquele
+mês), a fatia FoF fica zero pra esse mês — não infere presença sem evidência direta.
+
 O AUM de fundos `DESCONHECIDO` (TP_FUNDO não resolvido — ver `backfill_tp_fundo.py`)
 NÃO entra na soma por categoria (não daria pra saber em qual categoria contar). Mas
 fica registrado à parte, igual o `fund_type_unknown_pct.csv` do gráfico de contagem:
@@ -24,7 +42,8 @@ Uso:
 
 Saída (versionada — CSVs pequenos, mesmo padrão de fund_type_time_series.csv):
     data/processors/funds/aum_by_category.csv
-        Colunas: year_month, CATEGORIA, aum_total (Feeders excluídos, DESCONHECIDO fora)
+        Colunas: year_month, CATEGORIA, aum_total (Feeders excluídos, DESCONHECIDO fora,
+        FoF diversificado isolado em "FoF (diversificado)")
     data/processors/funds/aum_unknown_pct.csv
         Colunas: year_month, pct_desconhecido, aum_desconhecido, aum_total
         (aum_total aqui é o CONSOLIDADO real — Feeders excluídos, DESCONHECIDO incluído;
@@ -32,6 +51,7 @@ Saída (versionada — CSVs pequenos, mesmo padrão de fund_type_time_series.csv
 """
 from __future__ import annotations
 
+import glob
 import sys
 import time
 from pathlib import Path
@@ -49,12 +69,15 @@ from data.processors.funds.fund_type_time_series import (  # noqa: E402
 
 TP_FUNDO_CORRIGIDO_PATH = settings.DATA_LAKE_DIR / "cvm" / "asset_nav_aum" / "tp_fundo_corrigido.csv"
 COMBINED_DATA_PATH = settings.DATA_LAKE_DIR / "cvm" / "asset_nav_aum" / "extracted_files" / "combined_data.csv"
+CDA_DIR = settings.DATA_LAKE_DIR / "cvm" / "cda_cotas_fundos"
 CURRENT_DIR = Path(__file__).resolve().parent
 ROLE_PATH = CURRENT_DIR / "role_corrigido.csv"
 OUTPUT_PATH = CURRENT_DIR / "aum_by_category.csv"
 UNKNOWN_OUTPUT_PATH = CURRENT_DIR / "aum_unknown_pct.csv"
 
 UNKNOWN = "DESCONHECIDO"
+FOF_CATEGORIA = "FoF (diversificado)"
+COTAS_APLIC_PATTERN = "cotas de fundo"  # substring, case-insensitive (rotulo mudou de texto ao longo dos anos)
 CHUNK_SIZE = 5_000_000
 
 
@@ -122,6 +145,93 @@ def attach_vl_patrim_liq(snapshot: pd.DataFrame, combined_data_path: Path) -> pd
     return result
 
 
+def load_monthly_cotas_totals(cda_dir: Path) -> pd.DataFrame:
+    """Soma VL_MERC_POS_FINAL em "cotas de fundos" por (CNPJ_FUNDO, year_month).
+
+    Mesma leitura/filtro de `classify_master_feeder_role.aggregate_cotas_positions`,
+    mas mantendo granularidade mensal (não soma tudo pra um total de vida inteira) —
+    é o que permite atribuir só a fatia real de cada mês pra "FoF (diversificado)".
+    """
+    files = sorted(glob.glob(str(cda_dir / "cda_fi_BLC_2_*.csv")))
+    print(f"Lendo {len(files)} arquivos CDA de {cda_dir} pra totais mensais de cotas ...")
+
+    t0 = time.time()
+    pieces: list[pd.DataFrame] = []
+    for i, path in enumerate(files):
+        for chunk in pd.read_csv(
+            path,
+            delimiter=";",
+            encoding="ISO-8859-1",
+            chunksize=500_000,
+            dtype={"TP_APLIC": str},
+            low_memory=False,
+            on_bad_lines="skip",
+            quoting=3,
+        ):
+            cols = chunk.columns
+            cnpj_col = "CNPJ_FUNDO_CLASSE" if "CNPJ_FUNDO_CLASSE" in cols else "CNPJ_FUNDO"
+            val_col = "VL_MERC_POS_FINAL"
+
+            is_cotas = chunk["TP_APLIC"].str.contains(COTAS_APLIC_PATTERN, case=False, na=False)
+            sub = chunk[is_cotas].copy()
+            if sub.empty:
+                continue
+            sub[val_col] = pd.to_numeric(sub[val_col], errors="coerce")
+            sub = sub.dropna(subset=[val_col])
+            if sub.empty:
+                continue
+            sub["year_month"] = pd.to_datetime(sub["DT_COMPTC"]).dt.to_period("M").astype(str)
+            g = sub.groupby([cnpj_col, "year_month"], observed=True)[val_col].sum().reset_index()
+            g = g.rename(columns={cnpj_col: "CNPJ_FUNDO", val_col: "cotas_total"})
+            pieces.append(g)
+
+        if i % 10 == 0:
+            print(f"  {i}/{len(files)}  {Path(path).name}  ({time.time() - t0:.0f}s)")
+
+    combined = pd.concat(pieces, ignore_index=True)
+    result = combined.groupby(["CNPJ_FUNDO", "year_month"], observed=True)["cotas_total"].sum().reset_index()
+    print(f"  {len(result):,} combinações (fundo, mês) com posição em cotas ({time.time() - t0:.0f}s)")
+    return result
+
+
+def split_fof_by_month(resolved: pd.DataFrame, monthly_cotas: pd.DataFrame) -> pd.DataFrame:
+    """Divide cada linha de fundo diversificado em (fatia FoF, resto) pro mês certo.
+
+    fatia FoF = min(VL_PATRIM_LIQ, cotas_total daquele mês) — nunca mais que o
+    patrimônio total do fundo, mesmo que o CDA aponte um valor maior (timing/
+    arredondamento entre fontes). O resto volta pra CATEGORIA original (já resolvida
+    pela Categoria CVM). Linhas de fundo não-diversificado passam direto, sem split.
+    """
+    is_fof = resolved["ROLE"] == "Principal (diversificado)"
+    if not is_fof.any():
+        return resolved
+
+    fof_candidates = resolved.loc[is_fof].merge(monthly_cotas, on=["CNPJ_FUNDO", "year_month"], how="left")
+    fof_candidates["cotas_total"] = fof_candidates["cotas_total"].fillna(0.0)
+    fof_amount = fof_candidates[["VL_PATRIM_LIQ", "cotas_total"]].min(axis=1).clip(lower=0)
+    remainder = (fof_candidates["VL_PATRIM_LIQ"] - fof_amount).clip(lower=0)
+
+    cols = ["CNPJ_FUNDO", "year_month", "CATEGORIA", "VL_PATRIM_LIQ"]
+
+    fof_part = fof_candidates[cols].copy()
+    fof_part["VL_PATRIM_LIQ"] = fof_amount
+    fof_part["CATEGORIA"] = FOF_CATEGORIA
+    fof_part = fof_part[fof_part["VL_PATRIM_LIQ"] > 0]
+
+    remainder_part = fof_candidates[cols].copy()
+    remainder_part["VL_PATRIM_LIQ"] = remainder
+    remainder_part = remainder_part[remainder_part["VL_PATRIM_LIQ"] > 0]
+
+    print(
+        f"  FoF: {len(fof_part):,} linhas com fatia em cotas (R$ {fof_amount.sum() / 1e9:,.1f} bi), "
+        f"{len(remainder_part):,} linhas de resto voltando pra categoria original "
+        f"(R$ {remainder.sum() / 1e9:,.1f} bi)"
+    )
+
+    non_fof = resolved.loc[~is_fof, cols]
+    return pd.concat([non_fof, fof_part, remainder_part], ignore_index=True)
+
+
 def main() -> None:
     snapshot = closing_snapshot_dates(TP_FUNDO_CORRIGIDO_PATH)
     snapshot = attach_vl_patrim_liq(snapshot, COMBINED_DATA_PATH)
@@ -133,12 +243,16 @@ def main() -> None:
     )
 
     print(f"Excluindo Feeders via {ROLE_PATH} ...")
-    role = pd.read_csv(ROLE_PATH, usecols=["CNPJ_FUNDO", "IS_FEEDER"])
+    role = pd.read_csv(ROLE_PATH, usecols=["CNPJ_FUNDO", "IS_FEEDER", "ROLE"])
     resolved = resolved.merge(role, on="CNPJ_FUNDO", how="left")
     resolved["IS_FEEDER"] = resolved["IS_FEEDER"].fillna(False)
     n_before = len(resolved)
     resolved = resolved[~resolved["IS_FEEDER"]]
     print(f"  {n_before - len(resolved):,} linhas de Feeder excluidas ({len(resolved):,} restantes)")
+
+    monthly_cotas = load_monthly_cotas_totals(CDA_DIR)
+    print("Dividindo fundos diversificados em fatia-FoF (por mês) + resto ...")
+    resolved = split_fof_by_month(resolved, monthly_cotas)
 
     valued = resolved[resolved["VL_PATRIM_LIQ"].notna()]
 
