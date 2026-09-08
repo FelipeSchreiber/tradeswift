@@ -35,8 +35,8 @@ Metodologia:
 Uso:
     python -m data.processors.funds.classify_master_feeder_role
 
-Saída (versionada — CSV pequeno, mesmo padrão de fund_type_time_series.csv):
-    data/processors/funds/role_corrigido.csv
+Saída (não versionada, fica no data_lake — ver .gitignore):
+    data_lake/funds/role_corrigido.csv
     Colunas: CNPJ_FUNDO, HAS_CDA_COTAS_POSITION, TOP_PCT_COTAS, TOP_DESTINO_CNPJ,
              IS_FEEDER, IS_MASTER, ROLE
 """
@@ -56,8 +56,7 @@ from config import settings  # noqa: E402
 
 CDA_DIR = settings.DATA_LAKE_DIR / "cvm" / "cda_cotas_fundos"
 TP_FUNDO_CORRIGIDO_PATH = settings.DATA_LAKE_DIR / "cvm" / "asset_nav_aum" / "tp_fundo_corrigido.csv"
-CURRENT_DIR = Path(__file__).resolve().parent
-OUTPUT_PATH = CURRENT_DIR / "role_corrigido.csv"
+OUTPUT_PATH = settings.DATA_LAKE_DIR / "funds" / "role_corrigido.csv"
 
 CONCENTRATION_THRESHOLD = 90.0  # % no maior destino unico p/ contar como Feeder
 COTAS_APLIC_PATTERN = "cotas de fundo"  # substring, case-insensitive (rotulo mudou de texto ao longo dos anos)
@@ -170,6 +169,7 @@ def main() -> None:
     print("\nResumo por ROLE:")
     print(df["ROLE"].value_counts())
 
+    OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
     df.to_csv(OUTPUT_PATH, index=False)
     print(f"\nSalvo {OUTPUT_PATH} ({len(df):,} linhas)")
 

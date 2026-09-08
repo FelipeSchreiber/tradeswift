@@ -45,11 +45,11 @@ fundos existiam de cada categoria".
 Uso:
     python -m data.processors.funds.fund_type_time_series
 
-Saída (versionada — CSVs pequenos, mesmo padrão de cdi_data.csv etc. neste diretório):
-    data/processors/funds/fund_type_time_series.csv
+Saída (não versionada, fica no data_lake — ver .gitignore):
+    data_lake/funds/fund_type_time_series.csv
         Colunas: year_month, CATEGORIA, is_inferido, num_fundos
         (CATEGORIA = TP_FUNDO_CORRIGIDO, exceto onde a Categoria CVM pós-2024 resolveu)
-    data/processors/funds/fund_type_unknown_pct.csv
+    data_lake/funds/fund_type_unknown_pct.csv
         Colunas: year_month, pct_desconhecido, num_desconhecido, num_total
 """
 from __future__ import annotations
@@ -68,9 +68,8 @@ INPUT_PATH = settings.DATA_LAKE_DIR / "cvm" / "asset_nav_aum" / "tp_fundo_corrig
 CAD_FI_HIST_CLASSE_PATH = (
     settings.DATA_LAKE_DIR / "cvm" / "assets_industry_consolidated" / "cad_fi_hist_classe.csv"
 )
-CURRENT_DIR = Path(__file__).resolve().parent
-COUNTS_OUTPUT_PATH = CURRENT_DIR / "fund_type_time_series.csv"
-UNKNOWN_OUTPUT_PATH = CURRENT_DIR / "fund_type_unknown_pct.csv"
+COUNTS_OUTPUT_PATH = settings.DATA_LAKE_DIR / "funds" / "fund_type_time_series.csv"
+UNKNOWN_OUTPUT_PATH = settings.DATA_LAKE_DIR / "funds" / "fund_type_unknown_pct.csv"
 
 UNKNOWN = "DESCONHECIDO"
 GENERIC_POST_REFORM_TYPES = {"CLASSES - FIF", "CLASSE FIF/FAPI"}
@@ -217,6 +216,7 @@ def main() -> None:
     print("Agregando série temporal ...")
     counts, unknown_pct = build_time_series(fund_months)
 
+    COUNTS_OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
     counts.to_csv(COUNTS_OUTPUT_PATH, index=False)
     unknown_pct.to_csv(UNKNOWN_OUTPUT_PATH, index=False)
     print(f"Salvo {COUNTS_OUTPUT_PATH} ({len(counts):,} linhas)")

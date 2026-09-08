@@ -8,7 +8,7 @@ from fastapi import APIRouter
 
 router = APIRouter(prefix="/api/setores", tags=["setores"])
 
-FUNDS_DIR = Path(__file__).parent.parent / "data" / "processors" / "funds"
+FUNDS_DIR = Path(__file__).parent.parent / "data_lake" / "funds"
 
 
 def _load_csv(filename: str) -> pd.DataFrame:

@@ -59,11 +59,11 @@ buraco que gerou um salto artificial entre 2019 e 2020 até adicionarmos essa sa
 Uso:
     python -m data.processors.funds.aum_by_category
 
-Saída (versionada — CSVs pequenos, mesmo padrão de fund_type_time_series.csv):
-    data/processors/funds/aum_by_category.csv
+Saída (não versionada, fica no data_lake — ver .gitignore):
+    data_lake/funds/aum_by_category.csv
         Colunas: year_month, CATEGORIA, aum_total (Feeders excluídos, DESCONHECIDO fora,
         FoF diversificado isolado em "FoF (diversificado)")
-    data/processors/funds/aum_unknown_pct.csv
+    data_lake/funds/aum_unknown_pct.csv
         Colunas: year_month, pct_desconhecido, aum_desconhecido, aum_total
         (aum_total aqui é o CONSOLIDADO real — Feeders excluídos, DESCONHECIDO incluído;
         é o valor pra linha de referência "AUM total (incl. desconhecidos)" no gráfico)
@@ -89,10 +89,9 @@ from data.processors.funds.fund_type_time_series import (  # noqa: E402
 TP_FUNDO_CORRIGIDO_PATH = settings.DATA_LAKE_DIR / "cvm" / "asset_nav_aum" / "tp_fundo_corrigido.csv"
 COMBINED_DATA_PATH = settings.DATA_LAKE_DIR / "cvm" / "asset_nav_aum" / "extracted_files" / "combined_data.csv"
 CDA_DIR = settings.DATA_LAKE_DIR / "cvm" / "cda_cotas_fundos"
-CURRENT_DIR = Path(__file__).resolve().parent
-ROLE_PATH = CURRENT_DIR / "role_corrigido.csv"
-OUTPUT_PATH = CURRENT_DIR / "aum_by_category.csv"
-UNKNOWN_OUTPUT_PATH = CURRENT_DIR / "aum_unknown_pct.csv"
+ROLE_PATH = settings.DATA_LAKE_DIR / "funds" / "role_corrigido.csv"
+OUTPUT_PATH = settings.DATA_LAKE_DIR / "funds" / "aum_by_category.csv"
+UNKNOWN_OUTPUT_PATH = settings.DATA_LAKE_DIR / "funds" / "aum_unknown_pct.csv"
 
 UNKNOWN = "DESCONHECIDO"
 FOF_CATEGORIA = "FoF (diversificado)"
@@ -316,6 +315,7 @@ def main() -> None:
         .reset_index(name="aum_total")
         .sort_values(["year_month", "CATEGORIA"])
     )
+    OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
     aum.to_csv(OUTPUT_PATH, index=False)
     print(f"Salvo {OUTPUT_PATH} ({len(aum):,} linhas)")
 
