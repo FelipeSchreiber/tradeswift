@@ -8,25 +8,66 @@ const METHOD_LABELS = {
   svi: 'SVI (Gatheral)', sabr: 'SABR (Hagan)',
 }
 
-// Aba 5 — simulação de Monte Carlo sob vol local: paths + densidade no vencimento.
+// Modelos de simulação disponíveis. `local_vol` é o Monte Carlo sob vol local
+// (comportamento histórico); GBM e SLV são as novas opções. A vol local só é
+// usada por `local_vol` e `slv` — por isso o combobox de Interpolação some no GBM.
+const MODEL_ORDER = ['local_vol', 'gbm', 'slv']
+const MODEL_LABELS = {
+  local_vol: 'Vol Local (Dupire)',
+  gbm: 'GBM (vol constante)',
+  slv: 'SLV (vol local × Heston)',
+}
+
+// '' -> undefined (usa default do backend, derivado da vol ATM); senão float.
+const num = (s) => {
+  if (s === '' || s == null) return undefined
+  const v = parseFloat(s)
+  return Number.isNaN(v) ? undefined : v
+}
+
+// Aba 5 — simulação de Monte Carlo: escolha do modelo + paths + densidade no vencimento.
 export default function Simulacao({
   market, ds = { source: 'sim', underlying: 'BTCUSDT' }, method = 'svi', setMethod,
 }) {
+  const [model, setModel] = useState('local_vol')
   const [T, setT] = useState(0.5)
   const [nPaths, setNPaths] = useState(20000)
+  // Parâmetros não estimados (vazio = default do ATM). Vols entram como vol e são
+  // convertidas em variância antes de enviar.
+  const [sigmaVol, setSigmaVol] = useState('') // GBM: σ
+  const [vol0, setVol0] = useState('')         // SLV: √v₀ (vol inicial)
+  const [kappa, setKappa] = useState('')       // SLV: κ
+  const [volLR, setVolLR] = useState('')       // SLV: √θ (vol de longo prazo)
+  const [xi, setXi] = useState('')             // SLV: ξ (vol-of-vol)
+  const [rho, setRho] = useState('')           // SLV: ρ
   const [data, setData] = useState(null)
   const [err, setErr] = useState(null)
   const [loading, setLoading] = useState(false)
 
   const binance = ds.source === 'binance'
 
+  const buildParams = () => {
+    if (model === 'gbm') return { sigma: num(sigmaVol) }
+    if (model === 'slv') {
+      const v0 = num(vol0)
+      const th = num(volLR)
+      return {
+        v0: v0 != null ? v0 * v0 : undefined,
+        theta: th != null ? th * th : undefined,
+        kappa: num(kappa), xi: num(xi), rho: num(rho),
+      }
+    }
+    return {}
+  }
+
   const run = async () => {
     setLoading(true)
     setErr(null)
     try {
+      const params = buildParams()
       const d = binance
-        ? await api.binanceSimulate(ds.underlying, method, T, nPaths, 80)
-        : await api.simulate(market, method, T, nPaths, 80)
+        ? await api.binanceSimulate(ds.underlying, method, T, nPaths, 80, model, params)
+        : await api.simulate(market, method, T, nPaths, 80, model, params)
       setData(d)
     } catch (e) {
       setErr(e.message)
@@ -45,15 +86,23 @@ export default function Simulacao({
 
   return (
     <div>
-      <h2>Simulação · Monte Carlo sob vol local</h2>
+      <h2>Simulação · {MODEL_LABELS[model]}</h2>
 
       <div className="toolbar">
         <label className="field inline">
-          <span>Interpolação</span>
-          <select value={method} onChange={(e) => setMethod && setMethod(e.target.value)}>
-            {METHOD_ORDER.map((m) => <option key={m} value={m}>{METHOD_LABELS[m]}</option>)}
+          <span>Modelo</span>
+          <select value={model} onChange={(e) => setModel(e.target.value)}>
+            {MODEL_ORDER.map((m) => <option key={m} value={m}>{MODEL_LABELS[m]}</option>)}
           </select>
         </label>
+        {model !== 'gbm' && (
+          <label className="field inline">
+            <span>Interpolação</span>
+            <select value={method} onChange={(e) => setMethod && setMethod(e.target.value)}>
+              {METHOD_ORDER.map((m) => <option key={m} value={m}>{METHOD_LABELS[m]}</option>)}
+            </select>
+          </label>
+        )}
         <label className="field inline">
           <span>T (anos)</span>
           <input type="number" step="0.05" min="0.05" max="1"
@@ -71,6 +120,28 @@ export default function Simulacao({
           {loading ? 'Simulando…' : 'Simular'}
         </button>
       </div>
+
+      {/* Parâmetros não estimados do modelo (vazio = usar vol ATM/defaults). */}
+      {model === 'gbm' && (
+        <div className="toolbar">
+          <ParamField label="σ (vol)" value={sigmaVol} onChange={setSigmaVol}
+            step="0.01" placeholder="ATM" />
+        </div>
+      )}
+      {model === 'slv' && (
+        <div className="toolbar">
+          <ParamField label="√v₀ (vol inicial)" value={vol0} onChange={setVol0}
+            step="0.01" placeholder="ATM" />
+          <ParamField label="√θ (vol L.P.)" value={volLR} onChange={setVolLR}
+            step="0.01" placeholder="ATM" />
+          <ParamField label="κ (reversão)" value={kappa} onChange={setKappa}
+            step="0.1" placeholder="2.0" />
+          <ParamField label="ξ (vol-of-vol)" value={xi} onChange={setXi}
+            step="0.1" placeholder="0.5" />
+          <ParamField label="ρ (correl.)" value={rho} onChange={setRho}
+            step="0.05" placeholder="-0.5" />
+        </div>
+      )}
 
       {err && <div className="error">Erro: {err}</div>}
 
@@ -124,5 +195,16 @@ function Metric({ label, value }) {
       <span className="metric-label">{label}</span>
       <span className="metric-value">{value}</span>
     </div>
+  )
+}
+
+// Input numérico de parâmetro de modelo; vazio = default do backend (vol ATM).
+function ParamField({ label, value, onChange, step, placeholder }) {
+  return (
+    <label className="field inline">
+      <span>{label}</span>
+      <input type="number" step={step} placeholder={placeholder}
+        value={value} onChange={(e) => onChange(e.target.value)} />
+    </label>
   )
 }

@@ -26,8 +26,8 @@ export const api = {
     post('/api/localvol/surface', { market, method }),
   localvolDecompose: (market, method, k, T) =>
     post('/api/localvol/decompose', { market, method, k, T }),
-  simulate: (market, method, T, n_paths, n_keep) =>
-    post('/api/simulate', { market, method, T, n_paths, n_keep }),
+  simulate: (market, method, T, n_paths, n_keep, model = 'local_vol', params = {}) =>
+    post('/api/simulate', { market, method, T, n_paths, n_keep, model, ...params }),
   price: (market, option, style, T, K, n_paths, method) =>
     post('/api/price', { market, option, style, T, K, n_paths, method }),
   greeks: (market, option, style, T, K, method) =>
@@ -42,8 +42,8 @@ export const api = {
     post('/api/binance/localvol/surface', { underlying, method }),
   binanceLocalvolDecompose: (underlying, method, k, T) =>
     post('/api/binance/localvol/decompose', { underlying, method, k, T }),
-  binanceSimulate: (underlying, method, T, n_paths, n_keep) =>
-    post('/api/binance/simulate', { underlying, method, T, n_paths, n_keep }),
+  binanceSimulate: (underlying, method, T, n_paths, n_keep, model = 'local_vol', params = {}) =>
+    post('/api/binance/simulate', { underlying, method, T, n_paths, n_keep, model, ...params }),
   binanceStatus: () => get('/api/binance/status'),
   // Catálogo CKAN (Get Data → pipe de dados)
   dataCatalog: () => get('/api/data/catalog'),

@@ -13,6 +13,8 @@ Rodar (a partir da raiz do repo):
 """
 from __future__ import annotations
 
+from typing import Optional
+
 import numpy as np
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -75,7 +77,20 @@ class DecomposeIn(SurfaceMethodIn):
     T: float = 0.5
 
 
-class SimulateIn(BaseModel):
+# Parametros do modelo de simulacao (aba 5). `model` seleciona a dinamica; os
+# demais campos sao os parametros NAO estimados de cada modelo (None => default
+# derivado da vol ATM no backend). v0/theta sao variancias (vol^2).
+class SimModelParams(BaseModel):
+    model: str = "local_vol"  # "local_vol" | "gbm" | "slv"
+    sigma: Optional[float] = None  # GBM: vol constante
+    v0: Optional[float] = None     # SLV: variancia inicial
+    kappa: Optional[float] = None  # SLV: velocidade de reversao
+    theta: Optional[float] = None  # SLV: variancia de longo prazo
+    xi: Optional[float] = None     # SLV: vol-of-vol
+    rho: Optional[float] = None    # SLV: correlacao spot x variancia
+
+
+class SimulateIn(SimModelParams):
     market: MarketIn = Field(default_factory=MarketIn)
     method: str = "svi"
     T: float = 0.5
@@ -341,12 +356,36 @@ def localvol_decompose(inp: DecomposeIn):
     }
 
 
+def _run_sim_model(lv, inp: SimModelParams, T: float) -> dict:
+    """Roda o modelo de simulacao escolhido (inp.model) sobre a superficie `lv`.
+
+    Fonte unica do dispatch para os dois endpoints (simulado e Binance). Campos
+    None caem no default de cada metodo (derivado da vol ATM / valores tipicos).
+    """
+    n_paths = int(inp.n_paths)
+    n_keep = int(inp.n_keep)
+    if inp.model == "gbm":
+        res = lv.gbm_paths(T, sigma=inp.sigma, n_paths=n_paths, n_keep=n_keep)
+    elif inp.model == "slv":
+        res = lv.slv_paths(
+            T, v0=inp.v0, theta=inp.theta,
+            kappa=inp.kappa if inp.kappa is not None else 2.0,
+            xi=inp.xi if inp.xi is not None else 0.5,
+            rho=inp.rho if inp.rho is not None else -0.5,
+            n_paths=n_paths, n_keep=n_keep,
+        )
+    else:
+        res = lv.mc_paths(T, n_paths=n_paths, n_keep=n_keep)
+    res["model"] = inp.model
+    return res
+
+
 @app.post("/api/simulate")
 def simulate(inp: SimulateIn):
     """Aba 5 — paths de Monte Carlo + densidade no vencimento."""
     method = inp.method if inp.method in interpolation.METHODS else "svi"
     _, _, _, lv = _build_lv(inp.market, method=method)
-    res = lv.mc_paths(inp.T, n_paths=int(inp.n_paths), n_keep=int(inp.n_keep))
+    res = _run_sim_model(lv, inp, float(inp.T))
     res["method"] = method
     res["T"] = float(inp.T)
     return res
@@ -537,7 +576,7 @@ class BinanceSurfaceIn(BaseModel):
     method: str = "poly"
 
 
-class BinanceSimulateIn(BinanceSurfaceIn):
+class BinanceSimulateIn(BinanceSurfaceIn, SimModelParams):
     T: float = 0.25
     n_paths: int = 20000
     n_keep: int = 80
@@ -645,7 +684,7 @@ def binance_simulate(inp: BinanceSimulateIn):
         raise
     except Exception as e:  # noqa: BLE001
         raise HTTPException(status_code=502, detail=f"Binance EAPI: {e}")
-    res = lv.mc_paths(inp.T, n_paths=int(inp.n_paths), n_keep=int(inp.n_keep))
+    res = _run_sim_model(lv, inp, float(inp.T))
     res["method"] = method
     res["T"] = float(inp.T)
     return res

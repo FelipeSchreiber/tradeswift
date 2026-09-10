@@ -176,11 +176,10 @@ class LocalVolSurface:
         stderr = disc * payoff.std(ddof=1) / np.sqrt(n_paths)
         return {"price": float(price), "stderr": float(stderr)}
 
-    # --- paths + densidade terminal (visualizacao) ------------------------- #
-    def mc_paths(self, T, n_paths=20000, n_steps=60, n_keep=80, n_bins=60, seed=7):
-        logS, grid, mat = self._simulate_logS(
-            T, n_paths, n_steps, seed, keep_full=True
-        )
+    # --- saida comum: amostra de paths + densidade terminal ---------------- #
+    def _summary(self, logS, grid, mat, n_keep, n_bins, T) -> dict:
+        """Monta o dict de saida (paths + densidade de S_T) compartilhado pelos
+        tres modelos de simulacao (vol local, GBM e SLV)."""
         paths = np.exp(mat[:, :n_keep]).T  # (n_keep, n_steps+1)
         ST = np.exp(logS)
         counts, edges = np.histogram(ST, bins=n_bins, density=True)
@@ -196,6 +195,85 @@ class LocalVolSurface:
             "std": float(ST.std(ddof=1)),
             "F": float(forward(self.spot, self.rd, self.rf, T)),
         }
+
+    # --- paths + densidade terminal sob vol local (visualizacao) ----------- #
+    def mc_paths(self, T, n_paths=20000, n_steps=60, n_keep=80, n_bins=60, seed=7):
+        logS, grid, mat = self._simulate_logS(
+            T, n_paths, n_steps, seed, keep_full=True
+        )
+        return self._summary(logS, grid, mat, n_keep, n_bins, T)
+
+    # --- GBM: vol constante (Black-Scholes) -------------------------------- #
+    def gbm_paths(self, T, sigma=None, n_paths=20000, n_steps=60, n_keep=80,
+                  n_bins=60, seed=7):
+        """Monte Carlo sob GBM com vol constante.
+
+        Dinamica risk-neutral dS/S = (rd-rf)dt + sigma dW; o passo em log e exato
+        para sigma constante. `sigma=None` usa a vol implicita ATM no prazo T.
+        """
+        if sigma is None or not np.isfinite(sigma) or sigma <= 0:
+            sigma = float(self.implied_vol(0.0, T))
+        rng = np.random.default_rng(seed)
+        dt = T / n_steps
+        sqrt_dt = np.sqrt(dt)
+        drift = (self.rd - self.rf) * dt
+
+        logS = np.full(n_paths, np.log(self.spot))
+        mat = np.empty((n_steps + 1, n_paths))
+        mat[0] = logS
+        for i in range(n_steps):
+            z = rng.standard_normal(n_paths)
+            logS = logS + drift - 0.5 * sigma**2 * dt + sigma * sqrt_dt * z
+            mat[i + 1] = logS
+        grid = np.linspace(0.0, T, n_steps + 1)
+        return self._summary(logS, grid, mat, n_keep, n_bins, T)
+
+    # --- SLV: vol local x variancia estocastica (Heston), leverage desacoplada
+    def slv_paths(self, T, v0=None, kappa=2.0, theta=None, xi=0.5, rho=-0.5,
+                  n_paths=20000, n_steps=60, n_keep=80, n_bins=60, seed=7):
+        """Monte Carlo sob Stochastic Local Volatility (leverage desacoplada).
+
+        Spot:      dS/S = (rd-rf)dt + L(S,t) sqrt(v) dW^S
+        Variancia: dv   = kappa(theta - v)dt + xi sqrt(v) dW^v  (Heston/CIR),
+                   com d<W^S,W^v> = rho dt.
+        Leverage:  L(S,t) = sigma_LV(S,t) / sqrt(E[v_t]),
+                   E[v_t] = theta + (v0-theta) e^{-kappa t}  (media fechada do CIR).
+
+        Aproximacao desacoplada: o SLV exato (Gyongy) usaria E[v_t | S_t]; aqui
+        usamos E[v_t]. A propriedade de martingale (E[S_T]=F(T)) e preservada.
+        v0/theta sao variancias; None -> (vol ATM)^2.
+        """
+        atm_var = float(self.implied_vol(0.0, T)) ** 2
+        if v0 is None or not np.isfinite(v0) or v0 <= 0:
+            v0 = atm_var
+        if theta is None or not np.isfinite(theta) or theta <= 0:
+            theta = atm_var
+        rho = float(np.clip(rho, -0.999, 0.999))
+        rng = np.random.default_rng(seed)
+        dt = T / n_steps
+        sqrt_dt = np.sqrt(dt)
+        drift = (self.rd - self.rf) * dt
+
+        logS = np.full(n_paths, np.log(self.spot))
+        v = np.full(n_paths, float(v0))
+        mat = np.empty((n_steps + 1, n_paths))
+        mat[0] = logS
+        for i in range(n_steps):
+            t = i * dt
+            Ev = max(theta + (v0 - theta) * np.exp(-kappa * t), 1e-8)
+            S = np.exp(logS)
+            sig_lv = np.clip(self.local_vol_from_spot(S, t + dt / 2), 1e-3, 5.0)
+            lev = np.clip(sig_lv / np.sqrt(Ev), 1e-3, 20.0)
+            vpos = np.maximum(v, 0.0)  # full truncation do CIR
+            sig = lev * np.sqrt(vpos)  # vol instantanea do spot
+            zv = rng.standard_normal(n_paths)
+            zperp = rng.standard_normal(n_paths)
+            zs = rho * zv + np.sqrt(1.0 - rho**2) * zperp
+            logS = logS + drift - 0.5 * sig**2 * dt + sig * sqrt_dt * zs
+            v = v + kappa * (theta - vpos) * dt + xi * np.sqrt(vpos) * sqrt_dt * zv
+            mat[i + 1] = logS
+        grid = np.linspace(0.0, T, n_steps + 1)
+        return self._summary(logS, grid, mat, n_keep, n_bins, T)
 
     # --- pricer americano por Longstaff-Schwartz (LSM) --------------------- #
     def lsm_price(self, K, T, option="put", n_paths=40000, n_steps=60, seed=7):
