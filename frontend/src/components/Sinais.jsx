@@ -11,6 +11,12 @@ const SIGNAL_BLOCKS = [
     icon: '📊',
     description: 'Análise quantitativa de fundos brasileiros (CDI benchmark)',
   },
+  {
+    id: 'setores',
+    title: 'Setores',
+    icon: '🏭',
+    description: 'Visões consolidadas por setor da economia — começando pela Indústria de Fundos',
+  },
 ]
 
 export default function Sinais({ onOpen }) {

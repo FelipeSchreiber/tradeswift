@@ -7,6 +7,7 @@ import CalculadoraOpcoes, {
   assetsOf,
 } from './components/CalculadoraOpcoes.jsx'
 import HedgeFunds from './components/HedgeFunds.jsx'
+import Setores from './components/Setores.jsx'
 import Home from './components/Home.jsx'
 import Sinais from './components/Sinais.jsx'
 import Dados from './components/Dados.jsx'
@@ -111,7 +112,8 @@ const PATH_TO_TAB = Object.fromEntries(
 const SINAIS_VIEWS = {
   hub: '/sinais',
   calculadora_opcoes: '/sinais/calculadora_opcoes',
-  hedge: '/sinais/hedge'
+  hedge: '/sinais/hedge',
+  setores: '/sinais/setores'
 }
 
 const PATH_TO_SINAIS_VIEW = Object.fromEntries(
@@ -390,6 +392,12 @@ export default function App() {
           >
             📊 Hedge Fund Industry
           </button>
+          <button
+            className={sinaisView === 'setores' ? 'header-block active' : 'header-block'}
+            onClick={() => goToSinaisView('setores')}
+          >
+            🏭 Setores
+          </button>
         </nav>
       )}
 
@@ -449,6 +457,7 @@ export default function App() {
               <CalculadoraOpcoes market={market} route={calc} onNavigate={goToCalc} />
             )}
             {tab === 'estrategias' && sinaisView === 'hedge' && <HedgeFunds />}
+            {tab === 'estrategias' && sinaisView === 'setores' && <Setores />}
             {tab === 'dados' && <Dados dadosType={dadosType} dadosView={dadosView} />}
             {tab === 'processamento' && <Processamento view={procView} />}
             {tab === 'backtest' && <Backtest />}
