@@ -70,5 +70,7 @@ export const api = {
   selectedQuantFunds: () => get('/api/hedge-funds/selected-quant-funds'),
   allQuantFunds: () => get('/api/hedge-funds/all-quant-funds'),
   industryFunds: () => get('/api/hedge-funds/industry-funds'),
-  aumTimeSeries: () => get('/api/hedge-funds/aum-time-series')
+  aumTimeSeries: () => get('/api/hedge-funds/aum-time-series'),
+  // Setores > Indústria de Fundos
+  setoresAumPorCategoria: () => get('/api/setores/industria-fundos/aum-por-categoria')
 }
