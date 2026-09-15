@@ -174,32 +174,85 @@ const DOCS = {
   },
 
   sim: {
-    title: '5 · Simulação — Monte Carlo sob vol local',
+    title: '5 · Simulação — GBM, SLV e vol local',
     body: () => (
       <>
         <p>
-          Com <Tex>{r`\sigma_{LV}(S,t)`}</Tex> da etapa 4 simulamos trajetórias do spot sob a
-          medida risk-neutral doméstica.
+          Simulamos trajetórias do spot sob a medida risk-neutral doméstica. O <b>combobox
+          Modelo</b> escolhe a dinâmica; todos partilham o mesmo <i>drift</i> risk-neutral
+          <Tex>{r`\,r_d-r_f\,`}</Tex> (para BTCUSDT, <Tex>{r`r_d=r_f=0`}</Tex>, logo o spot é um
+          martingale) e a mesma discretização temporal <Tex>{r`0=t_0<\dots<t_n=T`}</Tex>. Os
+          <b>parâmetros não estimados</b> (informados na tela) diferem por modelo; a
+          <b> vol local</b> <Tex>{r`\sigma_{LV}(S,t)`}</Tex> da etapa 4 é <i>estimada</i> da
+          superfície e usada pelos modelos Vol Local e SLV.
         </p>
 
-        <h3>Dinâmica risk-neutral</h3>
-        <TexBlock>{r`\frac{dS_t}{S_t} = (r_d - r_f)\,dt + \sigma_{LV}(S_t,t)\,dW_t.`}</TexBlock>
-        <p>Aplicando Itô a <Tex>{r`\ln S`}</Tex>:</p>
-        <TexBlock>{r`d\ln S_t = \Big(r_d - r_f - \tfrac12\,\sigma_{LV}^2(S_t,t)\Big)dt + \sigma_{LV}(S_t,t)\,dW_t.`}</TexBlock>
-
-        <h3>Discretização de Euler–Maruyama</h3>
-        <TexBlock>{r`\ln S_{t+\Delta t} = \ln S_t + \Big(r_d - r_f - \tfrac12\sigma^2\Big)\Delta t + \sigma\sqrt{\Delta t}\,Z, \quad Z\sim\mathcal{N}(0,1),`}</TexBlock>
+        <h3>Modelo A · GBM (volatilidade constante)</h3>
         <p>
-          com a vol local avaliada no ponto médio do passo
-          (<Tex>{r`\sigma = \sigma_{LV}(S_t,\,t+\Delta t/2)`}</Tex>) após converter
-          <Tex>{r`S \to k = \ln(S/F(t))`}</Tex>. Usa-se a grade temporal
-          <Tex>{r`0 = t_0 < \dots < t_n = T`}</Tex>.
+          Movimento browniano geométrico com volatilidade <Tex>{r`\sigma`}</Tex> constante
+          (o único parâmetro não estimado; se em branco, usa a vol implícita ATM no prazo):
         </p>
+        <TexBlock>{r`\frac{dS_t}{S_t} = (r_d - r_f)\,dt + \sigma\,dW_t.`}</TexBlock>
+        <p>Por Itô em <Tex>{r`\ln S`}</Tex> a dinâmica tem solução exata (log-normal):</p>
+        <TexBlock>{r`d\ln S_t = \Big(r_d - r_f - \tfrac12\sigma^2\Big)dt + \sigma\,dW_t,`}</TexBlock>
+        <TexBlock>{r`S_T = S_0\,\exp\!\Big[\big(r_d - r_f - \tfrac12\sigma^2\big)T + \sigma\sqrt{T}\,Z\Big], \quad Z\sim\mathcal{N}(0,1).`}</TexBlock>
+        <p>
+          O passo em log é <b>exato</b> para <Tex>{r`\sigma`}</Tex> constante (não há erro de
+          discretização): <Tex>{r`\ln S_{t+\Delta t} = \ln S_t + (r_d-r_f-\tfrac12\sigma^2)\Delta t + \sigma\sqrt{\Delta t}\,Z`}</Tex>.
+        </p>
+
+        <h3>Modelo B · Vol Local (Dupire)</h3>
+        <p>
+          A difusão instantânea é a vol local <Tex>{r`\sigma_{LV}(S,t)`}</Tex> da etapa 4 — sem
+          parâmetros livres além do método de interpolação que define a superfície:
+        </p>
+        <TexBlock>{r`\frac{dS_t}{S_t} = (r_d - r_f)\,dt + \sigma_{LV}(S_t,t)\,dW_t,`}</TexBlock>
+        <TexBlock>{r`\ln S_{t+\Delta t} = \ln S_t + \Big(r_d - r_f - \tfrac12\sigma^2\Big)\Delta t + \sigma\sqrt{\Delta t}\,Z, \quad \sigma = \sigma_{LV}(S_t,\,t+\tfrac{\Delta t}{2}),`}</TexBlock>
+        <p>
+          com a vol local avaliada no ponto médio do passo, após converter
+          <Tex>{r`\;S \to k = \ln(S/F(t))`}</Tex> (Euler–Maruyama).
+        </p>
+
+        <h3>Modelo C · SLV (vol local × variância estocástica)</h3>
+        <p>
+          O <i>Stochastic Local Volatility</i> combina a vol local com uma variância estocástica
+          <Tex>{r`\,v_t`}</Tex> tipo Heston, ligadas por uma função de <b>alavancagem</b>
+          <Tex>{r`\,L(S,t)`}</Tex>:
+        </p>
+        <TexBlock>{r`\frac{dS_t}{S_t} = (r_d - r_f)\,dt + L(S_t,t)\,\sqrt{v_t}\,dW_t^{S},`}</TexBlock>
+        <TexBlock>{r`dv_t = \kappa\,(\theta - v_t)\,dt + \xi\,\sqrt{v_t}\,dW_t^{v}, \qquad d\langle W^S, W^v\rangle_t = \rho\,dt.`}</TexBlock>
+        <p>
+          A variância <Tex>{r`v`}</Tex> reverte à média <Tex>{r`\theta`}</Tex> com velocidade
+          <Tex>{r`\,\kappa`}</Tex>, tem vol-of-vol <Tex>{r`\xi`}</Tex> e correlaciona-se com o spot
+          por <Tex>{r`\rho`}</Tex> — os <b>parâmetros não estimados</b> (junto de
+          <Tex>{r`\,v_0`}</Tex>). Na tela, <Tex>{r`v_0`}</Tex> e <Tex>{r`\theta`}</Tex> entram como
+          volatilidades <Tex>{r`\sqrt{v_0},\sqrt{\theta}`}</Tex> e são elevadas ao quadrado.
+        </p>
+        <p>Usamos a alavancagem na forma <b>desacoplada</b>:</p>
+        <TexBlock>{r`L(S,t) = \frac{\sigma_{LV}(S,t)}{\sqrt{\mathbb{E}[v_t]}}, \qquad \mathbb{E}[v_t] = \theta + (v_0 - \theta)\,e^{-\kappa t},`}</TexBlock>
+        <p>
+          de modo que a vol instantânea do spot é a vol local reescalada pela razão entre a
+          variância realizada e a esperada:
+        </p>
+        <TexBlock>{r`\sigma_{\text{inst}}(S,t) = L(S,t)\,\sqrt{v_t} = \sigma_{LV}(S,t)\,\sqrt{\frac{v_t}{\mathbb{E}[v_t]}}.`}</TexBlock>
+        <p className="muted small">
+          <b>Aproximação:</b> o SLV exato (Gyöngy) usaria a esperança <i>condicional</i>
+          <Tex>{r`\;\mathbb{E}[v_t\mid S_t=S]`}</Tex>, que faz o modelo reprecificar as vanillas
+          exatamente. Aqui usamos a esperança <i>incondicional</i> <Tex>{r`\mathbb{E}[v_t]`}</Tex>
+          (desacoplada), fechada para o CIR — mais rápida, mas o encaixe às vanillas é apenas
+          aproximado. A propriedade de martingale (abaixo) é preservada de qualquer forma. O caso
+          <Tex>{r`\xi=0`}</Tex> com <Tex>{r`\sqrt{v_0}=\sqrt{\theta}`}</Tex> recupera o Modelo B.
+        </p>
+        <p>Discretização de Euler com <b>truncamento total</b> do CIR (<Tex>{r`v^+ = \max(v,0)`}</Tex>):</p>
+        <TexBlock>{r`v_{t+\Delta t} = v_t + \kappa(\theta - v_t^{+})\,\Delta t + \xi\,\sqrt{v_t^{+}}\,\sqrt{\Delta t}\,Z^{v},`}</TexBlock>
+        <TexBlock>{r`\ln S_{t+\Delta t} = \ln S_t + \Big(r_d - r_f - \tfrac12 L^2 v_t^{+}\Big)\Delta t + L\,\sqrt{v_t^{+}}\,\sqrt{\Delta t}\,Z^{S},`}</TexBlock>
+        <p>com choques correlacionados e a condição de Feller que mantém <Tex>{r`v>0`}</Tex>:</p>
+        <TexBlock>{r`Z^{S} = \rho\,Z^{v} + \sqrt{1-\rho^2}\,Z^{\perp}, \qquad 2\,\kappa\,\theta \ge \xi^2.`}</TexBlock>
 
         <h3>Densidade terminal e consistência</h3>
         <p>
-          A densidade de <Tex>{r`S_T`}</Tex> é estimada por histograma. A propriedade de
-          martingale do forward garante
+          Em todos os modelos a densidade de <Tex>{r`S_T`}</Tex> é estimada por histograma. Como o
+          <i>drift</i> é exatamente <Tex>{r`r_d-r_f`}</Tex> e a difusão é um martingale, vale
         </p>
         <TexBlock>{r`\mathbb{E}^{\,Q}[\,S_T\,] = S\,e^{(r_d-r_f)T} = F(T),`}</TexBlock>
         <p>verificada empiricamente na média amostral exibida na tela.</p>
