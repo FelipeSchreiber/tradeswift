@@ -15,6 +15,7 @@ import Processamento from './components/Processamento.jsx'
 import Backtest from './components/Backtest.jsx'
 import Execucao from './components/Execucao.jsx'
 import Avaliacao from './components/Avaliacao.jsx'
+import Laboratorio from './components/Laboratorio.jsx'
 
 const DEFAULT_MARKET = {
   spot: 5.4,
@@ -30,7 +31,8 @@ const FLOW_BLOCKS = [
   { id: 'sinais', label: 'Sinais', icon: '🧠' },
   { id: 'backtest', label: 'Backtest', icon: '🔁' },
   { id: 'execucao', label: 'Execução', icon: '🚀' },
-  { id: 'avaliacao', label: 'Avaliação', icon: '📈' }
+  { id: 'avaliacao', label: 'Avaliação', icon: '📈' },
+  { id: 'laboratorio', label: 'Laboratório', icon: '🔬' }
 ]
 
 // Tipos de avaliação exibidos na barra abaixo do header (somente em /avaliacao)
@@ -41,6 +43,15 @@ const AVALIACAO_TYPES = [
   { id: 'optim', label: '🧮 Otimização' },
   { id: 'sobre', label: 'Sobre' }
 ]
+
+// Sub-páginas do Laboratório
+const LAB_PAGES = [
+  { id: 'matematica', label: 'Matemática' }
+]
+const LAB_PAGE_TO_SLUG = { matematica: 'matematica' }
+const SLUG_TO_LAB_PAGE = Object.fromEntries(
+  Object.entries(LAB_PAGE_TO_SLUG).map(([p, s]) => [s, p])
+)
 
 // Slug de cada tipo de avaliação na URL: /avaliacao/<slug>
 const EVAL_TYPE_TO_SLUG = {
@@ -90,7 +101,8 @@ const BLOCK_TO_TAB = {
   sinais: 'estrategias',
   backtest: 'backtest',
   execucao: 'execucao',
-  avaliacao: 'avaliacao'
+  avaliacao: 'avaliacao',
+  laboratorio: 'laboratorio'
 }
 
 // URL de cada aba — clicar em Sinais leva o endpoint a /sinais, etc.
@@ -101,7 +113,8 @@ const TAB_TO_PATH = {
   estrategias: '/sinais',
   backtest: '/backtest',
   execucao: '/execucao',
-  avaliacao: '/avaliacao'
+  avaliacao: '/avaliacao',
+  laboratorio: '/laboratorio'
 }
 
 const PATH_TO_TAB = Object.fromEntries(
@@ -162,7 +175,7 @@ const calcPath = ({ tab, source, asset, view, sobre }) => {
 // Lê a rota atual e devolve { tab, sinaisView, calc, evalType }
 const routeFromPath = () => {
   const path = window.location.pathname
-  const base = { sinaisView: 'hub', calc: DEFAULT_CALC, evalType: 'one', dadosType: 'history', dadosView: 'price', procView: 'price' }
+  const base = { sinaisView: 'hub', calc: DEFAULT_CALC, evalType: 'one', dadosType: 'history', dadosView: 'price', procView: 'price', labPage: 'matematica' }
   // Compatibilidade com o link antigo /sinais/calculadora
   if (path === '/sinais/calculadora') {
     return { ...base, tab: 'estrategias', sinaisView: 'calculadora_opcoes' }
@@ -208,6 +221,10 @@ const routeFromPath = () => {
   if (path in PATH_TO_SINAIS_VIEW) {
     return { ...base, tab: 'estrategias', sinaisView: PATH_TO_SINAIS_VIEW[path] }
   }
+  if (path === '/laboratorio' || path.startsWith('/laboratorio/')) {
+    const rest = path.slice('/laboratorio'.length).split('/').filter(Boolean)
+    return { ...base, tab: 'laboratorio', labPage: SLUG_TO_LAB_PAGE[rest[0]] ?? 'matematica' }
+  }
   return { ...base, tab: PATH_TO_TAB[path] ?? 'home' }
 }
 
@@ -221,6 +238,7 @@ export default function App() {
   const [dadosType, setDadosType] = useState(initialRoute.dadosType)
   const [dadosView, setDadosView] = useState(initialRoute.dadosView)
   const [procView, setProcView] = useState(initialRoute.procView)
+  const [labPage, setLabPage] = useState(initialRoute.labPage)
   const [dark, setDark] = useState(true)
 
   useEffect(() => {
@@ -238,6 +256,7 @@ export default function App() {
       setDadosType(r.dadosType)
       setDadosView(r.dadosView)
       setProcView(r.procView)
+      setLabPage(r.labPage)
     }
     window.addEventListener('popstate', onPopState)
     return () => window.removeEventListener('popstate', onPopState)
@@ -256,6 +275,11 @@ export default function App() {
     if (nextTab === 'avaliacao') {
       setEvalType('one')
       pushPath(`/avaliacao/${EVAL_TYPE_TO_SLUG.one}`)
+      return
+    }
+    if (nextTab === 'laboratorio') {
+      setLabPage('matematica')
+      pushPath(`/laboratorio/${LAB_PAGE_TO_SLUG.matematica}`)
       return
     }
     pushPath(TAB_TO_PATH[nextTab] ?? '/')
@@ -311,6 +335,12 @@ export default function App() {
     setTab('processamento')
     setProcView(view)
     pushPath(`/view_and_process/${PROC_VIEW_TO_SLUG[view]}`)
+  }
+
+  const goToLabPage = (page) => {
+    setTab('laboratorio')
+    setLabPage(page)
+    pushPath(`/laboratorio/${LAB_PAGE_TO_SLUG[page]}`)
   }
 
   // Seleciona a sub-view do stream (/dados/market_data_stream/<view>)
@@ -446,6 +476,21 @@ export default function App() {
         </nav>
       )}
 
+      {/* Barra de sub-páginas do Laboratório */}
+      {tab === 'laboratorio' && (
+        <nav className="subheader">
+          {LAB_PAGES.map((p) => (
+            <button
+              key={p.id}
+              className={labPage === p.id ? 'header-block active' : 'header-block'}
+              onClick={() => goToLabPage(p.id)}
+            >
+              {p.label}
+            </button>
+          ))}
+        </nav>
+      )}
+
       <main className={tab === 'avaliacao' ? 'content full' : 'content'}>
         {tab === 'avaliacao' ? (
           <Avaliacao evalType={evalType} />
@@ -462,6 +507,7 @@ export default function App() {
             {tab === 'processamento' && <Processamento view={procView} />}
             {tab === 'backtest' && <Backtest />}
             {tab === 'execucao' && <Execucao />}
+            {tab === 'laboratorio' && <Laboratorio page={labPage} />}
           </section>
         )}
       </main>

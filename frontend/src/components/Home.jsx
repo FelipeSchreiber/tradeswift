@@ -61,6 +61,22 @@ export default function Home({ highlightBlock, onNavigate }) {
           />
         ))}
       </section>
+
+      <section style={{ marginTop: '32px' }}>
+        <h3 style={{ fontSize: '1rem', fontWeight: 600, marginBottom: '12px', color: 'var(--text-muted, #666)' }}>
+          Laboratório
+        </h3>
+        <div className="stage-grid" style={{ gridTemplateColumns: 'minmax(240px, 320px)' }}>
+          <StageBlock
+            id="laboratorio"
+            icon="🔬"
+            title="Laboratório"
+            description="Ferramentas experimentais e análises matemáticas"
+            isHighlighted={false}
+            onNavigate={onNavigate}
+          />
+        </div>
+      </section>
     </div>
   )
 }
