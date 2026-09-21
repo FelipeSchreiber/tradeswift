@@ -103,7 +103,15 @@ function AvaliacaoRunner({ count }) {
     setRunning(true)
     setErr(null)
     try {
-      const objs = slots.map(slotObj)
+      let freshStrategies = strategies
+      if (slots.some((s) => s.source === 'sim')) {
+        const d = await api.evaluationStrategies(simParams)
+        freshStrategies = d.strategies
+        setStrategies(freshStrategies)
+      }
+      const freshSlotObj = (slot) =>
+        slot.source === 'cvm' ? slot.obj : (freshStrategies.find((s) => s.id === slot.simId) ?? null)
+      const objs = slots.map(freshSlotObj)
       const res = await Promise.all(objs.map((o) => api.evaluateStrategy(o)))
       setResults(res)
     } catch (e) {
@@ -365,6 +373,12 @@ function StrategyReport({ result }) {
 
       <h4>Sharpe Ratio - Análise outlier (Removendo os piores e melhores X retornos)</h4>
       <SharpeOutlierChart2 result={result} />
+
+      <h4>Cobertura de datas (preenchimento)</h4>
+      <DateCoverageChart result={result} />
+
+      <h4>Autocorrelação e autocorrelação parcial (ACF / PACF)</h4>
+      <AutocorrelationChart result={result} />
     </div>
   )
 }
@@ -432,8 +446,8 @@ function DistChart({ result }) {
       layout={{
         height: 300, margin: { l: 55, r: 55, t: 10, b: 40 }, bargap: 0.02,
         xaxis: { title: 'retorno diário (%)' },
-        yaxis: { title: 'densidade (histograma)' },
-        yaxis2: { title: 'densidade (normal)', overlaying: 'y', side: 'right', showgrid: false },
+        yaxis: { title: 'densidade (histograma)', rangemode: 'tozero' },
+        yaxis2: { title: 'densidade (normal)', overlaying: 'y', side: 'right', showgrid: false, rangemode: 'tozero' },
         legend: { orientation: 'h', y: -0.25 },
       }}
       style={{ height: 300 }}
@@ -441,25 +455,62 @@ function DistChart({ result }) {
   )
 }
 
+// Cores das barras dos gráficos de piores episódios: histórico em verde,
+// episódio atual (na ponta) em vermelho.
+const EPISODE_GREEN = 'rgba(144,208,144,0.85)'
+const EPISODE_RED = 'rgba(225,87,89,0.85)'
+
+// Episódio de drawdown "atual" — medido na ponta (último ponto) a partir da
+// série de drawdown. Espelha o cálculo de duração do backend (n - start_idx):
+// o trecho submerso final é a sequência de pontos finais com drawdown < 0.
+function currentEpisode(result) {
+  const dd = result.drawdown ?? []
+  const dates = result.dates ?? []
+  const n = dd.length
+  if (!n) return null
+  let startIdx = n
+  for (let i = n - 1; i >= 0 && dd[i] < 0; i--) startIdx = i
+  const submerged = startIdx < n
+  return {
+    depth_pct: dd[n - 1] * 100,
+    duration_days: submerged ? n - startIdx : 0,
+    start: submerged ? dates[startIdx] : dates[n - 1],
+    submerged,
+  }
+}
+
+// Pinta uma barra histórica de vermelho quando ela é o episódio em curso
+// (mesma data de início do atual submerso); senão, verde.
+function episodeColor(episode, cur) {
+  return cur && cur.submerged && episode.start === cur.start ? EPISODE_RED : EPISODE_GREEN
+}
+
 function WorstDrawdownsChart({ result }) {
   const episodes = result.worst_drawdowns ?? []
   if (!episodes.length) return null
   const sorted = [...episodes].sort((a, b) => a.depth_pct - b.depth_pct)
+  const cur = currentEpisode(result)
+  const curDepth = cur ? cur.depth_pct : 0
+  // Folga no eixo p/ os rótulos "outside" da maior barra não serem cortados
+  // (drawdowns são ≤ 0; folga embaixo p/ o mais fundo, e um pouco em cima p/ o "Atual" ~0).
+  const minY = Math.min(...sorted.map((e) => e.depth_pct), curDepth, 0)
+  const pad = Math.max(Math.abs(minY) * 0.15, 1)
   return (
     <Plot
       data={[{
         type: 'bar',
-        x: sorted.map((e) => e.start),
-        y: sorted.map((e) => e.depth_pct),
-        marker: { color: sorted.map(() => 'rgba(225,87,89,0.85)') },
-        text: sorted.map((e) => `${e.depth_pct.toFixed(2)}%`),
+        x: [...sorted.map((e) => e.start), 'Atual'],
+        y: [...sorted.map((e) => e.depth_pct), curDepth],
+        marker: { color: [...sorted.map((e) => episodeColor(e, cur)), EPISODE_RED] },
+        text: [...sorted.map((e) => `${e.depth_pct.toFixed(2)}%`), `${curDepth.toFixed(2)}%`],
         textposition: 'outside',
+        cliponaxis: false,
         hovertemplate: '<b>Início:</b> %{x}<br><b>Drawdown:</b> %{y:.2f}%<extra></extra>',
       }]}
       layout={{
-        height: 320, margin: { l: 55, r: 10, t: 10, b: 70 },
+        height: 320, margin: { l: 55, r: 10, t: 30, b: 70 },
         xaxis: { title: 'data de início', type: 'category', tickangle: -35 },
-        yaxis: { title: 'drawdown (%)' },
+        yaxis: { title: 'drawdown (%)', range: [minY - pad, pad] },
       }}
       style={{ height: 320 }}
     />
@@ -470,21 +521,27 @@ function WorstUnderwaterChart({ result }) {
   const episodes = result.worst_underwater ?? []
   if (!episodes.length) return null
   const sorted = [...episodes].sort((a, b) => b.duration_days - a.duration_days)
+  const cur = currentEpisode(result)
+  const curDuration = cur ? cur.duration_days : 0
+  // Folga no topo do eixo p/ o rótulo "outside" da barra mais alta não ser cortado.
+  const maxY = Math.max(...sorted.map((e) => e.duration_days), curDuration, 0)
+  const pad = Math.max(maxY * 0.15, 1)
   return (
     <Plot
       data={[{
         type: 'bar',
-        x: sorted.map((e) => e.start),
-        y: sorted.map((e) => e.duration_days),
-        marker: { color: 'rgba(144,208,144,0.85)' },
-        text: sorted.map((e) => `${e.duration_days}d`),
+        x: [...sorted.map((e) => e.start), 'Atual'],
+        y: [...sorted.map((e) => e.duration_days), curDuration],
+        marker: { color: [...sorted.map((e) => episodeColor(e, cur)), EPISODE_RED] },
+        text: [...sorted.map((e) => `${e.duration_days}`), `${curDuration}`],
         textposition: 'outside',
+        cliponaxis: false,
         hovertemplate: '<b>Início:</b> %{x}<br><b>Duração:</b> %{y} dias<extra></extra>',
       }]}
       layout={{
-        height: 320, margin: { l: 55, r: 10, t: 10, b: 70 },
+        height: 320, margin: { l: 55, r: 10, t: 30, b: 70 },
         xaxis: { title: 'data de início', type: 'category', tickangle: -35 },
-        yaxis: { title: 'duração (dias)' },
+        yaxis: { title: 'duração (dias)', range: [0, maxY + pad] },
       }}
       style={{ height: 320 }}
     />
@@ -559,6 +616,118 @@ function SharpeOutlierChart2({ result }) {
         height: 320, margin: { l: 55, r: 10, t: 10, b: 50 }, bargap: 0.25,
         xaxis: { title: 'retornos removidos (piores + melhores)' },
         yaxis: { title: 'Sharpe Ratio', rangemode: 'tozero' },
+      }}
+      style={{ height: 320 }}
+    />
+  )
+}
+
+// --- cobertura de datas (preenchimento) ------------------------------------ //
+// Dispersão X=Y das datas: cada ponto é uma data (data, data) sobre a diagonal.
+// A densidade/uniformidade dos pontos mostra o preenchimento da amostra e
+// eventuais lacunas na série de cada estratégia.
+function DateCoverageChart({ result }) {
+  const dates = result.dates ?? []
+  if (!dates.length) return null
+  return (
+    <Plot
+      data={[{
+        type: 'scatter', mode: 'markers', name: 'datas',
+        x: dates, y: dates,
+        marker: { color: 'rgba(78,121,167,0.7)', size: 5 },
+        hovertemplate: '%{x}<extra></extra>',
+      }]}
+      layout={{
+        height: 320, margin: { l: 80, r: 10, t: 10, b: 55 },
+        xaxis: { title: 'data' }, yaxis: { title: 'data' },
+      }}
+      style={{ height: 320 }}
+    />
+  )
+}
+
+// --- autocorrelação (ACF) e autocorrelação parcial (PACF) ------------------ //
+// Ambas calculadas no cliente a partir de result.returns (mesmo padrão das
+// demais séries derivadas). ACF: correlação amostral defasada; PACF via
+// recursão de Durbin-Levinson sobre a ACF.
+function autocorrelation(r, maxLag) {
+  const n = r.length
+  const mean = r.reduce((a, b) => a + b, 0) / n
+  const dev = r.map((v) => v - mean)
+  const denom = dev.reduce((a, b) => a + b * b, 0)
+  const acf = []
+  for (let k = 0; k <= maxLag; k++) {
+    let num = 0
+    for (let t = k; t < n; t++) num += dev[t] * dev[t - k]
+    acf.push(denom > 0 ? num / denom : 0)
+  }
+  return acf // acf[0] === 1
+}
+
+function partialAutocorrelation(acf, maxLag) {
+  const pacf = [1] // lag 0 === 1 por convenção
+  let phiPrev = []
+  for (let k = 1; k <= maxLag; k++) {
+    let num = acf[k]
+    let den = 1
+    for (let j = 1; j < k; j++) {
+      num -= phiPrev[j - 1] * acf[k - j]
+      den -= phiPrev[j - 1] * acf[j]
+    }
+    const phiKK = den !== 0 ? num / den : 0
+    const phiCur = new Array(k)
+    for (let j = 1; j < k; j++) phiCur[j - 1] = phiPrev[j - 1] - phiKK * phiPrev[k - 1 - j]
+    phiCur[k - 1] = phiKK
+    pacf.push(phiKK)
+    phiPrev = phiCur
+  }
+  return pacf // pacf[0] === 1
+}
+
+function AutocorrelationChart({ result }) {
+  const returns = result.returns ?? []
+  const n = returns.length
+  if (n < 5) return null
+  const maxLag = Math.min(10, Math.max(1, Math.floor(n / 2) - 1))
+  const acf = autocorrelation(returns, maxLag)
+  const pacf = partialAutocorrelation(acf, maxLag)
+  const lags = Array.from({ length: maxLag }, (_, i) => i + 1)
+  const ci = 1.96 / Math.sqrt(n)
+  // Banda de significância (ruído branco) ±1.96/√n para cada subgráfico.
+  const band = (xref, yref) => ({
+    type: 'rect', xref, yref, layer: 'below',
+    x0: 0.5, x1: maxLag + 0.5, y0: -ci, y1: ci,
+    fillcolor: 'rgba(120,120,120,0.15)', line: { width: 0 },
+  })
+  const title = (text, y, x) => ({
+    text, xref: 'paper', yref: 'paper', x, y,
+    xanchor: 'left', yanchor: 'bottom', showarrow: false, font: { size: 13 },
+  })
+
+  return (
+    <Plot
+      data={[
+        {
+          type: 'bar', name: 'ACF', x: lags, y: lags.map((k) => acf[k]),
+          xaxis: 'x', yaxis: 'y', marker: { color: 'rgba(78,121,167,0.85)' },
+          hovertemplate: '<b>Lag:</b> %{x}<br><b>ACF:</b> %{y:.3f}<extra></extra>',
+        },
+        {
+          type: 'bar', name: 'PACF', x: lags, y: lags.map((k) => pacf[k]),
+          xaxis: 'x2', yaxis: 'y2', marker: { color: 'rgba(89,161,79,0.85)' },
+          hovertemplate: '<b>Lag:</b> %{x}<br><b>PACF:</b> %{y:.3f}<extra></extra>',
+        },
+      ]}
+      layout={{
+        height: 320, margin: { l: 55, r: 10, t: 25, b: 45 },
+        grid: { rows: 1, columns: 2, pattern: 'independent' },
+        showlegend: false,
+        xaxis: { title: 'lag' },
+        yaxis: { title: 'ACF', range: [-1, 1], zeroline: true, zerolinecolor: '#888' },
+        xaxis2: { title: 'lag' },
+        yaxis2: { title: 'PACF', range: [-1, 1], zeroline: true, zerolinecolor: '#888' },
+        shapes: [band('x', 'y'), band('x2', 'y2')],
+        annotations: [title('Autocorrelação (ACF)', 1.02, 0), title('Autocorrelação parcial (PACF)', 1.02, 0.55)],
       }}
       style={{ height: 320 }}
     />

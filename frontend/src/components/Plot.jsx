@@ -11,7 +11,7 @@ export default function Plot({ data, layout, style }) {
       ref.current,
       data,
       { autosize: true, ...layout },
-      { responsive: true, displaylogo: false }
+      { responsive: true, displaylogo: false, displayModeBar: false }
     )
   }, [data, layout])
 
