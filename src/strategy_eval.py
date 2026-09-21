@@ -44,7 +44,7 @@ DEFAULT_SIGMA = 0.18  # volatilidade anual do GBM
 
 
 def simulate_strategies(
-    seed: int = 7,
+    seed: int | None = None,
     n: int = DEFAULT_N,
     mu: float = DEFAULT_MU,
     sigma: float = DEFAULT_SIGMA,
@@ -199,6 +199,16 @@ def hit_ratio(r: np.ndarray) -> float:
     return float((r > 0).mean())
 
 
+def omega_ratio(r: np.ndarray, threshold: float = 0.0) -> float:
+    """Omega Ratio (Shadwick & Keating, 2002) com threshold L.
+
+    Ω(L) = ∑(rᵢ − L | rᵢ > L) / ∑(L − rᵢ | rᵢ < L)
+    """
+    gains = np.sum(r[r > threshold] - threshold)
+    losses = np.sum(threshold - r[r < threshold])
+    return float(gains / losses) if losses > 0 else float("inf")
+
+
 def skewness(r: np.ndarray) -> float:
     """Assimetria (skewness) da distribuição dos retornos."""
     return float(skew(r)) if len(r) > 2 else 0.0
@@ -234,6 +244,7 @@ def compute_metrics(returns, freq: int = TRADING_DAYS) -> dict | None:
         "var": value_at_risk(r),
         "cvar": conditional_var(r),
         "hit_ratio": hit_ratio(r),
+        "omega": omega_ratio(r),
         "skew": skewness(r),
         "kurtosis": excess_kurtosis(r),
         "best": float(r.max()),
@@ -267,6 +278,51 @@ def metrics_by_period(returns_table, freq: int = TRADING_DAYS, by: str = "year")
     return rows
 
 
+def drawdown_episodes(equity: np.ndarray, dates: list, top_n: int = 10) -> tuple[list, list]:
+    """Identifica episódios discretos de drawdown e retorna os piores por profundidade e duração.
+
+    Um episódio começa no primeiro dia abaixo do pico histórico e termina no dia em que
+    o capital recupera esse pico (ou no último dia da série, se ainda submerso).
+
+    Retorna (por_profundidade, por_duracao): cada lista tem até top_n entradas com
+    {start, depth_pct, duration_days, recovered}.
+    """
+    n = len(equity)
+    peak = equity[0]
+    episodes: list[dict] = []
+    start_idx: int | None = None
+
+    for i in range(n):
+        if equity[i] >= peak:
+            if start_idx is not None:
+                seg = equity[start_idx:i]
+                depth = float(np.min(seg) / peak - 1.0)
+                episodes.append({
+                    "start": dates[start_idx],
+                    "depth_pct": round(depth * 100, 4),
+                    "duration_days": i - start_idx,
+                    "recovered": True,
+                })
+                start_idx = None
+            peak = equity[i]
+        elif start_idx is None:
+            start_idx = i
+
+    if start_idx is not None:
+        seg = equity[start_idx:]
+        depth = float(np.min(seg) / peak - 1.0)
+        episodes.append({
+            "start": dates[start_idx],
+            "depth_pct": round(depth * 100, 4),
+            "duration_days": n - start_idx,
+            "recovered": False,
+        })
+
+    by_depth = sorted(episodes, key=lambda e: e["depth_pct"])[:top_n]
+    by_duration = sorted(episodes, key=lambda e: e["duration_days"], reverse=True)[:top_n]
+    return by_depth, by_duration
+
+
 def metrics_for_range(returns_table, start=None, end=None, freq: int = TRADING_DAYS) -> dict | None:
     """Métricas de um recorte por intervalo de datas [start, end], reusando compute_metrics."""
     df = _to_frame(returns_table)
@@ -289,6 +345,7 @@ def evaluate_strategy(returns_table, freq: int = TRADING_DAYS, n_bins: int = 50)
 
     equity = equity_curve(r)
     drawdown = drawdown_series(r)
+    worst_dd, worst_uw = drawdown_episodes(equity, dates, top_n=10)
 
     counts, edges = np.histogram(r, bins=n_bins, density=True)
     centers = 0.5 * (edges[:-1] + edges[1:])
@@ -298,6 +355,8 @@ def evaluate_strategy(returns_table, freq: int = TRADING_DAYS, n_bins: int = 50)
         "equity": [float(x) for x in equity],
         "drawdown": [float(x) for x in drawdown],
         "returns": [float(x) for x in r],
+        "worst_drawdowns": worst_dd,
+        "worst_underwater": worst_uw,
         "hist": {
             "x": [float(c) for c in centers],
             "density": [float(c) for c in counts],

@@ -1,8 +1,6 @@
-import Placeholder from './Placeholder.jsx'
+import Matematica from './Matematica.jsx'
 
 export default function Laboratorio({ page }) {
-  if (page === 'matematica') {
-    return <Placeholder title="Matemática" icon="📐" />
-  }
-  return <Placeholder title="Laboratório" icon="🔬" />
+  if (page === 'matematica') return <Matematica />
+  return null
 }

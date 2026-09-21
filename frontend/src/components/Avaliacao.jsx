@@ -353,6 +353,18 @@ function StrategyReport({ result }) {
 
       <h4>Distribuição dos retornos</h4>
       <DistChart result={result} />
+
+      <h4>10 piores drawdowns</h4>
+      <WorstDrawdownsChart result={result} />
+
+      <h4>10 piores períodos submersos (underwater time)</h4>
+      <WorstUnderwaterChart result={result} />
+
+      <h4>Sharpe Ratio - Análise outlier (Removendo os melhores X retornos)</h4>
+      <SharpeOutlierChart1 result={result} />
+
+      <h4>Sharpe Ratio - Análise outlier (Removendo os piores e melhores X retornos)</h4>
+      <SharpeOutlierChart2 result={result} />
     </div>
   )
 }
@@ -391,19 +403,164 @@ function DrawdownChart({ result }) {
   )
 }
 
+function normalPDF(x, mean, std) {
+  const z = (x - mean) / std
+  return Math.exp(-0.5 * z * z) / (std * Math.sqrt(2 * Math.PI))
+}
+
 function DistChart({ result }) {
+  const mean = result.metrics.mean_daily
+  const std = result.metrics.vol_daily
+  const xs = result.hist.x
+  const normalY = std > 0 ? xs.map((x) => normalPDF(x, mean, std)) : xs.map(() => 0)
+
+  return (
+    <Plot
+      data={[
+        {
+          type: 'bar', name: 'densidade',
+          x: xs.map((v) => v * 100), y: result.hist.density,
+          marker: { color: 'rgba(89,161,79,0.6)' },
+        },
+        {
+          type: 'scatter', mode: 'lines', name: 'Normal ajustada',
+          x: xs.map((v) => v * 100), y: normalY.map((v) => v / 100),
+          line: { color: '#000000', width: 2 },
+          yaxis: 'y2',
+        },
+      ]}
+      layout={{
+        height: 300, margin: { l: 55, r: 55, t: 10, b: 40 }, bargap: 0.02,
+        xaxis: { title: 'retorno diário (%)' },
+        yaxis: { title: 'densidade (histograma)' },
+        yaxis2: { title: 'densidade (normal)', overlaying: 'y', side: 'right', showgrid: false },
+        legend: { orientation: 'h', y: -0.25 },
+      }}
+      style={{ height: 300 }}
+    />
+  )
+}
+
+function WorstDrawdownsChart({ result }) {
+  const episodes = result.worst_drawdowns ?? []
+  if (!episodes.length) return null
+  const sorted = [...episodes].sort((a, b) => a.depth_pct - b.depth_pct)
   return (
     <Plot
       data={[{
-        type: 'bar', name: 'densidade',
-        x: result.hist.x.map((v) => v * 100), y: result.hist.density,
-        marker: { color: 'rgba(89,161,79,0.6)' },
+        type: 'bar',
+        x: sorted.map((e) => e.start),
+        y: sorted.map((e) => e.depth_pct),
+        marker: { color: sorted.map(() => 'rgba(225,87,89,0.85)') },
+        text: sorted.map((e) => `${e.depth_pct.toFixed(2)}%`),
+        textposition: 'outside',
+        hovertemplate: '<b>Início:</b> %{x}<br><b>Drawdown:</b> %{y:.2f}%<extra></extra>',
       }]}
       layout={{
-        height: 300, margin: { l: 55, r: 10, t: 10, b: 40 }, bargap: 0.02,
-        xaxis: { title: 'retorno diário (%)' }, yaxis: { title: 'densidade' },
+        height: 320, margin: { l: 55, r: 10, t: 10, b: 70 },
+        xaxis: { title: 'data de início', type: 'category', tickangle: -35 },
+        yaxis: { title: 'drawdown (%)' },
       }}
-      style={{ height: 300 }}
+      style={{ height: 320 }}
+    />
+  )
+}
+
+function WorstUnderwaterChart({ result }) {
+  const episodes = result.worst_underwater ?? []
+  if (!episodes.length) return null
+  const sorted = [...episodes].sort((a, b) => b.duration_days - a.duration_days)
+  return (
+    <Plot
+      data={[{
+        type: 'bar',
+        x: sorted.map((e) => e.start),
+        y: sorted.map((e) => e.duration_days),
+        marker: { color: 'rgba(144,208,144,0.85)' },
+        text: sorted.map((e) => `${e.duration_days}d`),
+        textposition: 'outside',
+        hovertemplate: '<b>Início:</b> %{x}<br><b>Duração:</b> %{y} dias<extra></extra>',
+      }]}
+      layout={{
+        height: 320, margin: { l: 55, r: 10, t: 10, b: 70 },
+        xaxis: { title: 'data de início', type: 'category', tickangle: -35 },
+        yaxis: { title: 'duração (dias)' },
+      }}
+      style={{ height: 320 }}
+    />
+  )
+}
+
+// --- Sharpe outlier analysis ----------------------------------------------- //
+const ANN = 252
+
+function sharpOf(returns) {
+  const n = returns.length
+  if (n < 2) return null
+  const equity = returns.reduce((acc, r) => acc * (1 + r), 1.0)
+  const annRet = Math.pow(equity, ANN / n) - 1
+  const mean = returns.reduce((a, b) => a + b, 0) / n
+  const variance = returns.reduce((acc, r) => acc + (r - mean) ** 2, 0) / (n - 1)
+  const annVol = Math.sqrt(variance * ANN)
+  if (annVol <= 0) return null
+  const s = annRet / annVol
+  return s > 0 ? s : null
+}
+
+function buildSharpeOutlierSeries(returns, maxK, mode) {
+  // mode 'worst': remove k smallest; mode 'both': remove k smallest + k largest
+  const sorted = [...returns].sort((a, b) => a - b)
+  const xs = [], ys = [], texts = []
+  for (let k = 0; k <= maxK; k++) {
+    const subset = mode === 'best'
+      ? (k === 0 ? sorted : sorted.slice(0, sorted.length - k))
+      : (k === 0 ? sorted : sorted.slice(k, sorted.length - k))
+    const s = sharpOf(subset)
+    xs.push(String(k))
+    ys.push(s ?? null)
+    texts.push(s != null ? s.toFixed(2) : '')
+  }
+  return { xs, ys, texts }
+}
+
+function SharpeOutlierChart1({ result }) {
+  const { xs, ys, texts } = buildSharpeOutlierSeries(result.returns ?? [], 20, 'best')
+  return (
+    <Plot
+      data={[{
+        type: 'bar',
+        x: xs, y: ys,
+        text: texts, textposition: 'outside',
+        marker: { color: 'rgba(78,121,167,0.85)' },
+        hovertemplate: '<b>Removidos:</b> %{x}<br><b>Sharpe:</b> %{y:.3f}<extra></extra>',
+      }]}
+      layout={{
+        height: 320, margin: { l: 55, r: 10, t: 10, b: 50 }, bargap: 0.25,
+        xaxis: { title: 'retornos removidos (melhores)' },
+        yaxis: { title: 'Sharpe Ratio', rangemode: 'tozero' },
+      }}
+      style={{ height: 320 }}
+    />
+  )
+}
+
+function SharpeOutlierChart2({ result }) {
+  const { xs, ys, texts } = buildSharpeOutlierSeries(result.returns ?? [], 20, 'both')
+  return (
+    <Plot
+      data={[{
+        type: 'bar',
+        x: xs, y: ys,
+        text: texts, textposition: 'outside',
+        marker: { color: 'rgba(89,161,79,0.85)' },
+        hovertemplate: '<b>Removidos (cada lado):</b> %{x}<br><b>Sharpe:</b> %{y:.3f}<extra></extra>',
+      }]}
+      layout={{
+        height: 320, margin: { l: 55, r: 10, t: 10, b: 50 }, bargap: 0.25,
+        xaxis: { title: 'retornos removidos (piores + melhores)' },
+        yaxis: { title: 'Sharpe Ratio', rangemode: 'tozero' },
+      }}
+      style={{ height: 320 }}
     />
   )
 }
@@ -422,6 +579,7 @@ const TABLE_COLS = [
   { key: 'cvar', label: 'CVaR 95%', fmt: (v) => `${(v * 100).toFixed(2)}%` },
   { key: 'worst', label: 'Pior', fmt: (v) => `${(v * 100).toFixed(2)}%` },
   { key: 'hit_ratio', label: 'Hit', fmt: (v) => `${(v * 100).toFixed(1)}%` },
+  { key: 'omega', label: 'Omega', fmt: (v) => (v === Infinity ? '∞' : v.toFixed(2)) },
   { key: 'skew', label: 'Assimetria', fmt: (v) => v.toFixed(2) },
   { key: 'kurtosis', label: 'Curtose', fmt: (v) => v.toFixed(2) },
 ]
