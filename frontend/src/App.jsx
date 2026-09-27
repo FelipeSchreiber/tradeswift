@@ -76,7 +76,9 @@ const DEFAULT_CREDITO = normalizeCredito()
 const labPath = (page, c = DEFAULT_CREDITO) =>
   page === 'credito'
     ? `/laboratorio/${LAB_PAGE_TO_SLUG.credito}/${c.sub}/${c.unidade}/${c.modelo}`
-    : `/laboratorio/${LAB_PAGE_TO_SLUG[page]}`
+    : page in LAB_PAGE_TO_SLUG
+      ? `/laboratorio/${LAB_PAGE_TO_SLUG[page]}`
+      : '/laboratorio'
 
 // Slug de cada tipo de avaliação na URL: /avaliacao/<slug>
 const EVAL_TYPE_TO_SLUG = {
@@ -200,7 +202,7 @@ const calcPath = ({ tab, source, asset, view, sobre }) => {
 // Lê a rota atual e devolve { tab, sinaisView, calc, evalType }
 const routeFromPath = () => {
   const path = window.location.pathname
-  const base = { sinaisView: 'hub', calc: DEFAULT_CALC, evalType: 'one', dadosType: 'history', dadosView: 'price', procView: 'price', labPage: 'matematica', labCredito: DEFAULT_CREDITO }
+  const base = { sinaisView: 'hub', calc: DEFAULT_CALC, evalType: 'one', dadosType: 'history', dadosView: 'price', procView: 'price', labPage: 'hub', labCredito: DEFAULT_CREDITO }
   // Compatibilidade com o link antigo /sinais/calculadora
   if (path === '/sinais/calculadora') {
     return { ...base, tab: 'estrategias', sinaisView: 'calculadora_opcoes' }
@@ -249,7 +251,7 @@ const routeFromPath = () => {
   if (path === '/laboratorio' || path.startsWith('/laboratorio/')) {
     const rest = path.slice('/laboratorio'.length).split('/').filter(Boolean)
     const labCredito = normalizeCredito({ sub: rest[1], unidade: rest[2], modelo: rest[3] })
-    return { ...base, tab: 'laboratorio', labPage: SLUG_TO_LAB_PAGE[rest[0]] ?? 'matematica', labCredito }
+    return { ...base, tab: 'laboratorio', labPage: SLUG_TO_LAB_PAGE[rest[0]] ?? 'hub', labCredito }
   }
   return { ...base, tab: PATH_TO_TAB[path] ?? 'home' }
 }
@@ -314,8 +316,8 @@ export default function App() {
       return
     }
     if (nextTab === 'laboratorio') {
-      setLabPage('matematica')
-      pushPath(`/laboratorio/${LAB_PAGE_TO_SLUG.matematica}`)
+      setLabPage('hub')
+      pushPath('/laboratorio')
       return
     }
     pushPath(TAB_TO_PATH[nextTab] ?? '/')
@@ -522,7 +524,7 @@ export default function App() {
       )}
 
       {/* Barra de sub-páginas do Laboratório */}
-      {tab === 'laboratorio' && (
+      {tab === 'laboratorio' && labPage !== 'hub' && (
         <nav className="subheader">
           {LAB_PAGES.map((p) => (
             <button
@@ -567,7 +569,7 @@ export default function App() {
             {tab === 'processamento' && <Processamento view={procView} />}
             {tab === 'backtest' && <Backtest />}
             {tab === 'execucao' && <Execucao />}
-            {tab === 'laboratorio' && <Laboratorio page={labPage} credito={labCredito} onNavigateCredito={goToLabCredito} />}
+            {tab === 'laboratorio' && <Laboratorio page={labPage} onOpen={goToLabPage} credito={labCredito} onNavigateCredito={goToLabCredito} />}
           </section>
         )}
       </main>
