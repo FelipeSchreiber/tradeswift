@@ -1115,3 +1115,6 @@ body.dark .credito-notional input { background: #0d1117; color: #e6edf3; border-
 .credito-stats .block-stat { margin-bottom: 0; }
 .credito-stats .stat-sub { font-size: 16px; font-weight: 500; margin-left: 10px; }
 body.dark .credito-stats .stat-value { color: #e6edf3; }
+/* Fileira dos modelos: todas as abas numa linha só */
+.credito-page .subtabs + .subtabs { flex-wrap: nowrap; gap: 4px; overflow-x: auto; }
+.credito-page .subtabs + .subtabs .subtab { font-size: 11px; padding: 5px 8px; white-space: nowrap; flex-shrink: 0; }
