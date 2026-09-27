@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { api } from '../api.js'
 import Plot from './Plot.jsx'
 import { Tex, TexBlock } from './Tex.jsx'
+import SubTabs from './SubTabs.jsx'
 import OtimizacaoPortfolio from './OtimizacaoPortfolio.jsx'
 
 // Arquitetura genérica de avaliação de estratégias.
@@ -786,7 +787,21 @@ function MetricsTable({ rows }) {
 // --------------------------------------------------------------------------- //
 const rs = String.raw
 
+// Abas de topo da documentação e sub-abas de "Métricas".
+const SOBRE_TABS = [
+  { id: 'metricas', label: 'Métricas' },
+  { id: 'modelos', label: 'Modelos dos portfólios simulados' },
+]
+const METRIC_TABS = [
+  { id: 'perf', label: 'Métricas de performance' },
+  { id: 'risco', label: 'Métricas de risco' },
+  { id: 'razoes', label: 'Razões' },
+]
+
 function AvaliacaoSobre() {
+  const [tab, setTab] = useState('metricas')
+  const [metricTab, setMetricTab] = useState('perf')
+
   return (
     <div className="eval-sobre">
       <h2>📈 Avaliação de Estratégias · Sobre</h2>
@@ -798,54 +813,146 @@ function AvaliacaoSobre() {
           de avaliação (1 estratégia, 2 estratégias, período) compartilham a mesma seleção de
           estratégia e os mesmos geradores de gráfico/métricas.
         </p>
-
-        <h3>Equity curve (acumulador de retorno)</h3>
-        <p>Capital acumulado por capitalização composta, partindo de base 1:</p>
-        <TexBlock>{rs`E_t = \prod_{i=1}^{t} (1 + r_i).`}</TexBlock>
-
-        <h3>Drawdown</h3>
-        <p>Queda relativa ao pico histórico do capital até o instante <Tex>{rs`t`}</Tex>:</p>
-        <TexBlock>{rs`\mathrm{DD}_t = \frac{E_t}{\max_{s \le t} E_s} - 1 \;\le\; 0, \qquad \mathrm{MaxDD} = \min_t \mathrm{DD}_t.`}</TexBlock>
-
-        <h3>Distribuição dos retornos</h3>
-        <p>
-          Histograma (densidade) de <Tex>{rs`\{r_i\}`}</Tex>, resumido pela média, volatilidade,
-          assimetria e curtose:
-        </p>
-        <TexBlock>{rs`\hat\mu = \frac1n\sum_i r_i, \quad \hat\sigma = \sqrt{\frac{1}{n-1}\sum_i (r_i-\hat\mu)^2},`}</TexBlock>
-        <TexBlock>{rs`\text{skew} = \frac{\frac1n\sum_i (r_i-\hat\mu)^3}{\hat\sigma^3}, \qquad \text{kurt}_{\text{exc}} = \frac{\frac1n\sum_i (r_i-\hat\mu)^4}{\hat\sigma^4} - 3.`}</TexBlock>
-
-        <h3>Métricas de performance e risco</h3>
-        <p>Anualizando com <Tex>{rs`A = 252`}</Tex> dias úteis:</p>
-        <TexBlock>{rs`R_{\text{tot}} = E_n - 1, \qquad R_{\text{a.a.}} = E_n^{\,A/n} - 1, \qquad \sigma_{\text{a.a.}} = \hat\sigma\sqrt{A}.`}</TexBlock>
-        <TexBlock>{rs`\text{Sharpe} = \frac{R_{\text{a.a.}}}{\sigma_{\text{a.a.}}}, \qquad \text{Sortino} = \frac{R_{\text{a.a.}}}{\sigma^{-}\sqrt{A}}, \quad \sigma^{-} = \mathrm{sd}\big(r_i \mid r_i < 0\big),`}</TexBlock>
-        <TexBlock>{rs`\text{Hit ratio} = \frac1n \#\{\, i : r_i > 0 \,\}.`}</TexBlock>
-        <p>
-          Métricas adicionais de cauda e de risco relativo (com <Tex>{rs`\alpha = 5\%`}</Tex>):
-        </p>
-        <TexBlock>{rs`\text{Calmar} = \frac{R_{\text{a.a.}}}{|\mathrm{MaxDD}|}, \qquad \text{MoV} = \frac{|\mathrm{MaxDD}|}{\sigma_{\text{a.a.}}}, \qquad \text{Pior} = \min_i r_i.`}</TexBlock>
-        <TexBlock>{rs`\mathrm{VaR}_\alpha = Q_\alpha(\{r_i\}), \qquad \mathrm{CVaR}_\alpha = \mathbb{E}\!\left[\, r_i \mid r_i \le \mathrm{VaR}_\alpha \,\right],`}</TexBlock>
         <p className="muted small">
-          onde <Tex>{rs`Q_\alpha`}</Tex> é o quantil-<Tex>{rs`\alpha`}</Tex> histórico dos retornos
-          (VaR 95% = quantil de 5%) e o CVaR (Expected Shortfall) é a média da cauda abaixo dele.
+          Notação comum: média <Tex>{rs`\hat\mu = \frac1n\sum_i r_i`}</Tex>, desvio-padrão amostral
+          <Tex>{rs`\;\hat\sigma = \sqrt{\frac{1}{n-1}\sum_i (r_i-\hat\mu)^2}`}</Tex>, equity
+          <Tex>{rs`\;E_t = \prod_{i=1}^{t}(1+r_i)`}</Tex> (base 1) e anualização com
+          <Tex>{rs`\;A = 252`}</Tex> dias úteis.
         </p>
-        <p className="muted small">
-          A tabela “Métricas por ano” aplica exatamente estas fórmulas a cada recorte anual da
-          amostra (e à amostra inteira, na linha Total), reusando a mesma função de cálculo.
-        </p>
-
-        <h3>Modelos dos portfólios simulados</h3>
-        <p>
-          Os objetos-estratégia de exemplo vêm de três processos (passo diário
-          <Tex>{rs`\;\Delta t = 1/252`}</Tex>):
-        </p>
-        <p><b>GBM</b> — retornos i.i.d. gaussianos:</p>
-        <TexBlock>{rs`r_t = \left(\mu - \tfrac12 \sigma^2\right)\Delta t + \sigma\sqrt{\Delta t}\,Z_t.`}</TexBlock>
-        <p><b>Ornstein–Uhlenbeck</b> — retornos com reversão à média:</p>
-        <TexBlock>{rs`r_t = r_{t-1} + \theta(\mu - r_{t-1})\Delta t + \sigma\sqrt{\Delta t}\,Z_t.`}</TexBlock>
-        <p><b>Merton jump-diffusion</b> — difusão + saltos de Poisson (caudas pesadas):</p>
-        <TexBlock>{rs`r_t = \left(\mu - \tfrac12\sigma^2\right)\Delta t + \sigma\sqrt{\Delta t}\,Z_t + \sum_{j=1}^{N_t} Y_j, \quad N_t \sim \text{Poisson}(\lambda\,\Delta t),\;\; Y_j \sim \mathcal{N}(\mu_J, \sigma_J^2).`}</TexBlock>
       </div>
+
+      <nav className="subtabs">
+        {SOBRE_TABS.map((t) => (
+          <button
+            key={t.id}
+            className={tab === t.id ? 'tab active' : 'tab'}
+            onClick={() => setTab(t.id)}
+          >
+            {t.label}
+          </button>
+        ))}
+      </nav>
+
+      {tab === 'metricas' ? (
+        <>
+          <SubTabs tabs={METRIC_TABS} active={metricTab} onSelect={setMetricTab} />
+          {metricTab === 'perf' && <PerfDoc />}
+          {metricTab === 'risco' && <RiscoDoc />}
+          {metricTab === 'razoes' && <RazoesDoc />}
+        </>
+      ) : (
+        <ModelosDoc />
+      )}
+    </div>
+  )
+}
+
+// --- Métricas de performance (ganho / crescimento do capital) -------------- //
+function PerfDoc() {
+  return (
+    <div className="doc-page-body">
+      <h3>Equity curve (acumulador de retorno)</h3>
+      <p>Capital acumulado por capitalização composta, partindo de base 1:</p>
+      <TexBlock>{rs`E_t = \prod_{i=1}^{t} (1 + r_i).`}</TexBlock>
+
+      <h3>Retorno total</h3>
+      <p>Retorno composto acumulado em toda a amostra (coluna “Retorno”):</p>
+      <TexBlock>{rs`R_{\text{tot}} = E_n - 1.`}</TexBlock>
+
+      <h3>Retorno anualizado (CAGR)</h3>
+      <p>Taxa composta equivalente por ano, reescalando o horizonte de <Tex>{rs`n`}</Tex> para <Tex>{rs`A`}</Tex> dias:</p>
+      <TexBlock>{rs`R_{\text{a.a.}} = E_n^{\,A/n} - 1.`}</TexBlock>
+
+      <h3>Hit ratio</h3>
+      <p>Fração de observações com retorno positivo (coluna “Hit”):</p>
+      <TexBlock>{rs`\text{Hit} = \frac1n \,\#\{\, i : r_i > 0 \,\}.`}</TexBlock>
+    </div>
+  )
+}
+
+// --- Métricas de risco (dispersão, perdas, forma da distribuição) ---------- //
+function RiscoDoc() {
+  return (
+    <div className="doc-page-body">
+      <h3>Volatilidade</h3>
+      <p>Desvio-padrão dos retornos, diário e anualizado (colunas “Vol a.a.”):</p>
+      <TexBlock>{rs`\sigma_{\text{a.a.}} = \hat\sigma \sqrt{A}, \qquad \hat\sigma = \sqrt{\frac{1}{n-1}\sum_i (r_i-\hat\mu)^2}.`}</TexBlock>
+
+      <h3>Downside deviation</h3>
+      <p>Volatilidade anualizada apenas dos retornos negativos (denominador do Sortino):</p>
+      <TexBlock>{rs`\sigma^{-} = \sqrt{A}\;\, \mathrm{sd}\big(\{\, r_i : r_i < 0 \,\}\big).`}</TexBlock>
+
+      <h3>Drawdown e Max DD</h3>
+      <p>Queda relativa ao pico histórico do capital até o instante <Tex>{rs`t`}</Tex> (coluna “Max DD”):</p>
+      <TexBlock>{rs`\mathrm{DD}_t = \frac{E_t}{\max_{s \le t} E_s} - 1 \;\le\; 0, \qquad \mathrm{MaxDD} = \min_t \mathrm{DD}_t.`}</TexBlock>
+
+      <h3>VaR e CVaR (histórico, <Tex>{rs`\alpha = 5\%`}</Tex>)</h3>
+      <p>Value-at-Risk é o quantil-<Tex>{rs`\alpha`}</Tex> dos retornos; o CVaR (Expected Shortfall) é a média da cauda abaixo dele (colunas “VaR 95%”, “CVaR 95%”):</p>
+      <TexBlock>{rs`\mathrm{VaR}_\alpha = Q_\alpha(\{r_i\}), \qquad \mathrm{CVaR}_\alpha = \mathbb{E}\!\left[\, r_i \mid r_i \le \mathrm{VaR}_\alpha \,\right].`}</TexBlock>
+      <p className="muted small">
+        VaR 95% corresponde ao quantil de 5% (uma perda, portanto tipicamente negativo).
+      </p>
+
+      <h3>Pior retorno</h3>
+      <p>Menor retorno observado na amostra (coluna “Pior”):</p>
+      <TexBlock>{rs`\text{Pior} = \min_i r_i.`}</TexBlock>
+
+      <h3>Forma da distribuição — assimetria e curtose</h3>
+      <p>Terceiro e quarto momentos padronizados (colunas “Assimetria” e “Curtose”, esta em excesso):</p>
+      <TexBlock>{rs`\text{skew} = \frac{\frac1n\sum_i (r_i-\hat\mu)^3}{\hat\sigma^3}, \qquad \text{kurt}_{\text{exc}} = \frac{\frac1n\sum_i (r_i-\hat\mu)^4}{\hat\sigma^4} - 3.`}</TexBlock>
+      <p className="muted small">
+        A curtose é reportada em excesso (subtraindo 3): a distribuição normal tem valor 0.
+      </p>
+    </div>
+  )
+}
+
+// --- Razões (retorno por unidade de risco / assimetria ganho-perda) -------- //
+function RazoesDoc() {
+  return (
+    <div className="doc-page-body">
+      <p>
+        Índices que comparam retorno e risco. Todos usam <Tex>{rs`r_f = 0`}</Tex> e o retorno
+        anualizado <Tex>{rs`R_{\text{a.a.}} = E_n^{\,A/n} - 1`}</Tex>.
+      </p>
+
+      <h3>Sharpe</h3>
+      <p>Retorno anualizado por unidade de volatilidade total:</p>
+      <TexBlock>{rs`\text{Sharpe} = \frac{R_{\text{a.a.}}}{\sigma_{\text{a.a.}}}.`}</TexBlock>
+
+      <h3>Sortino</h3>
+      <p>Retorno anualizado por unidade de volatilidade de downside <Tex>{rs`\sigma^{-}`}</Tex>:</p>
+      <TexBlock>{rs`\text{Sortino} = \frac{R_{\text{a.a.}}}{\sigma^{-}}.`}</TexBlock>
+
+      <h3>Calmar</h3>
+      <p>Retorno anualizado por unidade de profundidade de drawdown:</p>
+      <TexBlock>{rs`\text{Calmar} = \frac{R_{\text{a.a.}}}{|\mathrm{MaxDD}|}.`}</TexBlock>
+
+      <h3>MoV (Max DD / Vol)</h3>
+      <p>Profundidade do drawdown por unidade de volatilidade anualizada (coluna “MoV”):</p>
+      <TexBlock>{rs`\text{MoV} = \frac{|\mathrm{MaxDD}|}{\sigma_{\text{a.a.}}}.`}</TexBlock>
+
+      <h3>Omega</h3>
+      <p>Razão entre a massa de ganhos e a massa de perdas em relação a um limiar <Tex>{rs`L`}</Tex> (aqui <Tex>{rs`L = 0`}</Tex>):</p>
+      <TexBlock>{rs`\Omega(L) = \frac{\sum_{r_i > L} (r_i - L)}{\sum_{r_i < L} (L - r_i)}.`}</TexBlock>
+    </div>
+  )
+}
+
+// --- Modelos dos portfólios simulados -------------------------------------- //
+function ModelosDoc() {
+  return (
+    <div className="doc-page-body">
+      <p>
+        Os objetos-estratégia de exemplo vêm de três processos (passo diário
+        <Tex>{rs`\;\Delta t = 1/252`}</Tex>), com <Tex>{rs`Z_t \sim \mathcal{N}(0,1)`}</Tex> i.i.d.:
+      </p>
+      <p><b>GBM</b> — retornos i.i.d. gaussianos:</p>
+      <TexBlock>{rs`r_t = \left(\mu - \tfrac12 \sigma^2\right)\Delta t + \sigma\sqrt{\Delta t}\,Z_t.`}</TexBlock>
+      <p><b>Ornstein–Uhlenbeck</b> — retornos com reversão à média:</p>
+      <TexBlock>{rs`r_t = r_{t-1} + \theta(\mu - r_{t-1})\Delta t + \sigma\sqrt{\Delta t}\,Z_t.`}</TexBlock>
+      <p><b>Merton jump-diffusion</b> — difusão + saltos de Poisson (caudas pesadas):</p>
+      <TexBlock>{rs`r_t = \left(\mu - \tfrac12\sigma^2\right)\Delta t + \sigma\sqrt{\Delta t}\,Z_t + \sum_{j=1}^{N_t} Y_j, \quad N_t \sim \text{Poisson}(\lambda\,\Delta t),\;\; Y_j \sim \mathcal{N}(\mu_J, \sigma_J^2).`}</TexBlock>
     </div>
   )
 }

@@ -16,6 +16,10 @@ import Backtest from './components/Backtest.jsx'
 import Execucao from './components/Execucao.jsx'
 import Avaliacao from './components/Avaliacao.jsx'
 import Laboratorio from './components/Laboratorio.jsx'
+import {
+  MODEL_SLUGS as CREDITO_MODEL_SLUGS,
+  UNIDADES as CREDITO_UNIDADES,
+} from './components/CreditoRetorno.jsx'
 
 const DEFAULT_MARKET = {
   spot: 5.4,
@@ -46,12 +50,33 @@ const AVALIACAO_TYPES = [
 
 // Sub-páginas do Laboratório
 const LAB_PAGES = [
-  { id: 'matematica', label: 'Matemática' }
+  { id: 'matematica', label: 'Matemática' },
+  { id: 'credito', label: 'Crédito' }
 ]
-const LAB_PAGE_TO_SLUG = { matematica: 'matematica' }
+const LAB_PAGE_TO_SLUG = { matematica: 'matematica', credito: 'credito' }
 const SLUG_TO_LAB_PAGE = Object.fromEntries(
   Object.entries(LAB_PAGE_TO_SLUG).map(([p, s]) => [s, p])
 )
+
+// Sub-páginas de Laboratório › Crédito: /laboratorio/credito/<sub>/<unidade>/<modelo>
+const LAB_CREDITO_PAGES = [
+  { id: 'retorno', label: 'Retorno' }
+]
+const LAB_CREDITO_IDS = LAB_CREDITO_PAGES.map((p) => p.id)
+const UNIDADE_IDS = CREDITO_UNIDADES.map((u) => u.id)
+
+// Preenche/valida uma rota parcial do Crédito ({sub?, unidade?, modelo?})
+const normalizeCredito = (c = {}) => ({
+  sub: LAB_CREDITO_IDS.includes(c.sub) ? c.sub : 'retorno',
+  unidade: UNIDADE_IDS.includes(c.unidade) ? c.unidade : 'percentual',
+  modelo: CREDITO_MODEL_SLUGS.includes(c.modelo) ? c.modelo : CREDITO_MODEL_SLUGS[0],
+})
+const DEFAULT_CREDITO = normalizeCredito()
+
+const labPath = (page, c = DEFAULT_CREDITO) =>
+  page === 'credito'
+    ? `/laboratorio/${LAB_PAGE_TO_SLUG.credito}/${c.sub}/${c.unidade}/${c.modelo}`
+    : `/laboratorio/${LAB_PAGE_TO_SLUG[page]}`
 
 // Slug de cada tipo de avaliação na URL: /avaliacao/<slug>
 const EVAL_TYPE_TO_SLUG = {
@@ -175,7 +200,7 @@ const calcPath = ({ tab, source, asset, view, sobre }) => {
 // Lê a rota atual e devolve { tab, sinaisView, calc, evalType }
 const routeFromPath = () => {
   const path = window.location.pathname
-  const base = { sinaisView: 'hub', calc: DEFAULT_CALC, evalType: 'one', dadosType: 'history', dadosView: 'price', procView: 'price', labPage: 'matematica' }
+  const base = { sinaisView: 'hub', calc: DEFAULT_CALC, evalType: 'one', dadosType: 'history', dadosView: 'price', procView: 'price', labPage: 'matematica', labCredito: DEFAULT_CREDITO }
   // Compatibilidade com o link antigo /sinais/calculadora
   if (path === '/sinais/calculadora') {
     return { ...base, tab: 'estrategias', sinaisView: 'calculadora_opcoes' }
@@ -223,7 +248,8 @@ const routeFromPath = () => {
   }
   if (path === '/laboratorio' || path.startsWith('/laboratorio/')) {
     const rest = path.slice('/laboratorio'.length).split('/').filter(Boolean)
-    return { ...base, tab: 'laboratorio', labPage: SLUG_TO_LAB_PAGE[rest[0]] ?? 'matematica' }
+    const labCredito = normalizeCredito({ sub: rest[1], unidade: rest[2], modelo: rest[3] })
+    return { ...base, tab: 'laboratorio', labPage: SLUG_TO_LAB_PAGE[rest[0]] ?? 'matematica', labCredito }
   }
   return { ...base, tab: PATH_TO_TAB[path] ?? 'home' }
 }
@@ -239,6 +265,7 @@ export default function App() {
   const [dadosView, setDadosView] = useState(initialRoute.dadosView)
   const [procView, setProcView] = useState(initialRoute.procView)
   const [labPage, setLabPage] = useState(initialRoute.labPage)
+  const [labCredito, setLabCredito] = useState(initialRoute.labCredito)
   const [dark, setDark] = useState(true)
 
   useEffect(() => {
@@ -257,10 +284,19 @@ export default function App() {
       setDadosView(r.dadosView)
       setProcView(r.procView)
       setLabPage(r.labPage)
+      setLabCredito(r.labCredito)
     }
     window.addEventListener('popstate', onPopState)
     return () => window.removeEventListener('popstate', onPopState)
   }, [])
+
+  // Links curtos (/laboratorio/credito) são reescritos para a rota completa
+  useEffect(() => {
+    if (tab === 'laboratorio' && labPage === 'credito') {
+      const full = labPath('credito', labCredito)
+      if (full !== window.location.pathname) window.history.replaceState({}, '', full)
+    }
+  }, [tab, labPage, labCredito])
 
   const pushPath = (path) => {
     if (path !== window.location.pathname) {
@@ -340,7 +376,16 @@ export default function App() {
   const goToLabPage = (page) => {
     setTab('laboratorio')
     setLabPage(page)
-    pushPath(`/laboratorio/${LAB_PAGE_TO_SLUG[page]}`)
+    pushPath(labPath(page, labCredito))
+  }
+
+  // Navega em Laboratório › Crédito mesclando uma rota parcial com a atual
+  const goToLabCredito = (partial = {}) => {
+    const next = normalizeCredito({ ...labCredito, ...partial })
+    setTab('laboratorio')
+    setLabPage('credito')
+    setLabCredito(next)
+    pushPath(labPath('credito', next))
   }
 
   // Seleciona a sub-view do stream (/dados/market_data_stream/<view>)
@@ -491,6 +536,21 @@ export default function App() {
         </nav>
       )}
 
+      {/* 2ª barra — sub-páginas de Laboratório › Crédito */}
+      {tab === 'laboratorio' && labPage === 'credito' && (
+        <nav className="subheader subheader-2">
+          {LAB_CREDITO_PAGES.map((p) => (
+            <button
+              key={p.id}
+              className={labCredito.sub === p.id ? 'header-block active' : 'header-block'}
+              onClick={() => goToLabCredito({ sub: p.id })}
+            >
+              {p.label}
+            </button>
+          ))}
+        </nav>
+      )}
+
       <main className={tab === 'avaliacao' ? 'content full' : 'content'}>
         {tab === 'avaliacao' ? (
           <Avaliacao evalType={evalType} />
@@ -507,7 +567,7 @@ export default function App() {
             {tab === 'processamento' && <Processamento view={procView} />}
             {tab === 'backtest' && <Backtest />}
             {tab === 'execucao' && <Execucao />}
-            {tab === 'laboratorio' && <Laboratorio page={labPage} />}
+            {tab === 'laboratorio' && <Laboratorio page={labPage} credito={labCredito} onNavigateCredito={goToLabCredito} />}
           </section>
         )}
       </main>
