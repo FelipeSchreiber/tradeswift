@@ -8,6 +8,7 @@ import CalculadoraOpcoes, {
 } from './components/CalculadoraOpcoes.jsx'
 import HedgeFunds from './components/HedgeFunds.jsx'
 import Setores from './components/Setores.jsx'
+import ValuationCredito from './components/ValuationCredito.jsx'
 import Home from './components/Home.jsx'
 import Sinais from './components/Sinais.jsx'
 import Dados from './components/Dados.jsx'
@@ -106,9 +107,14 @@ const SLUG_TO_PROC_VIEW = Object.fromEntries(
 // Tipos de dados exibidos na barra abaixo do header (somente em /dados)
 const DADOS_TYPES = [
   { id: 'history', label: 'Market Data History' },
-  { id: 'stream', label: 'Market Data Stream' }
+  { id: 'stream', label: 'Market Data Stream' },
+  { id: 'other', label: 'Other Data' }
 ]
-const DADOS_TYPE_TO_SLUG = { history: 'market_data_history', stream: 'market_data_stream' }
+const DADOS_TYPE_TO_SLUG = {
+  history: 'market_data_history',
+  stream: 'market_data_stream',
+  other: 'other_data'
+}
 const SLUG_TO_DADOS_TYPE = Object.fromEntries(
   Object.entries(DADOS_TYPE_TO_SLUG).map(([t, s]) => [s, t])
 )
@@ -119,7 +125,18 @@ const DADOS_STREAM_VIEWS = [
   { id: 'options', label: 'Options data' },
   { id: 'status', label: 'Status Page' }
 ]
-const STREAM_VIEW_IDS = DADOS_STREAM_VIEWS.map((v) => v.id)
+
+// Sub-views de Other Data: /dados/other_data/<view>
+const DADOS_OTHER_VIEWS = [
+  { id: 'cvm_balance_sheet', label: 'CVM Balance sheet data' }
+]
+
+// Tipos de dados que têm 3ª barra de sub-views (/dados/<slug>/<view>)
+const DADOS_VIEWS = { stream: DADOS_STREAM_VIEWS, other: DADOS_OTHER_VIEWS }
+const normalizeDadosView = (type, view) => {
+  const views = DADOS_VIEWS[type] ?? DADOS_STREAM_VIEWS
+  return views.some((v) => v.id === view) ? view : views[0].id
+}
 
 // Destino de cada bloco do fluxo ao ser clicado (Home ou header)
 const BLOCK_TO_TAB = {
@@ -153,7 +170,8 @@ const SINAIS_VIEWS = {
   hub: '/sinais',
   calculadora_opcoes: '/sinais/calculadora_opcoes',
   hedge: '/sinais/hedge',
-  setores: '/sinais/setores'
+  setores: '/sinais/setores',
+  valuation_credito: '/sinais/valuation_credito'
 }
 
 const PATH_TO_SINAIS_VIEW = Object.fromEntries(
@@ -242,7 +260,7 @@ const routeFromPath = () => {
   if (path === '/dados' || path.startsWith('/dados/')) {
     const rest = path.slice('/dados'.length).split('/').filter(Boolean)
     const dadosType = SLUG_TO_DADOS_TYPE[rest[0]] ?? 'history'
-    const dadosView = STREAM_VIEW_IDS.includes(rest[1]) ? rest[1] : 'price'
+    const dadosView = normalizeDadosView(dadosType, rest[1])
     return { ...base, tab: 'dados', dadosType, dadosView }
   }
   if (path in PATH_TO_SINAIS_VIEW) {
@@ -360,9 +378,10 @@ export default function App() {
   const goToDadosType = (type) => {
     setTab('dados')
     setDadosType(type)
-    if (type === 'stream') {
-      setDadosView('price')
-      pushPath('/dados/market_data_stream/price')
+    if (type in DADOS_VIEWS) {
+      const view = normalizeDadosView(type)
+      setDadosView(view)
+      pushPath(`/dados/${DADOS_TYPE_TO_SLUG[type]}/${view}`)
     } else {
       pushPath(`/dados/${DADOS_TYPE_TO_SLUG[type]}`)
     }
@@ -390,12 +409,12 @@ export default function App() {
     pushPath(labPath('credito', next))
   }
 
-  // Seleciona a sub-view do stream (/dados/market_data_stream/<view>)
-  const goToDadosView = (view) => {
+  // Seleciona a sub-view de um tipo de dados (/dados/<slug>/<view>)
+  const goToDadosView = (view, type = dadosType) => {
     setTab('dados')
-    setDadosType('stream')
+    setDadosType(type)
     setDadosView(view)
-    pushPath(`/dados/market_data_stream/${view}`)
+    pushPath(`/dados/${DADOS_TYPE_TO_SLUG[type]}/${view}`)
   }
 
   return (
@@ -475,6 +494,12 @@ export default function App() {
           >
             🏭 Setores
           </button>
+          <button
+            className={sinaisView === 'valuation_credito' ? 'header-block active' : 'header-block'}
+            onClick={() => goToSinaisView('valuation_credito')}
+          >
+            💳 Valuation e Crédito
+          </button>
         </nav>
       )}
 
@@ -508,10 +533,10 @@ export default function App() {
         </nav>
       )}
 
-      {/* 3ª barra — sub-views do Market Data Stream */}
-      {tab === 'dados' && dadosType === 'stream' && (
+      {/* 3ª barra — sub-views do Market Data Stream / Other Data */}
+      {tab === 'dados' && dadosType in DADOS_VIEWS && (
         <nav className="subheader subheader-2">
-          {DADOS_STREAM_VIEWS.map((v) => (
+          {DADOS_VIEWS[dadosType].map((v) => (
             <button
               key={v.id}
               className={dadosView === v.id ? 'header-block active' : 'header-block'}
@@ -565,6 +590,7 @@ export default function App() {
             )}
             {tab === 'estrategias' && sinaisView === 'hedge' && <HedgeFunds />}
             {tab === 'estrategias' && sinaisView === 'setores' && <Setores />}
+            {tab === 'estrategias' && sinaisView === 'valuation_credito' && <ValuationCredito />}
             {tab === 'dados' && <Dados dadosType={dadosType} dadosView={dadosView} />}
             {tab === 'processamento' && <Processamento view={procView} />}
             {tab === 'backtest' && <Backtest />}

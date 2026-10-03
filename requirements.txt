@@ -4,3 +4,5 @@ pydantic>=2.6
 numpy>=1.24
 scipy>=1.10
 pandas>=2.0
+requests>=2.31
+truststore>=0.9  # usa o trust store do Windows (TLS interceptado por proxy corporativo)

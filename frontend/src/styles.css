@@ -1118,3 +1118,24 @@ body.dark .credito-stats .stat-value { color: #e6edf3; }
 /* Fileira dos modelos: todas as abas numa linha só */
 .credito-page .subtabs + .subtabs { flex-wrap: nowrap; gap: 4px; overflow-x: auto; }
 .credito-page .subtabs + .subtabs .subtab { font-size: 11px; padding: 5px 8px; white-space: nowrap; flex-shrink: 0; }
+
+/* InfoTip — ícone (i) com explicação em popover */
+.infotip { position: relative; display: inline-flex; vertical-align: middle; margin-left: 4px; }
+.infotip-btn {
+  width: 16px; height: 16px; padding: 0; border-radius: 50%;
+  border: 1px solid var(--muted); background: transparent; color: var(--muted);
+  font: italic 700 11px/1 Georgia, serif; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.infotip-btn:hover, .infotip-btn.active { border-color: var(--accent); color: #fff; background: var(--accent); }
+.infotip-pop {
+  position: absolute; top: calc(100% + 8px); left: -12px; z-index: 50;
+  width: min(380px, 85vw); padding: 12px 14px; border-radius: 8px;
+  background: #fff; border: 1px solid var(--border); box-shadow: 0 8px 24px rgba(0, 0, 0, .12);
+  color: #111827; font-size: 13px; line-height: 1.45; font-weight: 400; text-align: left;
+  text-transform: none; letter-spacing: normal;
+}
+.infotip-pop p { margin: 0 0 8px; }
+.infotip-pop p:last-child { margin-bottom: 0; }
+.infotip-title { display: block; margin-bottom: 6px; font-size: 13px; }
+body.dark .infotip-pop { background: #161b22; border-color: #30363d; color: #c9d1d9; box-shadow: 0 8px 24px rgba(0, 0, 0, .5); }

@@ -22,7 +22,7 @@ from pydantic import BaseModel, Field
 
 from fastapi import HTTPException, Query
 
-from backend import hedge_funds, setores
+from backend import hedge_funds, other_data, setores, valuation_credito
 from src import binance_data, binance_surface, cvm_funds, interpolation, portfolio_opt, sabr, strategy_eval, svi
 from src.black_scholes import (
     forward,
@@ -48,6 +48,8 @@ app.add_middleware(
 
 app.include_router(hedge_funds.router)
 app.include_router(setores.router)
+app.include_router(valuation_credito.router)
+app.include_router(other_data.router)
 
 
 # --------------------------------------------------------------------------- #

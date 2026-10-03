@@ -76,5 +76,14 @@ export const api = {
   industryFunds: () => get('/api/hedge-funds/industry-funds'),
   aumTimeSeries: () => get('/api/hedge-funds/aum-time-series'),
   // Setores > Indústria de Fundos
-  setoresAumPorCategoria: () => get('/api/setores/industria-fundos/aum-por-categoria')
+  setoresAumPorCategoria: () => get('/api/setores/industria-fundos/aum-por-categoria'),
+  // Valuation e Crédito — balanços CVM de companhias abertas
+  valuationCompanies: (q = '', limit = 300) =>
+    get(`/api/valuation-credito/companies?q=${encodeURIComponent(q)}&limit=${limit}`),
+  valuationBalanceSheet: (cdCvm, scope = 'con') =>
+    get(`/api/valuation-credito/balance-sheet?cd_cvm=${encodeURIComponent(cdCvm)}&scope=${scope}`),
+  // Other Data — coleta dos balanços CVM (DFP + ITR) em background
+  cvmBalancosStatus: () => get('/api/other-data/cvm-balancos/status'),
+  cvmBalancosPlan: (years = 5) => get(`/api/other-data/cvm-balancos/plan?years=${years}`),
+  cvmBalancosPull: (years = 5) => post('/api/other-data/cvm-balancos/pull', { years })
 }

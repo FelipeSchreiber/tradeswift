@@ -8,6 +8,7 @@ export default function Dados({ dadosType = 'history', dadosView = 'price' }) {
     if (dadosView === 'status') return <StatusPage />
     return <PriceData />
   }
+  if (dadosType === 'other') return <CvmBalanceSheetData />
   return <DataPipeDashboard />
 }
 
@@ -512,3 +513,210 @@ function StatusPage() {
   )
 }
 
+
+// ──────────────────────────────────────────────────────────────────────────
+// Other Data › CVM Balance sheet data
+// Coleta INCREMENTAL dos balanços CVM (DFP + ITR): antes de confirmar, o backend
+// monta um plano (HEAD nos zips da CVM × manifesto local) dizendo o que precisa
+// baixar; a coleta (data.collectors.cvm.cvm_balancos_data --mode smart) roda em
+// background e o front acompanha o log até terminar.
+// ──────────────────────────────────────────────────────────────────────────
+
+const CVM_PULL_YEARS = 5
+const CVM_REQUIRED_GB = 5
+
+// Rótulo de cada decisão do planejador (ver plan() no coletor)
+const CVM_DECISIONS = {
+  new: 'novo',
+  missing: 'arquivos faltando',
+  refresh: 'atualização (ano recente)',
+  changed: 'mudou na CVM',
+  full: 'rebaixar',
+  adopt: 'já no disco (registrar)',
+  skip: 'em dia',
+}
+
+function CvmBalanceSheetData() {
+  const [status, setStatus] = useState(null)
+  const [err, setErr] = useState(null)
+  const [plan, setPlan] = useState(null)
+  const [planning, setPlanning] = useState(false)
+  const [starting, setStarting] = useState(false)
+
+  const load = () =>
+    api.cvmBalancosStatus()
+      .then((d) => { setStatus(d); setErr(null) })
+      .catch((e) => setErr(e.message))
+
+  useEffect(() => { load() }, [])
+
+  // Enquanto a coleta roda, consulta o status a cada 2 s.
+  const running = status?.state === 'running'
+  useEffect(() => {
+    if (!running) return
+    const id = setInterval(load, 2000)
+    return () => clearInterval(id)
+  }, [running])
+
+  // 1º passo do botão: pergunta ao backend o que precisa ser baixado.
+  const askPlan = () => {
+    setPlanning(true)
+    setErr(null)
+    api.cvmBalancosPlan(CVM_PULL_YEARS)
+      .then(setPlan)
+      .catch((e) => setErr(e.message))
+      .finally(() => setPlanning(false))
+  }
+
+  const pull = () => {
+    setPlan(null)
+    setStarting(true)
+    api.cvmBalancosPull(CVM_PULL_YEARS)
+      .then((d) => { setStatus(d); setErr(null) })
+      .catch((e) => setErr(e.message))
+      .finally(() => setStarting(false))
+  }
+
+  const lake = status?.data_lake
+  const toDownload = plan?.rows.filter((r) => r.download) ?? []
+  const lowDisk = plan && plan.disk_free_bytes / 1024 ** 3 < CVM_REQUIRED_GB
+
+  return (
+    <div>
+      <h2>🏛️ CVM Balance sheet data</h2>
+      <p className="muted">
+        Balanços patrimoniais (Ativo + Passivo, consolidado e individual) das companhias abertas,
+        a partir dos dados abertos da CVM: DFP (anual) + ITR (trimestral). A coleta é incremental:
+        só baixa anos novos, anos que mudaram na CVM (ex.: empresa nova com histórico) e os{' '}
+        {plan?.refresh_years ?? 2} anos mais recentes. Depois, a série usada em Valuation e Crédito
+        é reprocessada automaticamente.
+      </p>
+
+      {err && <div className="error">Erro: {err}</div>}
+
+      {status && (
+        <div className="cards">
+          <div className="card">
+            <h4>Data lake</h4>
+            <table className="kv">
+              <tbody>
+                <tr><td>DFP (anual)</td><td>{fmtNum(lake?.DFP.files)} arquivos · {fmtBytes(lake?.DFP.bytes)}</td></tr>
+                <tr><td>ITR (trimestral)</td><td>{fmtNum(lake?.ITR.files)} arquivos · {fmtBytes(lake?.ITR.bytes)}</td></tr>
+                <tr><td>Última sincronização</td><td>{fmtDate(status.last_sync)}</td></tr>
+                <tr><td>Espaço livre no disco</td><td>{fmtBytes(status.disk_free_bytes)}</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div className="card">
+            <h4>Última coleta</h4>
+            <table className="kv">
+              <tbody>
+                <tr><td>Estado</td><td>{status.state}{status.step ? ` (${status.step})` : ''}</td></tr>
+                <tr><td>Anos</td><td>{status.start_year ? `${status.start_year} → ${status.end_year}` : '—'}</td></tr>
+                <tr><td>Pacotes baixados</td><td>{fmtNum(status.downloaded)}</td></tr>
+                <tr><td>Início</td><td>{fmtDate(status.started_at)}</td></tr>
+                <tr><td>Fim</td><td>{fmtDate(status.finished_at)}</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      <div className="toolbar" style={{ marginTop: 14 }}>
+        <button
+          className="primary"
+          onClick={askPlan}
+          disabled={running || starting || planning || !!plan}
+        >
+          {running
+            ? 'Puxando balanços…'
+            : planning
+              ? 'Verificando o que precisa baixar…'
+              : `Puxar ${CVM_PULL_YEARS} anos de balanço CVM`}
+        </button>
+      </div>
+
+      {plan && (
+        <div className="warn">
+          <p style={{ marginTop: 0 }}>
+            <b>Você tem pelo menos {CVM_REQUIRED_GB} GB de espaço livre no computador?</b>
+          </p>
+          <p>
+            {toDownload.length > 0 ? (
+              <>
+                Vai baixar <b>{toDownload.length} pacote(s)</b> (~{fmtBytes(plan.download_bytes)} compactado)
+                da CVM; <b>{plan.n_up_to_date}</b> já estão em dia e não serão baixados de novo.
+              </>
+            ) : (
+              <>Tudo em dia — nenhum pacote precisa ser baixado.</>
+            )}{' '}
+            Espaço livre detectado: <b>{fmtBytes(plan.disk_free_bytes)}</b>.
+          </p>
+          {lowDisk && <p><b>⚠️ O disco tem menos de {CVM_REQUIRED_GB} GB livres.</b></p>}
+
+          {toDownload.length > 0 && (
+            <ul style={{ margin: '0 0 10px', paddingLeft: 20 }}>
+              {toDownload.map((r) => (
+                <li key={`${r.doc}-${r.year}`}>
+                  {r.doc} {r.year} — {CVM_DECISIONS[r.decision] ?? r.decision}
+                  {r.zip_bytes ? ` · ${fmtBytes(r.zip_bytes)}` : ''}
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <details style={{ marginBottom: 10 }}>
+            <summary className="small">Ver plano completo ({plan.rows.length} pacotes)</summary>
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Doc</th><th>Ano</th><th>Decisão</th><th>Zip</th><th>Motivo</th></tr>
+                </thead>
+                <tbody>
+                  {plan.rows.map((r) => (
+                    <tr key={`${r.doc}-${r.year}`}>
+                      <td>{r.doc}</td>
+                      <td>{r.year}</td>
+                      <td>{CVM_DECISIONS[r.decision] ?? r.decision}</td>
+                      <td>{fmtBytes(r.zip_bytes)}</td>
+                      <td>{r.reason}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </details>
+
+          <div className="toolbar">
+            <button className="primary" onClick={pull}>
+              {toDownload.length > 0 ? `Sim, tenho ${CVM_REQUIRED_GB} GB — puxar` : 'Sincronizar mesmo assim'}
+            </button>
+            <button className="doc-link-btn" onClick={() => setPlan(null)}>Cancelar</button>
+          </div>
+        </div>
+      )}
+
+      {status?.state === 'done' && (
+        <div className="ok">
+          {status.downloaded
+            ? `✓ ${status.downloaded} pacote(s) atualizado(s) e série reprocessada.`
+            : '✓ Tudo em dia — nada novo para baixar.'}
+        </div>
+      )}
+      {status?.state === 'error' && (
+        <div className="error" style={{ marginTop: 10 }}>
+          A coleta falhou (código {status.returncode ?? '—'}). Veja o log abaixo.
+        </div>
+      )}
+
+      {status?.log?.length > 0 && (
+        <>
+          <h4>Log</h4>
+          <pre className="formula" style={{ maxHeight: 320, overflow: 'auto', fontSize: 12 }}>
+            {status.log.join('\n')}
+          </pre>
+        </>
+      )}
+    </div>
+  )
+}

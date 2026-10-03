@@ -18,7 +18,7 @@ tradeswift/
 │
 ├── data/                       # Pillar 1-2: Data Infrastructure
 │   ├── collectors/
-│   │   ├── cvm/                (CVM fund downloaders: NAV/AUM + cadastro)
+│   │   ├── cvm/                (CVM: fundos NAV/AUM + cadastro; balanços de cia. abertas DFP/ITR)
 │   │   ├── market/             (Market quotes) [STUB]
 │   │   └── macro/              (CDI, IBGE, etc) [STUB]
 │   ├── processors/
