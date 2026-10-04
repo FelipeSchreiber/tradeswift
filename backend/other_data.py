@@ -4,7 +4,9 @@ Dispara a coleta INCREMENTAL dos balanços CVM das companhias abertas (DFP + ITR
 background, via ``data.collectors.cvm.cvm_balancos_data --mode smart`` (só baixa anos
 novos, alterados na CVM ou recentes), e em seguida reprocessa a série temporal
 (``data.processors.cvm_balancos.balance_sheet_timeseries``) usada pelo bloco
-"Valuation e Crédito" — só se algum pacote foi baixado.
+"Valuation e Crédito", a DRE/DVA (``income_statement_timeseries``) e o mapa
+ticker → companhia do bloco "IBOV" (FCA + ``data.processors.ibov.ticker_map``) — só se
+algum pacote foi baixado.
 
     GET  /api/other-data/cvm-balancos/status   estado do job + espaço em disco + data lake
     GET  /api/other-data/cvm-balancos/plan     o que a coleta vai baixar (dry-run, via HEAD)
@@ -25,7 +27,7 @@ from pathlib import Path
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from backend import valuation_credito
+from backend import ibov, valuation_credito
 from data.collectors.cvm import cvm_balancos_data as collector
 
 router = APIRouter(prefix="/api/other-data", tags=["other-data"])
@@ -95,9 +97,19 @@ def _worker(start_year: int, end_year: int) -> None:
             ],
         )
         if rc == 0 and _JOB["downloaded"]:
-            rc = _run_step("processamento", ["data.processors.cvm_balancos.balance_sheet_timeseries"])
-            # Força o Valuation e Crédito a reler os CSVs processados.
+            steps = [
+                ("processamento", ["data.processors.cvm_balancos.balance_sheet_timeseries"]),
+                ("dre", ["data.processors.cvm_balancos.income_statement_timeseries"]),
+                ("fca", ["data.collectors.cvm.cvm_fca_data"]),
+                ("ticker_map", ["data.processors.ibov.ticker_map"]),
+            ]
+            for name, args in steps:
+                rc = _run_step(name, args)
+                if rc != 0:
+                    break
+            # Força o Valuation e Crédito e o IBOV a relerem os CSVs processados.
             valuation_credito._CACHE.clear()
+            ibov._CACHE.clear()
         elif rc == 0:
             _LOG.append("Nada novo baixado; reprocessamento pulado.")
         _JOB["returncode"] = rc

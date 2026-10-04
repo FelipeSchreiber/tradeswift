@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 import { api } from '../api.js'
 import InfoTip from './InfoTip.jsx'
 import Plot from './Plot.jsx'
@@ -471,24 +471,107 @@ function IndicadoresTab({ bs }) {
   )
 }
 
-function TabelaTab({ bs }) {
-  const [idx, setIdx] = useState(bs.quarters.length - 1)
-  const j = yoyIndex(bs.quarters, idx)
+const TABLE_VIEWS = [
+  { id: 'periodo', label: 'Período' },
+  { id: 'anos', label: '4 anos + último trimestre' }
+]
 
-  const rows = useMemo(() => {
-    const side = (title, total, comp) => [
-      { cd: title.cd, ds: title.ds, values: total, total, head: true },
-      ...comp.map((c) => ({ cd: c.cd_conta, ds: c.ds_conta, values: c.values, total }))
-    ]
-    return [
-      ...side({ cd: '1', ds: 'Ativo Total' }, bs.ativo_total, bs.ativo_composicao),
-      ...side({ cd: '2', ds: 'Passivo Total' }, bs.passivo_total, bs.passivo_composicao),
-      { cd: '', ds: 'Passivo de Terceiros (Passivo Total − PL)', values: bs.passivo_terceiros, total: bs.passivo_total, derived: true }
-    ]
-  }, [bs])
+const isPL = (ds) => normalize(ds).startsWith('patrimonio liquido')
+
+// Linhas da tabela: total de cada lado + contas de nível 2 + passivo de terceiros.
+// `liability`: obrigação — queda é boa (cor invertida). O PL fica de fora: PL
+// crescendo é bom, como no ativo.
+const tableRows = (bs) => {
+  const side = (cd, ds, total, comp, liability) => [
+    { cd, ds, values: total, total, head: true, liability },
+    ...comp.map((c) => ({
+      cd: c.cd_conta, ds: c.ds_conta, values: c.values, total, liability: liability && !isPL(c.ds_conta)
+    }))
+  ]
+  return [
+    ...side('1', 'Ativo Total', bs.ativo_total, bs.ativo_composicao, false),
+    ...side('2', 'Passivo Total', bs.passivo_total, bs.passivo_composicao, true),
+    { cd: '', ds: 'Passivo de Terceiros (Passivo Total − PL)', values: bs.passivo_terceiros, total: bs.passivo_total, derived: true, liability: true }
+  ]
+}
+
+const rowStyle = (r) => (r.head ? { fontWeight: 700 } : r.derived ? { fontStyle: 'italic' } : undefined)
+// Verde = melhora: alta no ativo/PL, queda nas obrigações.
+const growthColor = (g, liability = false) =>
+  g == null || g === 0 ? undefined : (g > 0) !== liability ? '#047857' : '#b91c1c'
+const fmtGrowth = (g) => (g == null ? '—' : `${g >= 0 ? '+' : ''}${fmtPct(g)}`)
+
+// Unidade única da tabela (R$ bi / mi / mil), escolhida pelo maior valor exibido
+// nas colunas `idxs` — as células mostram só o número, a unidade vai no cabeçalho.
+const tableUnit = (rows, idxs) => unitFor(rows.flatMap((r) => idxs.map((k) => r.values[k])))
+
+const fmtIn = (v, unit) =>
+  v == null
+    ? '—'
+    : (v / unit.div).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+
+function UnitNote({ unit }) {
+  return <div className="muted small" style={{ fontWeight: 400 }}>valores em {unit.label}</div>
+}
+
+function AccountCells({ r }) {
+  return (
+    <>
+      <td className="row-head" style={rowStyle(r)}>{r.cd}</td>
+      <td style={{ textAlign: 'left', paddingLeft: r.head || r.derived ? 10 : 24 }}>{r.ds}</td>
+    </>
+  )
+}
+
+// Fechamentos anuais (T4) dos 4 anos anteriores ao último período + o último período.
+const annualColumns = (bs) => {
+  const last = bs.quarters.length - 1
+  const years = []
+  for (let k = last - 1; k >= 0 && years.length < 4; k--) {
+    if (bs.quarters[k].endsWith('T4')) years.unshift(k)
+  }
+  return [
+    ...years.map((k) => ({ idx: k, label: bs.quarters[k].slice(0, 4), sub: bs.dates[k] })),
+    { idx: last, label: bs.quarters[last], sub: `${bs.dates[last]} · último` }
+  ]
+}
+
+function TabelaTab({ bs }) {
+  const [view, setView] = useState('periodo')
+  const rows = useMemo(() => tableRows(bs), [bs])
 
   return (
     <div>
+      <div className="subtabs" style={{ border: 'none', padding: 0 }}>
+        {TABLE_VIEWS.map((v) => (
+          <button
+            key={v.id}
+            className={view === v.id ? 'tab active' : 'tab'}
+            onClick={() => setView(v.id)}
+          >
+            {v.label}
+          </button>
+        ))}
+      </div>
+      {view === 'periodo' && <TabelaPeriodo bs={bs} rows={rows} />}
+      {view === 'anos' && <TabelaAnual bs={bs} rows={rows} />}
+      <p className="muted small">
+        Unidade única por tabela (R$ bi / mi / mil, indicada no cabeçalho), escolhida
+        pelo maior valor exibido. Cores da Var. YoY:{' '}
+        <span style={{ color: '#047857' }}>verde = melhora</span> (alta no ativo e no PL,
+        queda nas contas de passivo) e <span style={{ color: '#b91c1c' }}>vermelho = piora</span>.
+      </p>
+    </div>
+  )
+}
+
+function TabelaPeriodo({ bs, rows }) {
+  const [idx, setIdx] = useState(bs.quarters.length - 1)
+  const j = yoyIndex(bs.quarters, idx)
+  const unit = tableUnit(rows, j >= 0 ? [idx, j] : [idx])
+
+  return (
+    <>
       <div className="toolbar" style={{ marginTop: 0 }}>
         <label className="field">
           <span>Período</span>
@@ -504,7 +587,10 @@ function TabelaTab({ bs }) {
           <thead>
             <tr>
               <th className="row-head">Conta</th>
-              <th className="row-head">Descrição</th>
+              <th className="row-head">
+                Descrição
+                <UnitNote unit={unit} />
+              </th>
               <th>{bs.quarters[idx]}</th>
               <th>% do lado</th>
               <th>{j >= 0 ? bs.quarters[j] : 'Ano anterior'}</th>
@@ -514,26 +600,80 @@ function TabelaTab({ bs }) {
           <tbody>
             {rows.map((r) => {
               const cur = r.values[idx]
-              const prev = j >= 0 ? r.values[j] : null
               const g = growth(r.values, bs.quarters, idx)
-              const style = r.head ? { fontWeight: 700 } : r.derived ? { fontStyle: 'italic' } : undefined
               return (
-                <tr key={`${r.cd}-${r.ds}`} style={style}>
-                  <td className="row-head" style={style}>{r.cd}</td>
-                  <td style={{ textAlign: 'left', paddingLeft: r.head || r.derived ? 10 : 24 }}>{r.ds}</td>
-                  <td>{fmtBRL(cur)}</td>
+                <tr key={`${r.cd}-${r.ds}`} style={rowStyle(r)}>
+                  <AccountCells r={r} />
+                  <td>{fmtIn(cur, unit)}</td>
                   <td>{fmtPct(ratio(cur, r.total[idx]))}</td>
-                  <td>{fmtBRL(prev)}</td>
-                  <td style={{ color: g == null ? undefined : g >= 0 ? '#047857' : '#b91c1c' }}>
-                    {g == null ? '—' : `${g >= 0 ? '+' : ''}${fmtPct(g)}`}
-                  </td>
+                  <td>{fmtIn(j >= 0 ? r.values[j] : null, unit)}</td>
+                  <td style={{ color: growthColor(g, r.liability) }}>{fmtGrowth(g)}</td>
                 </tr>
               )
             })}
           </tbody>
         </table>
       </div>
-      <p className="muted small">Valores em reais (escala automática: bi / mi / mil).</p>
-    </div>
+    </>
+  )
+}
+
+function TabelaAnual({ bs, rows }) {
+  const cols = annualColumns(bs)
+  const unit = tableUnit(rows, cols.map((c) => c.idx))
+  // Separador visual entre os blocos (valor | var.) de cada período.
+  const sep = { borderLeft: '2px solid var(--muted)' }
+
+  return (
+    <>
+      <p className="muted small">
+        Fechamentos anuais (31/12, DFP) dos últimos 4 anos + o trimestre mais recente.
+        Var. YoY compara cada coluna com o mesmo período do ano anterior
+        {cols.length < 5 ? ` — esta empresa só tem ${cols.length - 1} fechamento(s) anual(is) antes do último período` : ''}.
+      </p>
+      <div className="table-wrap">
+        <table style={{ width: '100%' }}>
+          <thead>
+            <tr>
+              <th className="row-head" rowSpan={2}>Conta</th>
+              <th className="row-head" rowSpan={2}>
+                Descrição
+                <UnitNote unit={unit} />
+              </th>
+              {cols.map((c) => (
+                <th key={c.idx} colSpan={2} style={sep}>
+                  {c.label}
+                  <div className="muted small" style={{ fontWeight: 400 }}>{c.sub}</div>
+                </th>
+              ))}
+            </tr>
+            <tr>
+              {cols.map((c) => (
+                <Fragment key={c.idx}>
+                  <th style={sep}>Valor</th>
+                  <th>Var. YoY</th>
+                </Fragment>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={`${r.cd}-${r.ds}`} style={rowStyle(r)}>
+                <AccountCells r={r} />
+                {cols.map((c) => {
+                  const g = growth(r.values, bs.quarters, c.idx)
+                  return (
+                    <Fragment key={c.idx}>
+                      <td style={sep}>{fmtIn(r.values[c.idx], unit)}</td>
+                      <td style={{ color: growthColor(g, r.liability) }}>{fmtGrowth(g)}</td>
+                    </Fragment>
+                  )
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
   )
 }

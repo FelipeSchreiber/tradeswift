@@ -15,9 +15,10 @@ CSV por tipo de demonstração, em duas versões — `con` (consolidado) e `ind`
     dfp_cia_aberta_DRE_{con,ind}_AAAA  Demonstração do Resultado
     dfp_cia_aberta_DFC_*, DMPL, DVA, DRA, composicao_capital, parecer ...
 
-Por padrão guardamos só o **Balanço Patrimonial** (BPA + BPP, con + ind) mais o CSV de
-índice — é o "balanço" propriamente dito. Use `--all-statements` para guardar tudo
-(DRE, DFC etc.) ou `--statements DRE,DFC_MD` para escolher.
+Por padrão guardamos o **Balanço Patrimonial** (BPA + BPP), a **DRE** e a **DVA** (con +
+ind) mais o CSV de índice. A DVA entra pela conta fixa 7.04.01 (Depreciação, Amortização
+e Exaustão), a forma padronizada de obter o D&A para o EBITDA. Use `--all-statements`
+para guardar tudo (DFC etc.) ou `--statements BPA,BPP` para escolher.
 
 Os CSVs são salvos CRUS no data lake (coleta = ingestão bruta; transformação fica em
 `data/processors/`):
@@ -94,8 +95,8 @@ BASE_URL = {
 # Ano inicial de fallback caso a listagem do diretório não possa ser lida.
 FIRST_YEAR = {"DFP": 2010, "ITR": 2011}
 
-# Balanço Patrimonial = Ativo (BPA) + Passivo (BPP). Padrão do coletor.
-DEFAULT_STATEMENTS = ["BPA", "BPP"]
+# Balanço Patrimonial = Ativo (BPA) + Passivo (BPP); DRE = resultado; DVA = D&A.
+DEFAULT_STATEMENTS = ["BPA", "BPP", "DRE", "DVA"]
 DEFAULT_SCOPES = ["con", "ind"]
 
 # Anos mais recentes que são sempre rebaixados (DFP/ITR do exercício corrente e do
@@ -440,7 +441,7 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument(
         "--statements",
         default=",".join(DEFAULT_STATEMENTS),
-        help="demonstracoes separadas por virgula (ex.: BPA,BPP,DRE). Padrao: BPA,BPP",
+        help=f"demonstracoes separadas por virgula. Padrao: {','.join(DEFAULT_STATEMENTS)}",
     )
     p.add_argument(
         "--all-statements",

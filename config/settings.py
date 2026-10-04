@@ -24,6 +24,10 @@ DATA_LAKE_DIR.mkdir(exist_ok=True)
 # catalog.json global indexa todos os datasets ingeridos.
 CKAN_DIR = DATA_LAKE_DIR / "ckan"
 
+# Composição do Ibovespa: snapshots em composition/ibov_decomposition_AAAA_MM_DD.csv
+# e o mapa ticker → companhia CVM em processed/.
+IBOV_DIR = DATA_LAKE_DIR / "b3" / "ibov"
+
 # Dependências externas (com defaults)
 MACROSWIFT_PATH = Path(
     os.getenv(
@@ -48,5 +52,6 @@ __all__ = [
     "API_DIR",
     "DATA_LAKE_DIR",
     "CKAN_DIR",
+    "IBOV_DIR",
     "MACROSWIFT_PATH",
 ]

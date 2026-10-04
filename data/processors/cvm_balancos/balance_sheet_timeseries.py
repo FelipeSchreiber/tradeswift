@@ -21,7 +21,8 @@ Decisões de consolidação:
     30/06, 30/09) — juntos dão a série trimestral.
   - Só contas padronizadas (ST_CONTA_FIXA = S) de nível ≤ 2 — os grandes blocos do
     balanço (Ativo Total, Ativo/Passivo Circulante e Não Circulante, Patrimônio
-    Líquido, ...). O plano de contas é setorial (bancos diferem), então guardamos as
+    Líquido, ...) — mais as de nível 3 de caixa/aplicações (1.01.01, 1.01.02) e
+    empréstimos CP/LP (2.01.04, 2.02.01), base da Dívida Líquida (bloco IBOV). O plano de contas é setorial (bancos diferem), então guardamos as
     descrições REAIS; o Patrimônio Líquido é identificado pela descrição, não pelo
     código (no BB, p.ex., o PL fica em 2.07, não 2.03).
   - Valores normalizados pra reais absolutos a partir de ESCALA_MOEDA (MIL → ×1000).
@@ -33,18 +34,19 @@ Uso:
 from __future__ import annotations
 
 import re
-import sys
-import unicodedata
 from pathlib import Path
 
 import pandas as pd
 
-_PROJECT_ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(_PROJECT_ROOT))
-from config import settings  # noqa: E402
-
-RAW_DIR = settings.DATA_LAKE_DIR / "cvm" / "balancos_cia_aberta"
-OUT_DIR = RAW_DIR / "processed"
+from data.processors.cvm_balancos._common import (
+    OUT_DIR,
+    RAW_DIR,
+    current_only,
+    keep_latest_filing,
+    norm_desc,
+    quarter_label,
+    to_reais,
+)
 
 _USECOLS = [
     "CNPJ_CIA", "DT_REFER", "VERSAO", "DENOM_CIA", "CD_CVM", "ESCALA_MOEDA",
@@ -53,25 +55,15 @@ _USECOLS = [
 
 # BPA = Balanço Patrimonial Ativo; BPP = Balanço Patrimonial Passivo.
 _SIDE_BY_STATEMENT = {"BPA": "ativo", "BPP": "passivo"}
-_SCALE = {"MIL": 1_000.0, "UNIDADE": 1.0, "MILHAO": 1_000_000.0}
 
-
-def _strip_accents(text: str) -> str:
-    return "".join(
-        c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c)
-    )
+# Contas de nível 3 que entram além dos grandes blocos: caixa/aplicações e empréstimos
+# de curto/longo prazo — o necessário pra Dívida Bruta/Líquida (plano não-financeiro).
+_LEVEL3_ACCOUNTS = {"1.01.01", "1.01.02", "2.01.04", "2.02.01"}
 
 
 def _is_pl(ds_conta: str) -> bool:
     """True se a descrição é o Patrimônio Líquido (consolidado ou individual)."""
-    norm = _strip_accents(str(ds_conta)).strip().lower()
-    return norm.startswith("patrimonio liquido")
-
-
-def _quarter_label(dt: pd.Timestamp) -> str:
-    """'2024T1' a partir do mês de fechamento (03→T1, 06→T2, 09→T3, 12→T4)."""
-    q = (dt.month - 1) // 3 + 1
-    return f"{dt.year}T{q}"
+    return norm_desc(ds_conta).startswith("patrimonio liquido")
 
 
 def _iter_raw_files() -> list[tuple[str, str, Path]]:
@@ -91,22 +83,18 @@ def _iter_raw_files() -> list[tuple[str, str, Path]]:
 def _load_file(statement: str, scope: str, path: Path) -> pd.DataFrame:
     df = pd.read_csv(path, sep=";", encoding="latin-1", usecols=_USECOLS, low_memory=False)
 
-    # Só o snapshot corrente (ÚLTIMO); descarta o comparativo (PENÚLTIMO).
-    df = df[~df["ORDEM_EXERC"].astype(str).str.upper().str.startswith("PEN")]
+    df = current_only(df)
 
-    # Só contas padronizadas de nível ≤ 2 (grandes blocos do balanço).
+    # Só contas padronizadas de nível ≤ 2 (grandes blocos do balanço) + as de dívida/caixa.
     df = df[df["ST_CONTA_FIXA"].astype(str).str.upper() == "S"]
     df["level"] = df["CD_CONTA"].astype(str).str.count(r"\.") + 1
-    df = df[df["level"] <= 2]
+    df = df[(df["level"] <= 2) | df["CD_CONTA"].astype(str).isin(_LEVEL3_ACCOUNTS)]
 
-    df["VL_CONTA"] = pd.to_numeric(df["VL_CONTA"], errors="coerce")
-    df = df.dropna(subset=["VL_CONTA", "DT_FIM_EXERC"])
-    scale = df["ESCALA_MOEDA"].astype(str).str.upper().map(_SCALE).fillna(1.0)
-    df["vl_reais"] = df["VL_CONTA"] * scale
+    df["vl_reais"] = to_reais(df)
+    df = df.dropna(subset=["vl_reais", "DT_FIM_EXERC"])
 
     df["side"] = _SIDE_BY_STATEMENT[statement]
     df["scope"] = scope
-    df["VERSAO"] = pd.to_numeric(df["VERSAO"], errors="coerce").fillna(1)
     return df
 
 
@@ -119,14 +107,8 @@ def build() -> pd.DataFrame:
     raw = pd.concat(frames, ignore_index=True)
 
     raw["dt_fim"] = pd.to_datetime(raw["DT_FIM_EXERC"], errors="coerce")
-    raw["dt_refer"] = pd.to_datetime(raw["DT_REFER"], errors="coerce")
     raw = raw.dropna(subset=["dt_fim"])
-
-    # Em refilings, o mesmo (empresa, escopo, lado, período, conta) aparece em mais de
-    # um documento/versão. Fica a linha mais recente (maior DT_REFER, depois VERSAO).
-    raw = raw.sort_values(["dt_refer", "VERSAO"])
-    key = ["CD_CVM", "scope", "side", "dt_fim", "CD_CONTA"]
-    raw = raw.drop_duplicates(subset=key, keep="last")
+    raw = keep_latest_filing(raw, ["CD_CVM", "scope", "side", "dt_fim", "CD_CONTA"])
 
     out = pd.DataFrame({
         "cnpj": raw["CNPJ_CIA"].astype(str),
@@ -135,7 +117,7 @@ def build() -> pd.DataFrame:
         "scope": raw["scope"],
         "side": raw["side"],
         "dt_fim_exerc": raw["dt_fim"].dt.strftime("%Y-%m-%d"),
-        "quarter": raw["dt_fim"].map(_quarter_label),
+        "quarter": raw["dt_fim"].map(quarter_label),
         "cd_conta": raw["CD_CONTA"].astype(str),
         "ds_conta": raw["DS_CONTA"].astype(str).str.strip(),
         "level": raw["level"].astype(int),

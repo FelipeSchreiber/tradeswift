@@ -11,6 +11,7 @@ import Setores from './components/Setores.jsx'
 import ValuationCredito from './components/ValuationCredito.jsx'
 import Home from './components/Home.jsx'
 import Sinais from './components/Sinais.jsx'
+import Ibov from './components/Ibov.jsx'
 import Dados from './components/Dados.jsx'
 import Processamento from './components/Processamento.jsx'
 import Backtest from './components/Backtest.jsx'
@@ -171,7 +172,8 @@ const SINAIS_VIEWS = {
   calculadora_opcoes: '/sinais/calculadora_opcoes',
   hedge: '/sinais/hedge',
   setores: '/sinais/setores',
-  valuation_credito: '/sinais/valuation_credito'
+  valuation_credito: '/sinais/valuation_credito',
+  ibov: '/sinais/ibov'
 }
 
 const PATH_TO_SINAIS_VIEW = Object.fromEntries(
@@ -500,6 +502,12 @@ export default function App() {
           >
             💳 Valuation e Crédito
           </button>
+          <button
+            className={sinaisView === 'ibov' ? 'header-block active' : 'header-block'}
+            onClick={() => goToSinaisView('ibov')}
+          >
+            🇧🇷 IBOV
+          </button>
         </nav>
       )}
 
@@ -591,6 +599,7 @@ export default function App() {
             {tab === 'estrategias' && sinaisView === 'hedge' && <HedgeFunds />}
             {tab === 'estrategias' && sinaisView === 'setores' && <Setores />}
             {tab === 'estrategias' && sinaisView === 'valuation_credito' && <ValuationCredito />}
+            {tab === 'estrategias' && sinaisView === 'ibov' && <Ibov />}
             {tab === 'dados' && <Dados dadosType={dadosType} dadosView={dadosView} />}
             {tab === 'processamento' && <Processamento view={procView} />}
             {tab === 'backtest' && <Backtest />}

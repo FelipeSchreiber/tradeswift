@@ -82,6 +82,9 @@ export const api = {
     get(`/api/valuation-credito/companies?q=${encodeURIComponent(q)}&limit=${limit}`),
   valuationBalanceSheet: (cdCvm, scope = 'con') =>
     get(`/api/valuation-credito/balance-sheet?cd_cvm=${encodeURIComponent(cdCvm)}&scope=${scope}`),
+  // IBOV — composição do índice × balanços CVM
+  ibovComposition: () => get('/api/ibov/composition'),
+  ibovAnalytics: () => get('/api/ibov/analytics'),
   // Other Data — coleta dos balanços CVM (DFP + ITR) em background
   cvmBalancosStatus: () => get('/api/other-data/cvm-balancos/status'),
   cvmBalancosPlan: (years = 5) => get(`/api/other-data/cvm-balancos/plan?years=${years}`),
