@@ -18,6 +18,7 @@ import Backtest from './components/Backtest.jsx'
 import Execucao from './components/Execucao.jsx'
 import Avaliacao from './components/Avaliacao.jsx'
 import Laboratorio from './components/Laboratorio.jsx'
+import { SHARPE_ABAS } from './components/SharpeSim.jsx'
 import {
   MODEL_SLUGS as CREDITO_MODEL_SLUGS,
   UNIDADES as CREDITO_UNIDADES,
@@ -75,12 +76,35 @@ const normalizeCredito = (c = {}) => ({
 })
 const DEFAULT_CREDITO = normalizeCredito()
 
-const labPath = (page, c = DEFAULT_CREDITO) =>
+// Sub-páginas de Laboratório › Matemática: /laboratorio/matematica[/<sub>[/<aba>]]
+const LAB_MAT_PAGES = [
+  { id: 'financeira', label: 'Matemática Financeira' },
+  { id: 'sharpe', label: 'Simulação Sharpe Ratios' }
+]
+const LAB_MAT_IDS = LAB_MAT_PAGES.map((p) => p.id)
+const SHARPE_ABA_IDS = SHARPE_ABAS.map((a) => a.id)
+
+const normalizeMat = (m = {}) => ({
+  sub: LAB_MAT_IDS.includes(m.sub) ? m.sub : 'hub',
+  aba: SHARPE_ABA_IDS.includes(m.aba) ? m.aba : SHARPE_ABA_IDS[0],
+})
+const DEFAULT_MAT = normalizeMat()
+
+const matPath = (m) =>
+  m.sub === 'hub'
+    ? `/laboratorio/${LAB_PAGE_TO_SLUG.matematica}`
+    : m.sub === 'sharpe'
+      ? `/laboratorio/${LAB_PAGE_TO_SLUG.matematica}/sharpe/${m.aba}`
+      : `/laboratorio/${LAB_PAGE_TO_SLUG.matematica}/${m.sub}`
+
+const labPath = (page, c = DEFAULT_CREDITO, m = DEFAULT_MAT) =>
   page === 'credito'
     ? `/laboratorio/${LAB_PAGE_TO_SLUG.credito}/${c.sub}/${c.unidade}/${c.modelo}`
-    : page in LAB_PAGE_TO_SLUG
-      ? `/laboratorio/${LAB_PAGE_TO_SLUG[page]}`
-      : '/laboratorio'
+    : page === 'matematica'
+      ? matPath(m)
+      : page in LAB_PAGE_TO_SLUG
+        ? `/laboratorio/${LAB_PAGE_TO_SLUG[page]}`
+        : '/laboratorio'
 
 // Slug de cada tipo de avaliação na URL: /avaliacao/<slug>
 const EVAL_TYPE_TO_SLUG = {
@@ -222,7 +246,7 @@ const calcPath = ({ tab, source, asset, view, sobre }) => {
 // Lê a rota atual e devolve { tab, sinaisView, calc, evalType }
 const routeFromPath = () => {
   const path = window.location.pathname
-  const base = { sinaisView: 'hub', calc: DEFAULT_CALC, evalType: 'one', dadosType: 'history', dadosView: 'price', procView: 'price', labPage: 'hub', labCredito: DEFAULT_CREDITO }
+  const base = { sinaisView: 'hub', calc: DEFAULT_CALC, evalType: 'one', dadosType: 'history', dadosView: 'price', procView: 'price', labPage: 'hub', labCredito: DEFAULT_CREDITO, labMat: DEFAULT_MAT }
   // Compatibilidade com o link antigo /sinais/calculadora
   if (path === '/sinais/calculadora') {
     return { ...base, tab: 'estrategias', sinaisView: 'calculadora_opcoes' }
@@ -270,8 +294,12 @@ const routeFromPath = () => {
   }
   if (path === '/laboratorio' || path.startsWith('/laboratorio/')) {
     const rest = path.slice('/laboratorio'.length).split('/').filter(Boolean)
-    const labCredito = normalizeCredito({ sub: rest[1], unidade: rest[2], modelo: rest[3] })
-    return { ...base, tab: 'laboratorio', labPage: SLUG_TO_LAB_PAGE[rest[0]] ?? 'hub', labCredito }
+    const labPage = SLUG_TO_LAB_PAGE[rest[0]] ?? 'hub'
+    const labCredito = labPage === 'credito'
+      ? normalizeCredito({ sub: rest[1], unidade: rest[2], modelo: rest[3] })
+      : DEFAULT_CREDITO
+    const labMat = labPage === 'matematica' ? normalizeMat({ sub: rest[1], aba: rest[2] }) : DEFAULT_MAT
+    return { ...base, tab: 'laboratorio', labPage, labCredito, labMat }
   }
   return { ...base, tab: PATH_TO_TAB[path] ?? 'home' }
 }
@@ -288,6 +316,7 @@ export default function App() {
   const [procView, setProcView] = useState(initialRoute.procView)
   const [labPage, setLabPage] = useState(initialRoute.labPage)
   const [labCredito, setLabCredito] = useState(initialRoute.labCredito)
+  const [labMat, setLabMat] = useState(initialRoute.labMat)
   const [dark, setDark] = useState(true)
 
   useEffect(() => {
@@ -307,6 +336,7 @@ export default function App() {
       setProcView(r.procView)
       setLabPage(r.labPage)
       setLabCredito(r.labCredito)
+      setLabMat(r.labMat)
     }
     window.addEventListener('popstate', onPopState)
     return () => window.removeEventListener('popstate', onPopState)
@@ -318,7 +348,12 @@ export default function App() {
       const full = labPath('credito', labCredito)
       if (full !== window.location.pathname) window.history.replaceState({}, '', full)
     }
-  }, [tab, labPage, labCredito])
+    // /laboratorio/matematica/sharpe → /laboratorio/matematica/sharpe/<aba>
+    if (tab === 'laboratorio' && labPage === 'matematica') {
+      const full = matPath(labMat)
+      if (full !== window.location.pathname) window.history.replaceState({}, '', full)
+    }
+  }, [tab, labPage, labCredito, labMat])
 
   const pushPath = (path) => {
     if (path !== window.location.pathname) {
@@ -399,7 +434,18 @@ export default function App() {
   const goToLabPage = (page) => {
     setTab('laboratorio')
     setLabPage(page)
-    pushPath(labPath(page, labCredito))
+    // Matemática sempre abre no hub de cartões
+    setLabMat(DEFAULT_MAT)
+    pushPath(labPath(page, labCredito, DEFAULT_MAT))
+  }
+
+  // Navega em Laboratório › Matemática mesclando uma rota parcial com a atual
+  const goToLabMat = (partial = {}) => {
+    const next = normalizeMat({ ...labMat, ...partial })
+    setTab('laboratorio')
+    setLabPage('matematica')
+    setLabMat(next)
+    pushPath(matPath(next))
   }
 
   // Navega em Laboratório › Crédito mesclando uma rota parcial com a atual
@@ -586,6 +632,21 @@ export default function App() {
         </nav>
       )}
 
+      {/* 2ª barra — sub-páginas de Laboratório › Matemática */}
+      {tab === 'laboratorio' && labPage === 'matematica' && labMat.sub !== 'hub' && (
+        <nav className="subheader subheader-2">
+          {LAB_MAT_PAGES.map((p) => (
+            <button
+              key={p.id}
+              className={labMat.sub === p.id ? 'header-block active' : 'header-block'}
+              onClick={() => goToLabMat({ sub: p.id })}
+            >
+              {p.label}
+            </button>
+          ))}
+        </nav>
+      )}
+
       <main className={tab === 'avaliacao' ? 'content full' : 'content'}>
         {tab === 'avaliacao' ? (
           <Avaliacao evalType={evalType} />
@@ -604,7 +665,7 @@ export default function App() {
             {tab === 'processamento' && <Processamento view={procView} />}
             {tab === 'backtest' && <Backtest />}
             {tab === 'execucao' && <Execucao />}
-            {tab === 'laboratorio' && <Laboratorio page={labPage} onOpen={goToLabPage} credito={labCredito} onNavigateCredito={goToLabCredito} />}
+            {tab === 'laboratorio' && <Laboratorio page={labPage} onOpen={goToLabPage} credito={labCredito} onNavigateCredito={goToLabCredito} mat={labMat} onNavigateMat={goToLabMat} />}
           </section>
         )}
       </main>

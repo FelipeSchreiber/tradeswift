@@ -7,6 +7,8 @@ const ICONS = {
   execucao: <><path d="M5 12h14" /><path d="M13 6l6 6-6 6" /></>,
   avaliacao: <><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></>,
   matematica: <><path d="M18 4H6l6 8-6 8h12" /></>,
+  financeira: <><path d="M19 5L5 19" /><circle cx="7" cy="7" r="2.5" /><circle cx="17" cy="17" r="2.5" /></>,
+  sharpe: <><path d="M2 20h20" /><path d="M3 19c3 0 4-13 9-13s6 13 9 13" /><path d="M12 6v13" /></>,
   credito: <><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20M6 15h4" /></>,
   laboratorio: <><path d="M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3" /><path d="M7 15h10" /></>,
 }
