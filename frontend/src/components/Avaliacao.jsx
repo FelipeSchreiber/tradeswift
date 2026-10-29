@@ -19,7 +19,7 @@ export default function Avaliacao({ evalType = 'one' }) {
 }
 
 // Parâmetros centralizados dos modelos simulados (defaults; o backend confirma).
-const SIM_DEFAULTS = { pontos: 756, mu: 0.12, sigma: 0.18 }
+const SIM_DEFAULTS = { pontos: 3780, mu: 0.12, sigma: 0.18 } // 3780 = 15 anos × 252
 
 function AvaliacaoRunner({ count }) {
   // Parâmetros centralizados da simulação (pontos, mu, sigma) — "aplicados".
@@ -737,10 +737,10 @@ function AutocorrelationChart({ result }) {
 
 // --- tabela de métricas por período --------------------------------------- //
 const TABLE_COLS = [
+  { key: 'sharpe', label: 'Sharpe', fmt: (v) => v.toFixed(2) },
   { key: 'n', label: 'Dias', fmt: (v) => v },
   { key: 'total_return', label: 'Retorno', fmt: (v) => `${(v * 100).toFixed(2)}%` },
   { key: 'ann_vol', label: 'Vol a.a.', fmt: (v) => `${(v * 100).toFixed(2)}%` },
-  { key: 'sharpe', label: 'Sharpe', fmt: (v) => v.toFixed(2) },
   { key: 'sortino', label: 'Sortino', fmt: (v) => v.toFixed(2) },
   { key: 'calmar', label: 'Calmar', fmt: (v) => v.toFixed(2) },
   { key: 'max_drawdown', label: 'Max DD', fmt: (v) => `${(v * 100).toFixed(2)}%` },

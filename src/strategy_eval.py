@@ -7,7 +7,8 @@ distribuição dos retornos e métricas de performance/risco.
 
 :func:`simulate_strategies` gera objetos-estratégia simulados a partir de tres
 modelos estocásticos (GBM, Ornstein-Uhlenbeck e difusão com saltos de Merton)
-para servir de insumo de exemplo ao pipe.
+para servir de insumo de exemplo ao pipe. O formato do objeto-estratégia é o
+contrato único definido em :mod:`src.strategy_object`.
 """
 from __future__ import annotations
 
@@ -15,30 +16,23 @@ import numpy as np
 import pandas as pd
 from scipy.stats import kurtosis, skew
 
+from src.strategy_object import make_strategy
+
 TRADING_DAYS = 252
 
 
-def _dates(n: int, start: str = "2021-01-01") -> pd.DatetimeIndex:
-    return pd.bdate_range(start=start, periods=n)
+def _dates(n: int, end: str = "2025-12-31") -> pd.DatetimeIndex:
+    # Ancorado no fim: amostras longas (ex.: 15 anos) não geram datas futuras
+    return pd.bdate_range(end=end, periods=n)
 
 
 def _obj(sid, name, model, desc, params, dates, returns) -> dict:
-    """Monta um objeto-estratégia {id, name, model, ..., returns:[{date,return}]}."""
-    return {
-        "id": sid,
-        "name": name,
-        "model": model,
-        "description": desc,
-        "params": params,
-        "returns": [
-            {"date": d.strftime("%Y-%m-%d"), "return": float(r)}
-            for d, r in zip(dates, returns)
-        ],
-    }
+    """Objeto-estratégia validado pelo contrato único (:mod:`src.strategy_object`)."""
+    return make_strategy(sid, name, model, desc, params, dates, returns).to_dict()
 
 
 # Parâmetros centralizados dos modelos simulados (defaults da UI).
-DEFAULT_N = 756       # pontos (dias úteis) da amostra simulada
+DEFAULT_N = 3780      # pontos (dias úteis) da amostra simulada — 15 anos
 DEFAULT_MU = 0.12     # tendência anual (drift) do GBM
 DEFAULT_SIGMA = 0.18  # volatilidade anual do GBM
 

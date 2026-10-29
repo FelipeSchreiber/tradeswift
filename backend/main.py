@@ -18,12 +18,13 @@ from typing import Optional
 import numpy as np
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
 from fastapi import HTTPException, Query
 
 from backend import hedge_funds, ibov, other_data, setores, valuation_credito
 from src import binance_data, binance_surface, cvm_funds, interpolation, portfolio_opt, sabr, strategy_eval, svi
+from src.strategy_object import StrategyObject, json_schema as strategy_json_schema, to_table
 from src.black_scholes import (
     forward,
     gk_delta,
@@ -119,19 +120,6 @@ class GreeksIn(BaseModel):
     T: float = 0.5
     K: float = 5.40
     method: str = "svi"
-
-
-class ReturnPoint(BaseModel):
-    # 'return' é palavra reservada em Python -> exposto via alias na API
-    date: str
-    ret: float = Field(alias="return")
-
-
-class EvaluateIn(BaseModel):
-    # Aceita qualquer objeto-estratégia com tabela de retornos {date, return}
-    model_config = {"extra": "ignore"}
-    name: str = "Estratégia"
-    returns: list[ReturnPoint] = Field(default_factory=list)
 
 
 # --------------------------------------------------------------------------- #
@@ -490,18 +478,29 @@ def evaluation_cvm_funds(q: str = "", limit: int = Query(default=200, ge=1, le=1
 @app.get("/api/evaluation/cvm-fund")
 def evaluation_cvm_fund(cnpj: str):
     """Objeto-estratégia de um fundo CVM (retornos = variação % da cota)."""
-    obj = cvm_funds.fund_strategy(cnpj)
+    try:
+        obj = cvm_funds.fund_strategy(cnpj)
+    except ValidationError as e:
+        # série da CVM fora do contrato do objeto-estratégia (ex.: retorno <= -100%)
+        raise HTTPException(status_code=422, detail=f"fundo CVM fora do contrato: {e.errors()[0]['msg']}")
     if obj is None:
         raise HTTPException(status_code=404, detail="fundo CVM não encontrado")
     return obj
 
 
+@app.get("/api/evaluation/schema")
+def evaluation_schema():
+    """JSON Schema do objeto-estratégia — contrato único de entrada da avaliação."""
+    return strategy_json_schema()
+
+
 @app.post("/api/evaluation/evaluate")
-def evaluation_evaluate(inp: EvaluateIn):
-    """Avalia qualquer objeto-estratégia (tabela genérica date/return)."""
-    table = [{"date": pt.date, "return": pt.ret} for pt in inp.returns]
-    res = strategy_eval.evaluate_strategy(table)
-    res["name"] = inp.name
+def evaluation_evaluate(obj: StrategyObject):
+    """Avalia um objeto-estratégia padronizado (ver ``src/strategy_object.py``)."""
+    res = strategy_eval.evaluate_strategy(to_table(obj))
+    res["id"] = obj.id
+    res["name"] = obj.name
+    res["model"] = obj.model
     return res
 
 
