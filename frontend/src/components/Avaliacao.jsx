@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { api } from '../api.js'
 import Plot from './Plot.jsx'
 import { Tex, TexBlock } from './Tex.jsx'
+import SubTabs from './SubTabs.jsx'
 import OtimizacaoPortfolio from './OtimizacaoPortfolio.jsx'
 
 // Arquitetura genérica de avaliação de estratégias.
@@ -18,7 +19,7 @@ export default function Avaliacao({ evalType = 'one' }) {
 }
 
 // Parâmetros centralizados dos modelos simulados (defaults; o backend confirma).
-const SIM_DEFAULTS = { pontos: 756, mu: 0.12, sigma: 0.18 }
+const SIM_DEFAULTS = { pontos: 3780, mu: 0.12, sigma: 0.18 } // 3780 = 15 anos × 252
 
 function AvaliacaoRunner({ count }) {
   // Parâmetros centralizados da simulação (pontos, mu, sigma) — "aplicados".
@@ -103,7 +104,15 @@ function AvaliacaoRunner({ count }) {
     setRunning(true)
     setErr(null)
     try {
-      const objs = slots.map(slotObj)
+      let freshStrategies = strategies
+      if (slots.some((s) => s.source === 'sim')) {
+        const d = await api.evaluationStrategies(simParams)
+        freshStrategies = d.strategies
+        setStrategies(freshStrategies)
+      }
+      const freshSlotObj = (slot) =>
+        slot.source === 'cvm' ? slot.obj : (freshStrategies.find((s) => s.id === slot.simId) ?? null)
+      const objs = slots.map(freshSlotObj)
       const res = await Promise.all(objs.map((o) => api.evaluateStrategy(o)))
       setResults(res)
     } catch (e) {
@@ -353,6 +362,24 @@ function StrategyReport({ result }) {
 
       <h4>Distribuição dos retornos</h4>
       <DistChart result={result} />
+
+      <h4>10 piores drawdowns</h4>
+      <WorstDrawdownsChart result={result} />
+
+      <h4>10 piores períodos submersos (underwater time)</h4>
+      <WorstUnderwaterChart result={result} />
+
+      <h4>Sharpe Ratio - Análise outlier (Removendo os melhores X retornos)</h4>
+      <SharpeOutlierChart1 result={result} />
+
+      <h4>Sharpe Ratio - Análise outlier (Removendo os piores e melhores X retornos)</h4>
+      <SharpeOutlierChart2 result={result} />
+
+      <h4>Cobertura de datas (preenchimento)</h4>
+      <DateCoverageChart result={result} />
+
+      <h4>Autocorrelação e autocorrelação parcial (ACF / PACF)</h4>
+      <AutocorrelationChart result={result} />
     </div>
   )
 }
@@ -391,29 +418,329 @@ function DrawdownChart({ result }) {
   )
 }
 
+function normalPDF(x, mean, std) {
+  const z = (x - mean) / std
+  return Math.exp(-0.5 * z * z) / (std * Math.sqrt(2 * Math.PI))
+}
+
 function DistChart({ result }) {
+  const mean = result.metrics.mean_daily
+  const std = result.metrics.vol_daily
+  const xs = result.hist.x
+  const normalY = std > 0 ? xs.map((x) => normalPDF(x, mean, std)) : xs.map(() => 0)
+
   return (
     <Plot
-      data={[{
-        type: 'bar', name: 'densidade',
-        x: result.hist.x.map((v) => v * 100), y: result.hist.density,
-        marker: { color: 'rgba(89,161,79,0.6)' },
-      }]}
+      data={[
+        {
+          type: 'bar', name: 'densidade',
+          x: xs.map((v) => v * 100), y: result.hist.density,
+          marker: { color: 'rgba(89,161,79,0.6)' },
+        },
+        {
+          type: 'scatter', mode: 'lines', name: 'Normal ajustada',
+          x: xs.map((v) => v * 100), y: normalY.map((v) => v / 100),
+          line: { color: '#000000', width: 2 },
+          yaxis: 'y2',
+        },
+      ]}
       layout={{
-        height: 300, margin: { l: 55, r: 10, t: 10, b: 40 }, bargap: 0.02,
-        xaxis: { title: 'retorno diário (%)' }, yaxis: { title: 'densidade' },
+        height: 300, margin: { l: 55, r: 55, t: 10, b: 40 }, bargap: 0.02,
+        xaxis: { title: 'retorno diário (%)' },
+        yaxis: { title: 'densidade (histograma)', rangemode: 'tozero' },
+        yaxis2: { title: 'densidade (normal)', overlaying: 'y', side: 'right', showgrid: false, rangemode: 'tozero' },
+        legend: { orientation: 'h', y: -0.25 },
       }}
       style={{ height: 300 }}
     />
   )
 }
 
+// Cores das barras dos gráficos de piores episódios: histórico em verde,
+// episódio atual (na ponta) em vermelho.
+const EPISODE_GREEN = 'rgba(144,208,144,0.85)'
+const EPISODE_RED = 'rgba(225,87,89,0.85)'
+
+// Episódio de drawdown "atual" — medido na ponta (último ponto) a partir da
+// série de drawdown. Espelha o cálculo de duração do backend (n - start_idx):
+// o trecho submerso final é a sequência de pontos finais com drawdown < 0.
+function currentEpisode(result) {
+  const dd = result.drawdown ?? []
+  const dates = result.dates ?? []
+  const n = dd.length
+  if (!n) return null
+  let startIdx = n
+  for (let i = n - 1; i >= 0 && dd[i] < 0; i--) startIdx = i
+  const submerged = startIdx < n
+  return {
+    depth_pct: dd[n - 1] * 100,
+    duration_days: submerged ? n - startIdx : 0,
+    start: submerged ? dates[startIdx] : dates[n - 1],
+    submerged,
+  }
+}
+
+// Pinta uma barra histórica de vermelho quando ela é o episódio em curso
+// (mesma data de início do atual submerso); senão, verde.
+function episodeColor(episode, cur) {
+  return cur && cur.submerged && episode.start === cur.start ? EPISODE_RED : EPISODE_GREEN
+}
+
+function WorstDrawdownsChart({ result }) {
+  const episodes = result.worst_drawdowns ?? []
+  if (!episodes.length) return null
+  const sorted = [...episodes].sort((a, b) => a.depth_pct - b.depth_pct)
+  const cur = currentEpisode(result)
+  const curDepth = cur ? cur.depth_pct : 0
+  // Folga no eixo p/ os rótulos "outside" da maior barra não serem cortados
+  // (drawdowns são ≤ 0; folga embaixo p/ o mais fundo, e um pouco em cima p/ o "Atual" ~0).
+  const minY = Math.min(...sorted.map((e) => e.depth_pct), curDepth, 0)
+  const pad = Math.max(Math.abs(minY) * 0.15, 1)
+  return (
+    <Plot
+      data={[{
+        type: 'bar',
+        x: [...sorted.map((e) => e.start), 'Atual'],
+        y: [...sorted.map((e) => e.depth_pct), curDepth],
+        marker: { color: [...sorted.map((e) => episodeColor(e, cur)), EPISODE_RED] },
+        text: [...sorted.map((e) => `${e.depth_pct.toFixed(2)}%`), `${curDepth.toFixed(2)}%`],
+        textposition: 'outside',
+        cliponaxis: false,
+        hovertemplate: '<b>Início:</b> %{x}<br><b>Drawdown:</b> %{y:.2f}%<extra></extra>',
+      }]}
+      layout={{
+        height: 320, margin: { l: 55, r: 10, t: 30, b: 70 },
+        xaxis: { title: 'data de início', type: 'category', tickangle: -35 },
+        yaxis: { title: 'drawdown (%)', range: [minY - pad, pad] },
+      }}
+      style={{ height: 320 }}
+    />
+  )
+}
+
+function WorstUnderwaterChart({ result }) {
+  const episodes = result.worst_underwater ?? []
+  if (!episodes.length) return null
+  const sorted = [...episodes].sort((a, b) => b.duration_days - a.duration_days)
+  const cur = currentEpisode(result)
+  const curDuration = cur ? cur.duration_days : 0
+  // Folga no topo do eixo p/ o rótulo "outside" da barra mais alta não ser cortado.
+  const maxY = Math.max(...sorted.map((e) => e.duration_days), curDuration, 0)
+  const pad = Math.max(maxY * 0.15, 1)
+  return (
+    <Plot
+      data={[{
+        type: 'bar',
+        x: [...sorted.map((e) => e.start), 'Atual'],
+        y: [...sorted.map((e) => e.duration_days), curDuration],
+        marker: { color: [...sorted.map((e) => episodeColor(e, cur)), EPISODE_RED] },
+        text: [...sorted.map((e) => `${e.duration_days}`), `${curDuration}`],
+        textposition: 'outside',
+        cliponaxis: false,
+        hovertemplate: '<b>Início:</b> %{x}<br><b>Duração:</b> %{y} dias<extra></extra>',
+      }]}
+      layout={{
+        height: 320, margin: { l: 55, r: 10, t: 30, b: 70 },
+        xaxis: { title: 'data de início', type: 'category', tickangle: -35 },
+        yaxis: { title: 'duração (dias)', range: [0, maxY + pad] },
+      }}
+      style={{ height: 320 }}
+    />
+  )
+}
+
+// --- Sharpe outlier analysis ----------------------------------------------- //
+const ANN = 252
+
+function sharpOf(returns) {
+  const n = returns.length
+  if (n < 2) return null
+  const equity = returns.reduce((acc, r) => acc * (1 + r), 1.0)
+  const annRet = Math.pow(equity, ANN / n) - 1
+  const mean = returns.reduce((a, b) => a + b, 0) / n
+  const variance = returns.reduce((acc, r) => acc + (r - mean) ** 2, 0) / (n - 1)
+  const annVol = Math.sqrt(variance * ANN)
+  if (annVol <= 0) return null
+  const s = annRet / annVol
+  return s > 0 ? s : null
+}
+
+function buildSharpeOutlierSeries(returns, maxK, mode) {
+  // mode 'worst': remove k smallest; mode 'both': remove k smallest + k largest
+  const sorted = [...returns].sort((a, b) => a - b)
+  const xs = [], ys = [], texts = []
+  for (let k = 0; k <= maxK; k++) {
+    const subset = mode === 'best'
+      ? (k === 0 ? sorted : sorted.slice(0, sorted.length - k))
+      : (k === 0 ? sorted : sorted.slice(k, sorted.length - k))
+    const s = sharpOf(subset)
+    xs.push(String(k))
+    ys.push(s ?? null)
+    texts.push(s != null ? s.toFixed(2) : '')
+  }
+  return { xs, ys, texts }
+}
+
+function SharpeOutlierChart1({ result }) {
+  const { xs, ys, texts } = buildSharpeOutlierSeries(result.returns ?? [], 20, 'best')
+  return (
+    <Plot
+      data={[{
+        type: 'bar',
+        x: xs, y: ys,
+        text: texts, textposition: 'outside',
+        marker: { color: 'rgba(78,121,167,0.85)' },
+        hovertemplate: '<b>Removidos:</b> %{x}<br><b>Sharpe:</b> %{y:.3f}<extra></extra>',
+      }]}
+      layout={{
+        height: 320, margin: { l: 55, r: 10, t: 10, b: 50 }, bargap: 0.25,
+        xaxis: { title: 'retornos removidos (melhores)' },
+        yaxis: { title: 'Sharpe Ratio', rangemode: 'tozero' },
+      }}
+      style={{ height: 320 }}
+    />
+  )
+}
+
+function SharpeOutlierChart2({ result }) {
+  const { xs, ys, texts } = buildSharpeOutlierSeries(result.returns ?? [], 20, 'both')
+  return (
+    <Plot
+      data={[{
+        type: 'bar',
+        x: xs, y: ys,
+        text: texts, textposition: 'outside',
+        marker: { color: 'rgba(89,161,79,0.85)' },
+        hovertemplate: '<b>Removidos (cada lado):</b> %{x}<br><b>Sharpe:</b> %{y:.3f}<extra></extra>',
+      }]}
+      layout={{
+        height: 320, margin: { l: 55, r: 10, t: 10, b: 50 }, bargap: 0.25,
+        xaxis: { title: 'retornos removidos (piores + melhores)' },
+        yaxis: { title: 'Sharpe Ratio', rangemode: 'tozero' },
+      }}
+      style={{ height: 320 }}
+    />
+  )
+}
+
+// --- cobertura de datas (preenchimento) ------------------------------------ //
+// Dispersão X=Y das datas: cada ponto é uma data (data, data) sobre a diagonal.
+// A densidade/uniformidade dos pontos mostra o preenchimento da amostra e
+// eventuais lacunas na série de cada estratégia.
+function DateCoverageChart({ result }) {
+  const dates = result.dates ?? []
+  if (!dates.length) return null
+  return (
+    <Plot
+      data={[{
+        type: 'scatter', mode: 'markers', name: 'datas',
+        x: dates, y: dates,
+        marker: { color: 'rgba(78,121,167,0.7)', size: 5 },
+        hovertemplate: '%{x}<extra></extra>',
+      }]}
+      layout={{
+        height: 320, margin: { l: 80, r: 10, t: 10, b: 55 },
+        xaxis: { title: 'data' }, yaxis: { title: 'data' },
+      }}
+      style={{ height: 320 }}
+    />
+  )
+}
+
+// --- autocorrelação (ACF) e autocorrelação parcial (PACF) ------------------ //
+// Ambas calculadas no cliente a partir de result.returns (mesmo padrão das
+// demais séries derivadas). ACF: correlação amostral defasada; PACF via
+// recursão de Durbin-Levinson sobre a ACF.
+function autocorrelation(r, maxLag) {
+  const n = r.length
+  const mean = r.reduce((a, b) => a + b, 0) / n
+  const dev = r.map((v) => v - mean)
+  const denom = dev.reduce((a, b) => a + b * b, 0)
+  const acf = []
+  for (let k = 0; k <= maxLag; k++) {
+    let num = 0
+    for (let t = k; t < n; t++) num += dev[t] * dev[t - k]
+    acf.push(denom > 0 ? num / denom : 0)
+  }
+  return acf // acf[0] === 1
+}
+
+function partialAutocorrelation(acf, maxLag) {
+  const pacf = [1] // lag 0 === 1 por convenção
+  let phiPrev = []
+  for (let k = 1; k <= maxLag; k++) {
+    let num = acf[k]
+    let den = 1
+    for (let j = 1; j < k; j++) {
+      num -= phiPrev[j - 1] * acf[k - j]
+      den -= phiPrev[j - 1] * acf[j]
+    }
+    const phiKK = den !== 0 ? num / den : 0
+    const phiCur = new Array(k)
+    for (let j = 1; j < k; j++) phiCur[j - 1] = phiPrev[j - 1] - phiKK * phiPrev[k - 1 - j]
+    phiCur[k - 1] = phiKK
+    pacf.push(phiKK)
+    phiPrev = phiCur
+  }
+  return pacf // pacf[0] === 1
+}
+
+function AutocorrelationChart({ result }) {
+  const returns = result.returns ?? []
+  const n = returns.length
+  if (n < 5) return null
+  const maxLag = Math.min(10, Math.max(1, Math.floor(n / 2) - 1))
+  const acf = autocorrelation(returns, maxLag)
+  const pacf = partialAutocorrelation(acf, maxLag)
+  const lags = Array.from({ length: maxLag }, (_, i) => i + 1)
+  const ci = 1.96 / Math.sqrt(n)
+  // Banda de significância (ruído branco) ±1.96/√n para cada subgráfico.
+  const band = (xref, yref) => ({
+    type: 'rect', xref, yref, layer: 'below',
+    x0: 0.5, x1: maxLag + 0.5, y0: -ci, y1: ci,
+    fillcolor: 'rgba(120,120,120,0.15)', line: { width: 0 },
+  })
+  const title = (text, y, x) => ({
+    text, xref: 'paper', yref: 'paper', x, y,
+    xanchor: 'left', yanchor: 'bottom', showarrow: false, font: { size: 13 },
+  })
+
+  return (
+    <Plot
+      data={[
+        {
+          type: 'bar', name: 'ACF', x: lags, y: lags.map((k) => acf[k]),
+          xaxis: 'x', yaxis: 'y', marker: { color: 'rgba(78,121,167,0.85)' },
+          hovertemplate: '<b>Lag:</b> %{x}<br><b>ACF:</b> %{y:.3f}<extra></extra>',
+        },
+        {
+          type: 'bar', name: 'PACF', x: lags, y: lags.map((k) => pacf[k]),
+          xaxis: 'x2', yaxis: 'y2', marker: { color: 'rgba(89,161,79,0.85)' },
+          hovertemplate: '<b>Lag:</b> %{x}<br><b>PACF:</b> %{y:.3f}<extra></extra>',
+        },
+      ]}
+      layout={{
+        height: 320, margin: { l: 55, r: 10, t: 25, b: 45 },
+        grid: { rows: 1, columns: 2, pattern: 'independent' },
+        showlegend: false,
+        xaxis: { title: 'lag' },
+        yaxis: { title: 'ACF', range: [-1, 1], zeroline: true, zerolinecolor: '#888' },
+        xaxis2: { title: 'lag' },
+        yaxis2: { title: 'PACF', range: [-1, 1], zeroline: true, zerolinecolor: '#888' },
+        shapes: [band('x', 'y'), band('x2', 'y2')],
+        annotations: [title('Autocorrelação (ACF)', 1.02, 0), title('Autocorrelação parcial (PACF)', 1.02, 0.55)],
+      }}
+      style={{ height: 320 }}
+    />
+  )
+}
+
 // --- tabela de métricas por período --------------------------------------- //
 const TABLE_COLS = [
+  { key: 'sharpe', label: 'Sharpe', fmt: (v) => v.toFixed(2) },
   { key: 'n', label: 'Dias', fmt: (v) => v },
   { key: 'total_return', label: 'Retorno', fmt: (v) => `${(v * 100).toFixed(2)}%` },
   { key: 'ann_vol', label: 'Vol a.a.', fmt: (v) => `${(v * 100).toFixed(2)}%` },
-  { key: 'sharpe', label: 'Sharpe', fmt: (v) => v.toFixed(2) },
   { key: 'sortino', label: 'Sortino', fmt: (v) => v.toFixed(2) },
   { key: 'calmar', label: 'Calmar', fmt: (v) => v.toFixed(2) },
   { key: 'max_drawdown', label: 'Max DD', fmt: (v) => `${(v * 100).toFixed(2)}%` },
@@ -422,6 +749,7 @@ const TABLE_COLS = [
   { key: 'cvar', label: 'CVaR 95%', fmt: (v) => `${(v * 100).toFixed(2)}%` },
   { key: 'worst', label: 'Pior', fmt: (v) => `${(v * 100).toFixed(2)}%` },
   { key: 'hit_ratio', label: 'Hit', fmt: (v) => `${(v * 100).toFixed(1)}%` },
+  { key: 'omega', label: 'Omega', fmt: (v) => (v === Infinity ? '∞' : v.toFixed(2)) },
   { key: 'skew', label: 'Assimetria', fmt: (v) => v.toFixed(2) },
   { key: 'kurtosis', label: 'Curtose', fmt: (v) => v.toFixed(2) },
 ]
@@ -459,7 +787,21 @@ function MetricsTable({ rows }) {
 // --------------------------------------------------------------------------- //
 const rs = String.raw
 
+// Abas de topo da documentação e sub-abas de "Métricas".
+const SOBRE_TABS = [
+  { id: 'metricas', label: 'Métricas' },
+  { id: 'modelos', label: 'Modelos dos portfólios simulados' },
+]
+const METRIC_TABS = [
+  { id: 'perf', label: 'Métricas de performance' },
+  { id: 'risco', label: 'Métricas de risco' },
+  { id: 'razoes', label: 'Razões' },
+]
+
 function AvaliacaoSobre() {
+  const [tab, setTab] = useState('metricas')
+  const [metricTab, setMetricTab] = useState('perf')
+
   return (
     <div className="eval-sobre">
       <h2>📈 Avaliação de Estratégias · Sobre</h2>
@@ -471,54 +813,146 @@ function AvaliacaoSobre() {
           de avaliação (1 estratégia, 2 estratégias, período) compartilham a mesma seleção de
           estratégia e os mesmos geradores de gráfico/métricas.
         </p>
-
-        <h3>Equity curve (acumulador de retorno)</h3>
-        <p>Capital acumulado por capitalização composta, partindo de base 1:</p>
-        <TexBlock>{rs`E_t = \prod_{i=1}^{t} (1 + r_i).`}</TexBlock>
-
-        <h3>Drawdown</h3>
-        <p>Queda relativa ao pico histórico do capital até o instante <Tex>{rs`t`}</Tex>:</p>
-        <TexBlock>{rs`\mathrm{DD}_t = \frac{E_t}{\max_{s \le t} E_s} - 1 \;\le\; 0, \qquad \mathrm{MaxDD} = \min_t \mathrm{DD}_t.`}</TexBlock>
-
-        <h3>Distribuição dos retornos</h3>
-        <p>
-          Histograma (densidade) de <Tex>{rs`\{r_i\}`}</Tex>, resumido pela média, volatilidade,
-          assimetria e curtose:
-        </p>
-        <TexBlock>{rs`\hat\mu = \frac1n\sum_i r_i, \quad \hat\sigma = \sqrt{\frac{1}{n-1}\sum_i (r_i-\hat\mu)^2},`}</TexBlock>
-        <TexBlock>{rs`\text{skew} = \frac{\frac1n\sum_i (r_i-\hat\mu)^3}{\hat\sigma^3}, \qquad \text{kurt}_{\text{exc}} = \frac{\frac1n\sum_i (r_i-\hat\mu)^4}{\hat\sigma^4} - 3.`}</TexBlock>
-
-        <h3>Métricas de performance e risco</h3>
-        <p>Anualizando com <Tex>{rs`A = 252`}</Tex> dias úteis:</p>
-        <TexBlock>{rs`R_{\text{tot}} = E_n - 1, \qquad R_{\text{a.a.}} = E_n^{\,A/n} - 1, \qquad \sigma_{\text{a.a.}} = \hat\sigma\sqrt{A}.`}</TexBlock>
-        <TexBlock>{rs`\text{Sharpe} = \frac{R_{\text{a.a.}}}{\sigma_{\text{a.a.}}}, \qquad \text{Sortino} = \frac{R_{\text{a.a.}}}{\sigma^{-}\sqrt{A}}, \quad \sigma^{-} = \mathrm{sd}\big(r_i \mid r_i < 0\big),`}</TexBlock>
-        <TexBlock>{rs`\text{Hit ratio} = \frac1n \#\{\, i : r_i > 0 \,\}.`}</TexBlock>
-        <p>
-          Métricas adicionais de cauda e de risco relativo (com <Tex>{rs`\alpha = 5\%`}</Tex>):
-        </p>
-        <TexBlock>{rs`\text{Calmar} = \frac{R_{\text{a.a.}}}{|\mathrm{MaxDD}|}, \qquad \text{MoV} = \frac{|\mathrm{MaxDD}|}{\sigma_{\text{a.a.}}}, \qquad \text{Pior} = \min_i r_i.`}</TexBlock>
-        <TexBlock>{rs`\mathrm{VaR}_\alpha = Q_\alpha(\{r_i\}), \qquad \mathrm{CVaR}_\alpha = \mathbb{E}\!\left[\, r_i \mid r_i \le \mathrm{VaR}_\alpha \,\right],`}</TexBlock>
         <p className="muted small">
-          onde <Tex>{rs`Q_\alpha`}</Tex> é o quantil-<Tex>{rs`\alpha`}</Tex> histórico dos retornos
-          (VaR 95% = quantil de 5%) e o CVaR (Expected Shortfall) é a média da cauda abaixo dele.
+          Notação comum: média <Tex>{rs`\hat\mu = \frac1n\sum_i r_i`}</Tex>, desvio-padrão amostral
+          <Tex>{rs`\;\hat\sigma = \sqrt{\frac{1}{n-1}\sum_i (r_i-\hat\mu)^2}`}</Tex>, equity
+          <Tex>{rs`\;E_t = \prod_{i=1}^{t}(1+r_i)`}</Tex> (base 1) e anualização com
+          <Tex>{rs`\;A = 252`}</Tex> dias úteis.
         </p>
-        <p className="muted small">
-          A tabela “Métricas por ano” aplica exatamente estas fórmulas a cada recorte anual da
-          amostra (e à amostra inteira, na linha Total), reusando a mesma função de cálculo.
-        </p>
-
-        <h3>Modelos dos portfólios simulados</h3>
-        <p>
-          Os objetos-estratégia de exemplo vêm de três processos (passo diário
-          <Tex>{rs`\;\Delta t = 1/252`}</Tex>):
-        </p>
-        <p><b>GBM</b> — retornos i.i.d. gaussianos:</p>
-        <TexBlock>{rs`r_t = \left(\mu - \tfrac12 \sigma^2\right)\Delta t + \sigma\sqrt{\Delta t}\,Z_t.`}</TexBlock>
-        <p><b>Ornstein–Uhlenbeck</b> — retornos com reversão à média:</p>
-        <TexBlock>{rs`r_t = r_{t-1} + \theta(\mu - r_{t-1})\Delta t + \sigma\sqrt{\Delta t}\,Z_t.`}</TexBlock>
-        <p><b>Merton jump-diffusion</b> — difusão + saltos de Poisson (caudas pesadas):</p>
-        <TexBlock>{rs`r_t = \left(\mu - \tfrac12\sigma^2\right)\Delta t + \sigma\sqrt{\Delta t}\,Z_t + \sum_{j=1}^{N_t} Y_j, \quad N_t \sim \text{Poisson}(\lambda\,\Delta t),\;\; Y_j \sim \mathcal{N}(\mu_J, \sigma_J^2).`}</TexBlock>
       </div>
+
+      <nav className="subtabs">
+        {SOBRE_TABS.map((t) => (
+          <button
+            key={t.id}
+            className={tab === t.id ? 'tab active' : 'tab'}
+            onClick={() => setTab(t.id)}
+          >
+            {t.label}
+          </button>
+        ))}
+      </nav>
+
+      {tab === 'metricas' ? (
+        <>
+          <SubTabs tabs={METRIC_TABS} active={metricTab} onSelect={setMetricTab} />
+          {metricTab === 'perf' && <PerfDoc />}
+          {metricTab === 'risco' && <RiscoDoc />}
+          {metricTab === 'razoes' && <RazoesDoc />}
+        </>
+      ) : (
+        <ModelosDoc />
+      )}
+    </div>
+  )
+}
+
+// --- Métricas de performance (ganho / crescimento do capital) -------------- //
+function PerfDoc() {
+  return (
+    <div className="doc-page-body">
+      <h3>Equity curve (acumulador de retorno)</h3>
+      <p>Capital acumulado por capitalização composta, partindo de base 1:</p>
+      <TexBlock>{rs`E_t = \prod_{i=1}^{t} (1 + r_i).`}</TexBlock>
+
+      <h3>Retorno total</h3>
+      <p>Retorno composto acumulado em toda a amostra (coluna “Retorno”):</p>
+      <TexBlock>{rs`R_{\text{tot}} = E_n - 1.`}</TexBlock>
+
+      <h3>Retorno anualizado (CAGR)</h3>
+      <p>Taxa composta equivalente por ano, reescalando o horizonte de <Tex>{rs`n`}</Tex> para <Tex>{rs`A`}</Tex> dias:</p>
+      <TexBlock>{rs`R_{\text{a.a.}} = E_n^{\,A/n} - 1.`}</TexBlock>
+
+      <h3>Hit ratio</h3>
+      <p>Fração de observações com retorno positivo (coluna “Hit”):</p>
+      <TexBlock>{rs`\text{Hit} = \frac1n \,\#\{\, i : r_i > 0 \,\}.`}</TexBlock>
+    </div>
+  )
+}
+
+// --- Métricas de risco (dispersão, perdas, forma da distribuição) ---------- //
+function RiscoDoc() {
+  return (
+    <div className="doc-page-body">
+      <h3>Volatilidade</h3>
+      <p>Desvio-padrão dos retornos, diário e anualizado (colunas “Vol a.a.”):</p>
+      <TexBlock>{rs`\sigma_{\text{a.a.}} = \hat\sigma \sqrt{A}, \qquad \hat\sigma = \sqrt{\frac{1}{n-1}\sum_i (r_i-\hat\mu)^2}.`}</TexBlock>
+
+      <h3>Downside deviation</h3>
+      <p>Volatilidade anualizada apenas dos retornos negativos (denominador do Sortino):</p>
+      <TexBlock>{rs`\sigma^{-} = \sqrt{A}\;\, \mathrm{sd}\big(\{\, r_i : r_i < 0 \,\}\big).`}</TexBlock>
+
+      <h3>Drawdown e Max DD</h3>
+      <p>Queda relativa ao pico histórico do capital até o instante <Tex>{rs`t`}</Tex> (coluna “Max DD”):</p>
+      <TexBlock>{rs`\mathrm{DD}_t = \frac{E_t}{\max_{s \le t} E_s} - 1 \;\le\; 0, \qquad \mathrm{MaxDD} = \min_t \mathrm{DD}_t.`}</TexBlock>
+
+      <h3>VaR e CVaR (histórico, <Tex>{rs`\alpha = 5\%`}</Tex>)</h3>
+      <p>Value-at-Risk é o quantil-<Tex>{rs`\alpha`}</Tex> dos retornos; o CVaR (Expected Shortfall) é a média da cauda abaixo dele (colunas “VaR 95%”, “CVaR 95%”):</p>
+      <TexBlock>{rs`\mathrm{VaR}_\alpha = Q_\alpha(\{r_i\}), \qquad \mathrm{CVaR}_\alpha = \mathbb{E}\!\left[\, r_i \mid r_i \le \mathrm{VaR}_\alpha \,\right].`}</TexBlock>
+      <p className="muted small">
+        VaR 95% corresponde ao quantil de 5% (uma perda, portanto tipicamente negativo).
+      </p>
+
+      <h3>Pior retorno</h3>
+      <p>Menor retorno observado na amostra (coluna “Pior”):</p>
+      <TexBlock>{rs`\text{Pior} = \min_i r_i.`}</TexBlock>
+
+      <h3>Forma da distribuição — assimetria e curtose</h3>
+      <p>Terceiro e quarto momentos padronizados (colunas “Assimetria” e “Curtose”, esta em excesso):</p>
+      <TexBlock>{rs`\text{skew} = \frac{\frac1n\sum_i (r_i-\hat\mu)^3}{\hat\sigma^3}, \qquad \text{kurt}_{\text{exc}} = \frac{\frac1n\sum_i (r_i-\hat\mu)^4}{\hat\sigma^4} - 3.`}</TexBlock>
+      <p className="muted small">
+        A curtose é reportada em excesso (subtraindo 3): a distribuição normal tem valor 0.
+      </p>
+    </div>
+  )
+}
+
+// --- Razões (retorno por unidade de risco / assimetria ganho-perda) -------- //
+function RazoesDoc() {
+  return (
+    <div className="doc-page-body">
+      <p>
+        Índices que comparam retorno e risco. Todos usam <Tex>{rs`r_f = 0`}</Tex> e o retorno
+        anualizado <Tex>{rs`R_{\text{a.a.}} = E_n^{\,A/n} - 1`}</Tex>.
+      </p>
+
+      <h3>Sharpe</h3>
+      <p>Retorno anualizado por unidade de volatilidade total:</p>
+      <TexBlock>{rs`\text{Sharpe} = \frac{R_{\text{a.a.}}}{\sigma_{\text{a.a.}}}.`}</TexBlock>
+
+      <h3>Sortino</h3>
+      <p>Retorno anualizado por unidade de volatilidade de downside <Tex>{rs`\sigma^{-}`}</Tex>:</p>
+      <TexBlock>{rs`\text{Sortino} = \frac{R_{\text{a.a.}}}{\sigma^{-}}.`}</TexBlock>
+
+      <h3>Calmar</h3>
+      <p>Retorno anualizado por unidade de profundidade de drawdown:</p>
+      <TexBlock>{rs`\text{Calmar} = \frac{R_{\text{a.a.}}}{|\mathrm{MaxDD}|}.`}</TexBlock>
+
+      <h3>MoV (Max DD / Vol)</h3>
+      <p>Profundidade do drawdown por unidade de volatilidade anualizada (coluna “MoV”):</p>
+      <TexBlock>{rs`\text{MoV} = \frac{|\mathrm{MaxDD}|}{\sigma_{\text{a.a.}}}.`}</TexBlock>
+
+      <h3>Omega</h3>
+      <p>Razão entre a massa de ganhos e a massa de perdas em relação a um limiar <Tex>{rs`L`}</Tex> (aqui <Tex>{rs`L = 0`}</Tex>):</p>
+      <TexBlock>{rs`\Omega(L) = \frac{\sum_{r_i > L} (r_i - L)}{\sum_{r_i < L} (L - r_i)}.`}</TexBlock>
+    </div>
+  )
+}
+
+// --- Modelos dos portfólios simulados -------------------------------------- //
+function ModelosDoc() {
+  return (
+    <div className="doc-page-body">
+      <p>
+        Os objetos-estratégia de exemplo vêm de três processos (passo diário
+        <Tex>{rs`\;\Delta t = 1/252`}</Tex>), com <Tex>{rs`Z_t \sim \mathcal{N}(0,1)`}</Tex> i.i.d.:
+      </p>
+      <p><b>GBM</b> — retornos i.i.d. gaussianos:</p>
+      <TexBlock>{rs`r_t = \left(\mu - \tfrac12 \sigma^2\right)\Delta t + \sigma\sqrt{\Delta t}\,Z_t.`}</TexBlock>
+      <p><b>Ornstein–Uhlenbeck</b> — retornos com reversão à média:</p>
+      <TexBlock>{rs`r_t = r_{t-1} + \theta(\mu - r_{t-1})\Delta t + \sigma\sqrt{\Delta t}\,Z_t.`}</TexBlock>
+      <p><b>Merton jump-diffusion</b> — difusão + saltos de Poisson (caudas pesadas):</p>
+      <TexBlock>{rs`r_t = \left(\mu - \tfrac12\sigma^2\right)\Delta t + \sigma\sqrt{\Delta t}\,Z_t + \sum_{j=1}^{N_t} Y_j, \quad N_t \sim \text{Poisson}(\lambda\,\Delta t),\;\; Y_j \sim \mathcal{N}(\mu_J, \sigma_J^2).`}</TexBlock>
     </div>
   )
 }

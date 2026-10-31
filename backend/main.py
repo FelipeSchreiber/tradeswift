@@ -13,15 +13,18 @@ Rodar (a partir da raiz do repo):
 """
 from __future__ import annotations
 
+from typing import Optional
+
 import numpy as np
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
 from fastapi import HTTPException, Query
 
-from backend import hedge_funds, setores
+from backend import hedge_funds, ibov, other_data, setores, valuation_credito
 from src import binance_data, binance_surface, cvm_funds, interpolation, portfolio_opt, sabr, strategy_eval, svi
+from src.strategy_object import StrategyObject, json_schema as strategy_json_schema, to_table
 from src.black_scholes import (
     forward,
     gk_delta,
@@ -46,6 +49,9 @@ app.add_middleware(
 
 app.include_router(hedge_funds.router)
 app.include_router(setores.router)
+app.include_router(valuation_credito.router)
+app.include_router(ibov.router)
+app.include_router(other_data.router)
 
 
 # --------------------------------------------------------------------------- #
@@ -71,7 +77,25 @@ class SurfaceMethodIn(BaseModel):
     method: str = "svi"
 
 
-class SimulateIn(BaseModel):
+class DecomposeIn(SurfaceMethodIn):
+    k: float = 0.0
+    T: float = 0.5
+
+
+# Parametros do modelo de simulacao (aba 5). `model` seleciona a dinamica; os
+# demais campos sao os parametros NAO estimados de cada modelo (None => default
+# derivado da vol ATM no backend). v0/theta sao variancias (vol^2).
+class SimModelParams(BaseModel):
+    model: str = "local_vol"  # "local_vol" | "gbm" | "slv"
+    sigma: Optional[float] = None  # GBM: vol constante
+    v0: Optional[float] = None     # SLV: variancia inicial
+    kappa: Optional[float] = None  # SLV: velocidade de reversao
+    theta: Optional[float] = None  # SLV: variancia de longo prazo
+    xi: Optional[float] = None     # SLV: vol-of-vol
+    rho: Optional[float] = None    # SLV: correlacao spot x variancia
+
+
+class SimulateIn(SimModelParams):
     market: MarketIn = Field(default_factory=MarketIn)
     method: str = "svi"
     T: float = 0.5
@@ -96,19 +120,6 @@ class GreeksIn(BaseModel):
     T: float = 0.5
     K: float = 5.40
     method: str = "svi"
-
-
-class ReturnPoint(BaseModel):
-    # 'return' é palavra reservada em Python -> exposto via alias na API
-    date: str
-    ret: float = Field(alias="return")
-
-
-class EvaluateIn(BaseModel):
-    # Aceita qualquer objeto-estratégia com tabela de retornos {date, return}
-    model_config = {"extra": "ignore"}
-    name: str = "Estratégia"
-    returns: list[ReturnPoint] = Field(default_factory=list)
 
 
 # --------------------------------------------------------------------------- #
@@ -323,12 +334,50 @@ def localvol_surface(inp: SurfaceMethodIn):
     }
 
 
+@app.post("/api/localvol/decompose")
+def localvol_decompose(inp: DecomposeIn):
+    """Decomposição dos termos da fórmula de Gatheral num ponto (k, T) — debug."""
+    method = inp.method if inp.method in interpolation.METHODS else "svi"
+    _, _, tenor_to_T, lv = _build_lv(inp.market, method=method)
+    T_min, T_max = min(tenor_to_T.values()), max(tenor_to_T.values())
+    T = float(np.clip(inp.T, T_min, T_max))
+    return {
+        "method": method,
+        "T_min": float(T_min), "T_max": float(T_max),
+        **lv.local_variance_decomp(inp.k, T),
+    }
+
+
+def _run_sim_model(lv, inp: SimModelParams, T: float) -> dict:
+    """Roda o modelo de simulacao escolhido (inp.model) sobre a superficie `lv`.
+
+    Fonte unica do dispatch para os dois endpoints (simulado e Binance). Campos
+    None caem no default de cada metodo (derivado da vol ATM / valores tipicos).
+    """
+    n_paths = int(inp.n_paths)
+    n_keep = int(inp.n_keep)
+    if inp.model == "gbm":
+        res = lv.gbm_paths(T, sigma=inp.sigma, n_paths=n_paths, n_keep=n_keep)
+    elif inp.model == "slv":
+        res = lv.slv_paths(
+            T, v0=inp.v0, theta=inp.theta,
+            kappa=inp.kappa if inp.kappa is not None else 2.0,
+            xi=inp.xi if inp.xi is not None else 0.5,
+            rho=inp.rho if inp.rho is not None else -0.5,
+            n_paths=n_paths, n_keep=n_keep,
+        )
+    else:
+        res = lv.mc_paths(T, n_paths=n_paths, n_keep=n_keep)
+    res["model"] = inp.model
+    return res
+
+
 @app.post("/api/simulate")
 def simulate(inp: SimulateIn):
     """Aba 5 — paths de Monte Carlo + densidade no vencimento."""
     method = inp.method if inp.method in interpolation.METHODS else "svi"
     _, _, _, lv = _build_lv(inp.market, method=method)
-    res = lv.mc_paths(inp.T, n_paths=int(inp.n_paths), n_keep=int(inp.n_keep))
+    res = _run_sim_model(lv, inp, float(inp.T))
     res["method"] = method
     res["T"] = float(inp.T)
     return res
@@ -429,18 +478,29 @@ def evaluation_cvm_funds(q: str = "", limit: int = Query(default=200, ge=1, le=1
 @app.get("/api/evaluation/cvm-fund")
 def evaluation_cvm_fund(cnpj: str):
     """Objeto-estratégia de um fundo CVM (retornos = variação % da cota)."""
-    obj = cvm_funds.fund_strategy(cnpj)
+    try:
+        obj = cvm_funds.fund_strategy(cnpj)
+    except ValidationError as e:
+        # série da CVM fora do contrato do objeto-estratégia (ex.: retorno <= -100%)
+        raise HTTPException(status_code=422, detail=f"fundo CVM fora do contrato: {e.errors()[0]['msg']}")
     if obj is None:
         raise HTTPException(status_code=404, detail="fundo CVM não encontrado")
     return obj
 
 
+@app.get("/api/evaluation/schema")
+def evaluation_schema():
+    """JSON Schema do objeto-estratégia — contrato único de entrada da avaliação."""
+    return strategy_json_schema()
+
+
 @app.post("/api/evaluation/evaluate")
-def evaluation_evaluate(inp: EvaluateIn):
-    """Avalia qualquer objeto-estratégia (tabela genérica date/return)."""
-    table = [{"date": pt.date, "return": pt.ret} for pt in inp.returns]
-    res = strategy_eval.evaluate_strategy(table)
-    res["name"] = inp.name
+def evaluation_evaluate(obj: StrategyObject):
+    """Avalia um objeto-estratégia padronizado (ver ``src/strategy_object.py``)."""
+    res = strategy_eval.evaluate_strategy(to_table(obj))
+    res["id"] = obj.id
+    res["name"] = obj.name
+    res["model"] = obj.model
     return res
 
 
@@ -519,10 +579,15 @@ class BinanceSurfaceIn(BaseModel):
     method: str = "poly"
 
 
-class BinanceSimulateIn(BinanceSurfaceIn):
+class BinanceSimulateIn(BinanceSurfaceIn, SimModelParams):
     T: float = 0.25
     n_paths: int = 20000
     n_keep: int = 80
+
+
+class BinanceDecomposeIn(BinanceSurfaceIn):
+    k: float = 0.0
+    T: float = 0.25
 
 
 def _binance_surface(underlying: str):
@@ -594,6 +659,25 @@ def binance_localvol_surface(inp: BinanceSurfaceIn):
     }
 
 
+@app.post("/api/binance/localvol/decompose")
+def binance_localvol_decompose(inp: BinanceDecomposeIn):
+    """Etapa 4 — decomposição de Gatheral num ponto (k, T) sobre dados reais."""
+    try:
+        surf, method, lv = _build_lv_binance(inp.underlying, inp.method)
+    except HTTPException:
+        raise
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(status_code=502, detail=f"Binance EAPI: {e}")
+    Ts = surf["Ts"]
+    T_min, T_max = min(Ts), max(Ts)
+    T = float(np.clip(inp.T, T_min, T_max))
+    return {
+        "method": method,
+        "T_min": float(T_min), "T_max": float(T_max),
+        **lv.local_variance_decomp(inp.k, T),
+    }
+
+
 @app.post("/api/binance/simulate")
 def binance_simulate(inp: BinanceSimulateIn):
     """Etapa 5 — Monte Carlo sob vol local derivada dos dados reais."""
@@ -603,7 +687,7 @@ def binance_simulate(inp: BinanceSimulateIn):
         raise
     except Exception as e:  # noqa: BLE001
         raise HTTPException(status_code=502, detail=f"Binance EAPI: {e}")
-    res = lv.mc_paths(inp.T, n_paths=int(inp.n_paths), n_keep=int(inp.n_keep))
+    res = _run_sim_model(lv, inp, float(inp.T))
     res["method"] = method
     res["T"] = float(inp.T)
     return res

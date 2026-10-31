@@ -8,13 +8,21 @@ import CalculadoraOpcoes, {
 } from './components/CalculadoraOpcoes.jsx'
 import HedgeFunds from './components/HedgeFunds.jsx'
 import Setores from './components/Setores.jsx'
+import ValuationCredito from './components/ValuationCredito.jsx'
 import Home from './components/Home.jsx'
 import Sinais from './components/Sinais.jsx'
+import Ibov from './components/Ibov.jsx'
 import Dados from './components/Dados.jsx'
 import Processamento from './components/Processamento.jsx'
 import Backtest from './components/Backtest.jsx'
 import Execucao from './components/Execucao.jsx'
 import Avaliacao from './components/Avaliacao.jsx'
+import Laboratorio from './components/Laboratorio.jsx'
+import { SHARPE_ABAS } from './components/SharpeSim.jsx'
+import {
+  MODEL_SLUGS as CREDITO_MODEL_SLUGS,
+  UNIDADES as CREDITO_UNIDADES,
+} from './components/CreditoRetorno.jsx'
 
 const DEFAULT_MARKET = {
   spot: 5.4,
@@ -30,7 +38,8 @@ const FLOW_BLOCKS = [
   { id: 'sinais', label: 'Sinais', icon: '🧠' },
   { id: 'backtest', label: 'Backtest', icon: '🔁' },
   { id: 'execucao', label: 'Execução', icon: '🚀' },
-  { id: 'avaliacao', label: 'Avaliação', icon: '📈' }
+  { id: 'avaliacao', label: 'Avaliação', icon: '📈' },
+  { id: 'laboratorio', label: 'Laboratório', icon: '🔬' }
 ]
 
 // Tipos de avaliação exibidos na barra abaixo do header (somente em /avaliacao)
@@ -41,6 +50,61 @@ const AVALIACAO_TYPES = [
   { id: 'optim', label: '🧮 Otimização' },
   { id: 'sobre', label: 'Sobre' }
 ]
+
+// Sub-páginas do Laboratório
+const LAB_PAGES = [
+  { id: 'matematica', label: 'Matemática' },
+  { id: 'credito', label: 'Crédito' }
+]
+const LAB_PAGE_TO_SLUG = { matematica: 'matematica', credito: 'credito' }
+const SLUG_TO_LAB_PAGE = Object.fromEntries(
+  Object.entries(LAB_PAGE_TO_SLUG).map(([p, s]) => [s, p])
+)
+
+// Sub-páginas de Laboratório › Crédito: /laboratorio/credito/<sub>/<unidade>/<modelo>
+const LAB_CREDITO_PAGES = [
+  { id: 'retorno', label: 'Retorno' }
+]
+const LAB_CREDITO_IDS = LAB_CREDITO_PAGES.map((p) => p.id)
+const UNIDADE_IDS = CREDITO_UNIDADES.map((u) => u.id)
+
+// Preenche/valida uma rota parcial do Crédito ({sub?, unidade?, modelo?})
+const normalizeCredito = (c = {}) => ({
+  sub: LAB_CREDITO_IDS.includes(c.sub) ? c.sub : 'retorno',
+  unidade: UNIDADE_IDS.includes(c.unidade) ? c.unidade : 'percentual',
+  modelo: CREDITO_MODEL_SLUGS.includes(c.modelo) ? c.modelo : CREDITO_MODEL_SLUGS[0],
+})
+const DEFAULT_CREDITO = normalizeCredito()
+
+// Sub-páginas de Laboratório › Matemática: /laboratorio/matematica[/<sub>[/<aba>]]
+const LAB_MAT_PAGES = [
+  { id: 'financeira', label: 'Matemática Financeira' },
+  { id: 'sharpe', label: 'Simulação Sharpe Ratios' }
+]
+const LAB_MAT_IDS = LAB_MAT_PAGES.map((p) => p.id)
+const SHARPE_ABA_IDS = SHARPE_ABAS.map((a) => a.id)
+
+const normalizeMat = (m = {}) => ({
+  sub: LAB_MAT_IDS.includes(m.sub) ? m.sub : 'hub',
+  aba: SHARPE_ABA_IDS.includes(m.aba) ? m.aba : SHARPE_ABA_IDS[0],
+})
+const DEFAULT_MAT = normalizeMat()
+
+const matPath = (m) =>
+  m.sub === 'hub'
+    ? `/laboratorio/${LAB_PAGE_TO_SLUG.matematica}`
+    : m.sub === 'sharpe'
+      ? `/laboratorio/${LAB_PAGE_TO_SLUG.matematica}/sharpe/${m.aba}`
+      : `/laboratorio/${LAB_PAGE_TO_SLUG.matematica}/${m.sub}`
+
+const labPath = (page, c = DEFAULT_CREDITO, m = DEFAULT_MAT) =>
+  page === 'credito'
+    ? `/laboratorio/${LAB_PAGE_TO_SLUG.credito}/${c.sub}/${c.unidade}/${c.modelo}`
+    : page === 'matematica'
+      ? matPath(m)
+      : page in LAB_PAGE_TO_SLUG
+        ? `/laboratorio/${LAB_PAGE_TO_SLUG[page]}`
+        : '/laboratorio'
 
 // Slug de cada tipo de avaliação na URL: /avaliacao/<slug>
 const EVAL_TYPE_TO_SLUG = {
@@ -68,9 +132,14 @@ const SLUG_TO_PROC_VIEW = Object.fromEntries(
 // Tipos de dados exibidos na barra abaixo do header (somente em /dados)
 const DADOS_TYPES = [
   { id: 'history', label: 'Market Data History' },
-  { id: 'stream', label: 'Market Data Stream' }
+  { id: 'stream', label: 'Market Data Stream' },
+  { id: 'other', label: 'Other Data' }
 ]
-const DADOS_TYPE_TO_SLUG = { history: 'market_data_history', stream: 'market_data_stream' }
+const DADOS_TYPE_TO_SLUG = {
+  history: 'market_data_history',
+  stream: 'market_data_stream',
+  other: 'other_data'
+}
 const SLUG_TO_DADOS_TYPE = Object.fromEntries(
   Object.entries(DADOS_TYPE_TO_SLUG).map(([t, s]) => [s, t])
 )
@@ -81,7 +150,18 @@ const DADOS_STREAM_VIEWS = [
   { id: 'options', label: 'Options data' },
   { id: 'status', label: 'Status Page' }
 ]
-const STREAM_VIEW_IDS = DADOS_STREAM_VIEWS.map((v) => v.id)
+
+// Sub-views de Other Data: /dados/other_data/<view>
+const DADOS_OTHER_VIEWS = [
+  { id: 'cvm_balance_sheet', label: 'CVM Balance sheet data' }
+]
+
+// Tipos de dados que têm 3ª barra de sub-views (/dados/<slug>/<view>)
+const DADOS_VIEWS = { stream: DADOS_STREAM_VIEWS, other: DADOS_OTHER_VIEWS }
+const normalizeDadosView = (type, view) => {
+  const views = DADOS_VIEWS[type] ?? DADOS_STREAM_VIEWS
+  return views.some((v) => v.id === view) ? view : views[0].id
+}
 
 // Destino de cada bloco do fluxo ao ser clicado (Home ou header)
 const BLOCK_TO_TAB = {
@@ -90,7 +170,8 @@ const BLOCK_TO_TAB = {
   sinais: 'estrategias',
   backtest: 'backtest',
   execucao: 'execucao',
-  avaliacao: 'avaliacao'
+  avaliacao: 'avaliacao',
+  laboratorio: 'laboratorio'
 }
 
 // URL de cada aba — clicar em Sinais leva o endpoint a /sinais, etc.
@@ -101,7 +182,8 @@ const TAB_TO_PATH = {
   estrategias: '/sinais',
   backtest: '/backtest',
   execucao: '/execucao',
-  avaliacao: '/avaliacao'
+  avaliacao: '/avaliacao',
+  laboratorio: '/laboratorio'
 }
 
 const PATH_TO_TAB = Object.fromEntries(
@@ -113,7 +195,9 @@ const SINAIS_VIEWS = {
   hub: '/sinais',
   calculadora_opcoes: '/sinais/calculadora_opcoes',
   hedge: '/sinais/hedge',
-  setores: '/sinais/setores'
+  setores: '/sinais/setores',
+  valuation_credito: '/sinais/valuation_credito',
+  ibov: '/sinais/ibov'
 }
 
 const PATH_TO_SINAIS_VIEW = Object.fromEntries(
@@ -162,7 +246,7 @@ const calcPath = ({ tab, source, asset, view, sobre }) => {
 // Lê a rota atual e devolve { tab, sinaisView, calc, evalType }
 const routeFromPath = () => {
   const path = window.location.pathname
-  const base = { sinaisView: 'hub', calc: DEFAULT_CALC, evalType: 'one', dadosType: 'history', dadosView: 'price', procView: 'price' }
+  const base = { sinaisView: 'hub', calc: DEFAULT_CALC, evalType: 'one', dadosType: 'history', dadosView: 'price', procView: 'price', labPage: 'hub', labCredito: DEFAULT_CREDITO, labMat: DEFAULT_MAT }
   // Compatibilidade com o link antigo /sinais/calculadora
   if (path === '/sinais/calculadora') {
     return { ...base, tab: 'estrategias', sinaisView: 'calculadora_opcoes' }
@@ -202,11 +286,20 @@ const routeFromPath = () => {
   if (path === '/dados' || path.startsWith('/dados/')) {
     const rest = path.slice('/dados'.length).split('/').filter(Boolean)
     const dadosType = SLUG_TO_DADOS_TYPE[rest[0]] ?? 'history'
-    const dadosView = STREAM_VIEW_IDS.includes(rest[1]) ? rest[1] : 'price'
+    const dadosView = normalizeDadosView(dadosType, rest[1])
     return { ...base, tab: 'dados', dadosType, dadosView }
   }
   if (path in PATH_TO_SINAIS_VIEW) {
     return { ...base, tab: 'estrategias', sinaisView: PATH_TO_SINAIS_VIEW[path] }
+  }
+  if (path === '/laboratorio' || path.startsWith('/laboratorio/')) {
+    const rest = path.slice('/laboratorio'.length).split('/').filter(Boolean)
+    const labPage = SLUG_TO_LAB_PAGE[rest[0]] ?? 'hub'
+    const labCredito = labPage === 'credito'
+      ? normalizeCredito({ sub: rest[1], unidade: rest[2], modelo: rest[3] })
+      : DEFAULT_CREDITO
+    const labMat = labPage === 'matematica' ? normalizeMat({ sub: rest[1], aba: rest[2] }) : DEFAULT_MAT
+    return { ...base, tab: 'laboratorio', labPage, labCredito, labMat }
   }
   return { ...base, tab: PATH_TO_TAB[path] ?? 'home' }
 }
@@ -221,6 +314,9 @@ export default function App() {
   const [dadosType, setDadosType] = useState(initialRoute.dadosType)
   const [dadosView, setDadosView] = useState(initialRoute.dadosView)
   const [procView, setProcView] = useState(initialRoute.procView)
+  const [labPage, setLabPage] = useState(initialRoute.labPage)
+  const [labCredito, setLabCredito] = useState(initialRoute.labCredito)
+  const [labMat, setLabMat] = useState(initialRoute.labMat)
   const [dark, setDark] = useState(true)
 
   useEffect(() => {
@@ -238,10 +334,26 @@ export default function App() {
       setDadosType(r.dadosType)
       setDadosView(r.dadosView)
       setProcView(r.procView)
+      setLabPage(r.labPage)
+      setLabCredito(r.labCredito)
+      setLabMat(r.labMat)
     }
     window.addEventListener('popstate', onPopState)
     return () => window.removeEventListener('popstate', onPopState)
   }, [])
+
+  // Links curtos (/laboratorio/credito) são reescritos para a rota completa
+  useEffect(() => {
+    if (tab === 'laboratorio' && labPage === 'credito') {
+      const full = labPath('credito', labCredito)
+      if (full !== window.location.pathname) window.history.replaceState({}, '', full)
+    }
+    // /laboratorio/matematica/sharpe → /laboratorio/matematica/sharpe/<aba>
+    if (tab === 'laboratorio' && labPage === 'matematica') {
+      const full = matPath(labMat)
+      if (full !== window.location.pathname) window.history.replaceState({}, '', full)
+    }
+  }, [tab, labPage, labCredito, labMat])
 
   const pushPath = (path) => {
     if (path !== window.location.pathname) {
@@ -252,6 +364,17 @@ export default function App() {
   const goToTab = (nextTab) => {
     setTab(nextTab)
     setSinaisView('hub')
+    // Avaliação abre já na sub-aba default (/avaliacao/1_estrategia), não no /avaliacao pelado.
+    if (nextTab === 'avaliacao') {
+      setEvalType('one')
+      pushPath(`/avaliacao/${EVAL_TYPE_TO_SLUG.one}`)
+      return
+    }
+    if (nextTab === 'laboratorio') {
+      setLabPage('hub')
+      pushPath('/laboratorio')
+      return
+    }
     pushPath(TAB_TO_PATH[nextTab] ?? '/')
   }
 
@@ -292,9 +415,10 @@ export default function App() {
   const goToDadosType = (type) => {
     setTab('dados')
     setDadosType(type)
-    if (type === 'stream') {
-      setDadosView('price')
-      pushPath('/dados/market_data_stream/price')
+    if (type in DADOS_VIEWS) {
+      const view = normalizeDadosView(type)
+      setDadosView(view)
+      pushPath(`/dados/${DADOS_TYPE_TO_SLUG[type]}/${view}`)
     } else {
       pushPath(`/dados/${DADOS_TYPE_TO_SLUG[type]}`)
     }
@@ -307,12 +431,38 @@ export default function App() {
     pushPath(`/view_and_process/${PROC_VIEW_TO_SLUG[view]}`)
   }
 
-  // Seleciona a sub-view do stream (/dados/market_data_stream/<view>)
-  const goToDadosView = (view) => {
+  const goToLabPage = (page) => {
+    setTab('laboratorio')
+    setLabPage(page)
+    // Matemática sempre abre no hub de cartões
+    setLabMat(DEFAULT_MAT)
+    pushPath(labPath(page, labCredito, DEFAULT_MAT))
+  }
+
+  // Navega em Laboratório › Matemática mesclando uma rota parcial com a atual
+  const goToLabMat = (partial = {}) => {
+    const next = normalizeMat({ ...labMat, ...partial })
+    setTab('laboratorio')
+    setLabPage('matematica')
+    setLabMat(next)
+    pushPath(matPath(next))
+  }
+
+  // Navega em Laboratório › Crédito mesclando uma rota parcial com a atual
+  const goToLabCredito = (partial = {}) => {
+    const next = normalizeCredito({ ...labCredito, ...partial })
+    setTab('laboratorio')
+    setLabPage('credito')
+    setLabCredito(next)
+    pushPath(labPath('credito', next))
+  }
+
+  // Seleciona a sub-view de um tipo de dados (/dados/<slug>/<view>)
+  const goToDadosView = (view, type = dadosType) => {
     setTab('dados')
-    setDadosType('stream')
+    setDadosType(type)
     setDadosView(view)
-    pushPath(`/dados/market_data_stream/${view}`)
+    pushPath(`/dados/${DADOS_TYPE_TO_SLUG[type]}/${view}`)
   }
 
   return (
@@ -392,6 +542,18 @@ export default function App() {
           >
             🏭 Setores
           </button>
+          <button
+            className={sinaisView === 'valuation_credito' ? 'header-block active' : 'header-block'}
+            onClick={() => goToSinaisView('valuation_credito')}
+          >
+            💳 Valuation e Crédito
+          </button>
+          <button
+            className={sinaisView === 'ibov' ? 'header-block active' : 'header-block'}
+            onClick={() => goToSinaisView('ibov')}
+          >
+            🇧🇷 IBOV
+          </button>
         </nav>
       )}
 
@@ -425,16 +587,61 @@ export default function App() {
         </nav>
       )}
 
-      {/* 3ª barra — sub-views do Market Data Stream */}
-      {tab === 'dados' && dadosType === 'stream' && (
+      {/* 3ª barra — sub-views do Market Data Stream / Other Data */}
+      {tab === 'dados' && dadosType in DADOS_VIEWS && (
         <nav className="subheader subheader-2">
-          {DADOS_STREAM_VIEWS.map((v) => (
+          {DADOS_VIEWS[dadosType].map((v) => (
             <button
               key={v.id}
               className={dadosView === v.id ? 'header-block active' : 'header-block'}
               onClick={() => goToDadosView(v.id)}
             >
               {v.label}
+            </button>
+          ))}
+        </nav>
+      )}
+
+      {/* Barra de sub-páginas do Laboratório */}
+      {tab === 'laboratorio' && labPage !== 'hub' && (
+        <nav className="subheader">
+          {LAB_PAGES.map((p) => (
+            <button
+              key={p.id}
+              className={labPage === p.id ? 'header-block active' : 'header-block'}
+              onClick={() => goToLabPage(p.id)}
+            >
+              {p.label}
+            </button>
+          ))}
+        </nav>
+      )}
+
+      {/* 2ª barra — sub-páginas de Laboratório › Crédito */}
+      {tab === 'laboratorio' && labPage === 'credito' && (
+        <nav className="subheader subheader-2">
+          {LAB_CREDITO_PAGES.map((p) => (
+            <button
+              key={p.id}
+              className={labCredito.sub === p.id ? 'header-block active' : 'header-block'}
+              onClick={() => goToLabCredito({ sub: p.id })}
+            >
+              {p.label}
+            </button>
+          ))}
+        </nav>
+      )}
+
+      {/* 2ª barra — sub-páginas de Laboratório › Matemática */}
+      {tab === 'laboratorio' && labPage === 'matematica' && labMat.sub !== 'hub' && (
+        <nav className="subheader subheader-2">
+          {LAB_MAT_PAGES.map((p) => (
+            <button
+              key={p.id}
+              className={labMat.sub === p.id ? 'header-block active' : 'header-block'}
+              onClick={() => goToLabMat({ sub: p.id })}
+            >
+              {p.label}
             </button>
           ))}
         </nav>
@@ -452,10 +659,13 @@ export default function App() {
             )}
             {tab === 'estrategias' && sinaisView === 'hedge' && <HedgeFunds />}
             {tab === 'estrategias' && sinaisView === 'setores' && <Setores />}
+            {tab === 'estrategias' && sinaisView === 'valuation_credito' && <ValuationCredito />}
+            {tab === 'estrategias' && sinaisView === 'ibov' && <Ibov />}
             {tab === 'dados' && <Dados dadosType={dadosType} dadosView={dadosView} />}
             {tab === 'processamento' && <Processamento view={procView} />}
             {tab === 'backtest' && <Backtest />}
             {tab === 'execucao' && <Execucao />}
+            {tab === 'laboratorio' && <Laboratorio page={labPage} onOpen={goToLabPage} credito={labCredito} onNavigateCredito={goToLabCredito} mat={labMat} onNavigateMat={goToLabMat} />}
           </section>
         )}
       </main>

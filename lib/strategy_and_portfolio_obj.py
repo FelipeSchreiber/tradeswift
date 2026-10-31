@@ -85,3 +85,43 @@ class Strategy:
     def from_pickle(path: str) -> "Strategy":
         with open(path, "rb") as f:
             return pickle.load(f)
+
+
+if __name__ == "__main__":
+    import tempfile
+
+    # Serie de precos sintetica e sinais discretos (1 = buy, -1 = sell, 0 = sem evento)
+    rng = np.random.default_rng(42)
+    n = 10
+    df = pd.DataFrame(
+        {
+            "date": pd.bdate_range("2026-01-02", periods=n),
+            "C": 100 * np.cumprod(1 + rng.normal(0, 0.01, n)),
+            "signal": [0, 1, 0, 0, 0, -1, 0, 0, 1, 0],
+        }
+    )
+
+    ret_df = compute_returns_from_signal(df)
+
+    portfolio = Portfolio(
+        name="EXEMPLO_dummy",
+        data=ret_df,
+        metadata={"asset": "EXEMPLO", "indicator": "dummy"},
+    )
+    print(portfolio.data)
+    print("\nRetorno acumulado:")
+    print(portfolio.cumulative_returns().round(4).to_string())
+
+    strategy = Strategy(
+        name="EXEMPLO_dummy",
+        asset="EXEMPLO",
+        indicator="dummy",
+        portfolio=portfolio,
+        params={"janela": 20},
+        signals_df=df,
+    )
+
+    path = os.path.join(tempfile.gettempdir(), "exemplo_strategy.pkl")
+    strategy.to_pickle(path)
+    loaded = Strategy.from_pickle(path)
+    print(f"\nStrategy salva e recarregada de {path}: {loaded.name} ({loaded.indicator})")

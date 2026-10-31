@@ -24,8 +24,10 @@ export const api = {
     post('/api/interpolation', { market, tenor, beta, method }),
   localvolSurface: (market, method) =>
     post('/api/localvol/surface', { market, method }),
-  simulate: (market, method, T, n_paths, n_keep) =>
-    post('/api/simulate', { market, method, T, n_paths, n_keep }),
+  localvolDecompose: (market, method, k, T) =>
+    post('/api/localvol/decompose', { market, method, k, T }),
+  simulate: (market, method, T, n_paths, n_keep, model = 'local_vol', params = {}) =>
+    post('/api/simulate', { market, method, T, n_paths, n_keep, model, ...params }),
   price: (market, option, style, T, K, n_paths, method) =>
     post('/api/price', { market, option, style, T, K, n_paths, method }),
   greeks: (market, option, style, T, K, method) =>
@@ -38,8 +40,10 @@ export const api = {
     get(`/api/binance/options/fit?underlying=${underlying}&method=${method}`),
   binanceLocalvolSurface: (underlying, method) =>
     post('/api/binance/localvol/surface', { underlying, method }),
-  binanceSimulate: (underlying, method, T, n_paths, n_keep) =>
-    post('/api/binance/simulate', { underlying, method, T, n_paths, n_keep }),
+  binanceLocalvolDecompose: (underlying, method, k, T) =>
+    post('/api/binance/localvol/decompose', { underlying, method, k, T }),
+  binanceSimulate: (underlying, method, T, n_paths, n_keep, model = 'local_vol', params = {}) =>
+    post('/api/binance/simulate', { underlying, method, T, n_paths, n_keep, model, ...params }),
   binanceStatus: () => get('/api/binance/status'),
   // Catálogo CKAN (Get Data → pipe de dados)
   dataCatalog: () => get('/api/data/catalog'),
@@ -72,5 +76,17 @@ export const api = {
   industryFunds: () => get('/api/hedge-funds/industry-funds'),
   aumTimeSeries: () => get('/api/hedge-funds/aum-time-series'),
   // Setores > Indústria de Fundos
-  setoresAumPorCategoria: () => get('/api/setores/industria-fundos/aum-por-categoria')
+  setoresAumPorCategoria: () => get('/api/setores/industria-fundos/aum-por-categoria'),
+  // Valuation e Crédito — balanços CVM de companhias abertas
+  valuationCompanies: (q = '', limit = 300) =>
+    get(`/api/valuation-credito/companies?q=${encodeURIComponent(q)}&limit=${limit}`),
+  valuationBalanceSheet: (cdCvm, scope = 'con') =>
+    get(`/api/valuation-credito/balance-sheet?cd_cvm=${encodeURIComponent(cdCvm)}&scope=${scope}`),
+  // IBOV — composição do índice × balanços CVM
+  ibovComposition: () => get('/api/ibov/composition'),
+  ibovAnalytics: () => get('/api/ibov/analytics'),
+  // Other Data — coleta dos balanços CVM (DFP + ITR) em background
+  cvmBalancosStatus: () => get('/api/other-data/cvm-balancos/status'),
+  cvmBalancosPlan: (years = 5) => get(`/api/other-data/cvm-balancos/plan?years=${years}`),
+  cvmBalancosPull: (years = 5) => post('/api/other-data/cvm-balancos/pull', { years })
 }

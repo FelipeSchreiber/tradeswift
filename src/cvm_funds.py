@@ -2,7 +2,8 @@
 
 Cada fundo CVM vira uma *estratégia* no mesmo formato que os modelos simulados
 (``simulate_strategies``): um objeto ``{id, name, model, description, params,
-returns:[{date, return}]}``. Os retornos diários são a variação percentual da
+returns:[{date, return}]}``, validado pelo contrato único
+:mod:`src.strategy_object`. Os retornos diários são a variação percentual da
 cota (``VL_QUOTA``) reportada à CVM.
 
 A base é o CSV ``cdi_quant_feeder_funds.csv`` (colunas CVM: ``CNPJ_FUNDO``,
@@ -15,7 +16,10 @@ import re
 import unicodedata
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
+
+from src.strategy_object import make_strategy
 
 _ROOT = Path(__file__).resolve().parent.parent
 _FEEDER = "cdi_quant_feeder_funds.csv"
@@ -125,20 +129,16 @@ def fund_strategy(cnpj: str) -> dict | None:
     ret = g["VL_QUOTA"].astype(float).pct_change()
     name = _clean_name(str(g["nome_fundo_42000"].iloc[0])) or cnpj
 
-    returns = [
-        {"date": d.strftime("%Y-%m-%d"), "return": float(r)}
-        for d, r in zip(g["DT_COMPTC"], ret)
-        if pd.notna(r)
-    ]
-    if not returns:
+    ok = ret.notna() & np.isfinite(ret)
+    if ok.sum() < 2:
         return None
 
-    return {
-        "id": f"cvm:{cnpj}",
-        "name": name,
-        "model": "Fundo CVM",
-        "description": f"Retornos diários da cota reportada à CVM (CNPJ {cnpj}).",
-        # params numéricos (o frontend os formata como número)
-        "params": {},
-        "returns": returns,
-    }
+    return make_strategy(
+        f"cvm:{cnpj}",
+        name,
+        "Fundo CVM",
+        f"Retornos diários da cota reportada à CVM (CNPJ {cnpj}).",
+        {},
+        g.loc[ok, "DT_COMPTC"],
+        ret[ok],
+    ).to_dict()

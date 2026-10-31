@@ -17,6 +17,18 @@ const SIGNAL_BLOCKS = [
     icon: '🏭',
     description: 'Visões consolidadas por setor da economia — começando pela Indústria de Fundos',
   },
+  {
+    id: 'valuation_credito',
+    title: 'Valuation e Crédito',
+    icon: '💳',
+    description: 'Balanços CVM das companhias abertas: estrutura de capital, composição e indicadores de crédito',
+  },
+  {
+    id: 'ibov',
+    title: 'IBOV',
+    icon: '🇧🇷',
+    description: 'Composição do Ibovespa ligada aos balanços CVM: concentração, setores e fundamentos do índice',
+  },
 ]
 
 export default function Sinais({ onOpen }) {
