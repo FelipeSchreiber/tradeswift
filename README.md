@@ -3,7 +3,8 @@
 > **Partial rewrite — initial batch only.** This C++ service currently implements
 > `GET /api/health`, `GET /api/defaults`, `POST /api/surface`,
 > `POST /api/observed-vol`, and
-> `GET /api/evaluation/schema`, `POST /api/evaluation/evaluate`.
+> `GET /api/evaluation/schema`, `GET /api/evaluation/strategies`,
+> and `POST /api/evaluation/evaluate`.
 > The original options analytics,
 > most market-data calculations, routers, and other application features have
 > not been ported. Scalar Black-Scholes, SVI, SABR, local-volatility, and
@@ -25,6 +26,7 @@ Python runtime or Python application dependency.
 | `GET` | `/api/defaults` | Original default market parameters and tenor list |
 | `POST` | `/api/surface` | Synthetic market volatility surface |
 | `GET` | `/api/evaluation/schema` | Strategy input JSON schema |
+| `GET` | `/api/evaluation/strategies` | Random GBM, OU and Merton strategy objects |
 | `POST` | `/api/observed-vol` | Noisy option prices, implied vols and delta-pivot smile |
 | `POST` | `/api/evaluation/evaluate` | Validates and evaluates a strategy return series |
 
@@ -35,6 +37,18 @@ The observed-vol endpoint accepts the same market object, uses seed + 1 and
 also accepts seed -1; its largest supported seed is 2^64-2. Its implied-vol
 solver uses Brent interpolation with the original SciPy tolerances; numerical
 results can still differ for ill-conditioned inputs.
+
+The strategies endpoint accepts `pontos` (60–5040, default 3780), `mu`
+(-2–2, default 0.12), and `sigma` (greater than 0 through 5, default 0.18).
+Each request seeds PCG64 from system entropy; there is no public seed parameter,
+so results are not reproducible across requests. Dates are weekdays ending
+2025-12-31. Generated objects can be posted directly to the evaluation endpoint.
+The implementation seeds from 64 bits supplied by `std::random_device` (system
+entropy on the supported Linux image), rather than NumPy's 128-bit default.
+Like the original, extreme parameters can generate returns at or below -1,
+causing HTTP 500. Unusual query encoding or numeric parsing may differ from
+Pydantic. The internal deterministic generator supports unsigned 64-bit seeds;
+its normal sampler is numerically close, not guaranteed bit-identical to NumPy.
 
 For evaluation, send an object with string `id`, `name`, and `model`, and at
 least two chronologically increasing `returns` entries, each with a `date` and
@@ -105,6 +119,7 @@ against a running original backend over HTTP:
 ```sh
 REFERENCE_URL=http://127.0.0.1:8002 node tests/evaluation_contract.js ./build/tradeswift-api
 REFERENCE_URL=http://127.0.0.1:8002 node tests/surface_contract.js ./build/tradeswift-api
+REFERENCE_URL=http://127.0.0.1:8002 node tests/strategies_contract.js ./build/tradeswift-api
 ```
 
 The source's Pydantic and NumPy/SciPy behavior has many edge cases. Exotic date
@@ -114,6 +129,8 @@ The captured cases are not evidence of full application parity.
 The interpolation test additionally uses 25 fixture cases verified against
 NumPy `interp`/`polyfit` and SciPy `CubicSpline(bc_type="natural")`, including
 interior and extrapolated queries.
+Strategy generation compares three complete seeded NumPy fixtures, including
+the Poisson jump stream, with a `1e-12` floating-point tolerance.
 
 ## Run with Docker
 

@@ -9,6 +9,7 @@ SIMULATION_TEST := $(BUILD_DIR)/log-spot-simulation-test
 RANDOM_TEST := $(BUILD_DIR)/numpy-random-test
 MARKET_TEST := $(BUILD_DIR)/market-surface-test
 INTERPOLATION_TEST := $(BUILD_DIR)/smile-interpolation-test
+STRATEGY_TEST := $(BUILD_DIR)/strategy-simulation-test
 MATH_SOURCES := cpp/black_scholes.cpp cpp/volatility_models.cpp cpp/local_vol_surface.cpp cpp/log_spot_simulation.cpp cpp/numpy_random.cpp cpp/market_surface.cpp cpp/smile_interpolation.cpp
 MATH_HEADERS := cpp/black_scholes.hpp cpp/volatility_models.hpp cpp/local_vol_surface.hpp cpp/log_spot_simulation.hpp cpp/numpy_random.hpp cpp/market_surface.hpp cpp/smile_interpolation.hpp
 
@@ -16,9 +17,9 @@ MATH_HEADERS := cpp/black_scholes.hpp cpp/volatility_models.hpp cpp/local_vol_su
 
 all: $(SERVER)
 
-$(SERVER): cpp/main.cpp cpp/evaluation.cpp cpp/evaluation.hpp cpp/surface_api.cpp cpp/surface_api.hpp $(MATH_SOURCES) $(MATH_HEADERS) third_party/nlohmann/json.hpp
+$(SERVER): cpp/main.cpp cpp/evaluation.cpp cpp/evaluation.hpp cpp/surface_api.cpp cpp/surface_api.hpp cpp/strategy_simulation.cpp cpp/strategy_simulation.hpp $(MATH_SOURCES) $(MATH_HEADERS) third_party/nlohmann/json.hpp
 	mkdir -p $(BUILD_DIR)
-	$(CXX) $(CXXFLAGS) cpp/main.cpp cpp/evaluation.cpp cpp/surface_api.cpp $(MATH_SOURCES) -o $@
+	$(CXX) $(CXXFLAGS) cpp/main.cpp cpp/evaluation.cpp cpp/surface_api.cpp cpp/strategy_simulation.cpp $(MATH_SOURCES) -o $@
 
 $(PRICING_TEST): tests/black_scholes_test.cpp cpp/black_scholes.cpp cpp/black_scholes.hpp
 	mkdir -p $(BUILD_DIR)
@@ -48,7 +49,11 @@ $(INTERPOLATION_TEST): tests/smile_interpolation_test.cpp tests/fixtures/interpo
 	mkdir -p $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) tests/smile_interpolation_test.cpp cpp/smile_interpolation.cpp -o $@
 
-test: $(SERVER) $(PRICING_TEST) $(VOLATILITY_TEST) $(LOCAL_VOL_TEST) $(SIMULATION_TEST) $(RANDOM_TEST) $(MARKET_TEST) $(INTERPOLATION_TEST)
+$(STRATEGY_TEST): tests/strategy_simulation_test.cpp tests/fixtures/strategies-generated.json cpp/strategy_simulation.cpp cpp/strategy_simulation.hpp cpp/numpy_random.cpp cpp/numpy_random.hpp
+	mkdir -p $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) tests/strategy_simulation_test.cpp cpp/strategy_simulation.cpp cpp/numpy_random.cpp -o $@
+
+test: $(SERVER) $(PRICING_TEST) $(VOLATILITY_TEST) $(LOCAL_VOL_TEST) $(SIMULATION_TEST) $(RANDOM_TEST) $(MARKET_TEST) $(INTERPOLATION_TEST) $(STRATEGY_TEST)
 	bash tests/http_contract.sh "$(abspath $(SERVER))"
 	$(PRICING_TEST)
 	$(VOLATILITY_TEST)
@@ -57,8 +62,10 @@ test: $(SERVER) $(PRICING_TEST) $(VOLATILITY_TEST) $(LOCAL_VOL_TEST) $(SIMULATIO
 	$(RANDOM_TEST)
 	$(MARKET_TEST)
 	$(INTERPOLATION_TEST)
+	$(STRATEGY_TEST)
 	node tests/evaluation_contract.js "$(abspath $(SERVER))"
 	node tests/surface_contract.js "$(abspath $(SERVER))"
+	node tests/strategies_contract.js "$(abspath $(SERVER))"
 
 clean:
 	rm -rf $(BUILD_DIR)
