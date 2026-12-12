@@ -468,7 +468,8 @@ Response route_request(const Request& request, unsigned short port) {
 
   Response response;
   if (path == "/api/health/" || path == "/api/defaults/" ||
-      path == "/api/evaluation/evaluate/" || path == "/api/surface/") {
+      path == "/api/evaluation/evaluate/" || path == "/api/surface/" ||
+      path == "/api/observed-vol/") {
     const auto host = request.header("host");
     const std::string fallback_host =
         "127.0.0.1:" + std::to_string(port);
@@ -487,14 +488,18 @@ Response route_request(const Request& request, unsigned short port) {
   } else if (request.method == "GET" && path == "/api/defaults") {
     response = json_response(200, "OK", kDefaults);
   } else if (request.method == "POST" &&
-             (path == "/api/evaluation/evaluate" || path == "/api/surface")) {
+             (path == "/api/evaluation/evaluate" || path == "/api/surface" ||
+              path == "/api/observed-vol")) {
     const auto result = path == "/api/surface"
         ? tradeswift::surface_response(request.body, is_json_request(request))
+        : path == "/api/observed-vol"
+        ? tradeswift::observed_vol_response(request.body, is_json_request(request))
         : tradeswift::evaluate(request.body, is_json_request(request));
     response = {result.status, result.status == 200 ? "OK" :
         result.status == 422 ? "Unprocessable Entity" : "Internal Server Error",
         result.body, result.status == 500 ? "text/plain; charset=utf-8" : "application/json", {}};
-  } else if (path == "/api/evaluation/evaluate" || path == "/api/surface") {
+  } else if (path == "/api/evaluation/evaluate" || path == "/api/surface" ||
+             path == "/api/observed-vol") {
     response = json_response(405, "Method Not Allowed", kMethodNotAllowed);
     response.headers.emplace_back("Allow", "POST");
   } else if (path == "/api/health" || path == "/api/defaults") {

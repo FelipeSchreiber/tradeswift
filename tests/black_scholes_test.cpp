@@ -68,6 +68,25 @@ int main() {
         .22694604352378864, 1e-12);
   check("negative volatility delta", gk_delta(5.4, 5.4, .5, .105, .05, -.2, "call"),
         .38567768440599154, 1e-12);
+  check("SciPy IV short put", implied_vol(.01, 5.4, 4.8, .1, .105, .05, "put"),
+        .24892411058313726, 1e-10);
+  check("SciPy IV long call", implied_vol(.7, 5.4, 7, 2, .105, .05, "call"),
+        .35588781420743104, 1e-10);
+  check("SciPy IV low price", implied_vol(.001, 5.4, 5.8, .08, .105, .05, "call"),
+        .11065276788769032, 1e-10);
+  check("SciPy IV high price", implied_vol(1, 5.4, 5.4, .5, .105, .05, "call"),
+        .63780666778654, 1e-10);
+  const double upper_price = gk_price(5.4, 5.4, .5, .105, .05, 5, "call");
+  check("upper bracket root", implied_vol(upper_price, 5.4, 5.4, .5, .105, .05, "call"),
+        5, 1e-15);
+  const double lower_price = gk_price(5.4, forward(5.4, .105, .05, .5), .5,
+                                     .105, .05, 1e-4, "call");
+  check("lower bracket root", implied_vol(lower_price, 5.4, forward(5.4, .105, .05, .5),
+                                          .5, .105, .05, "call"), 1e-4, 1e-15);
+  if (!std::isnan(implied_vol(0, 5.4, 5.4, .5, .105, .05, "call"))) {
+    std::cerr << "price below intrinsic should produce NaN\n";
+    return 1;
+  }
   if (!std::isnan(tradeswift::black_scholes::implied_vol(100.0, 5.4, 5.4, .5, .105, .05, "call"))) {
     std::cerr << "unbracketed price should produce NaN\n";
     return 1;

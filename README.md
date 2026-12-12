@@ -1,7 +1,8 @@
 # TradeSwift C++ rewrite
 
 > **Partial rewrite — initial batch only.** This C++ service currently implements
-> `GET /api/health`, `GET /api/defaults`, `POST /api/surface`, and
+> `GET /api/health`, `GET /api/defaults`, `POST /api/surface`,
+> `POST /api/observed-vol`, and
 > `POST /api/evaluation/evaluate`.
 > The original options analytics,
 > most market-data calculations, routers, and other application features have
@@ -23,11 +24,16 @@ Python runtime or Python application dependency.
 | `GET` | `/api/health` | `{"status":"ok"}` |
 | `GET` | `/api/defaults` | Original default market parameters and tenor list |
 | `POST` | `/api/surface` | Synthetic market volatility surface |
+| `POST` | `/api/observed-vol` | Noisy option prices, implied vols and delta-pivot smile |
 | `POST` | `/api/evaluation/evaluate` | Validates and evaluates a strategy return series |
 
 Other paths are intentionally not implemented in this batch.
 The surface endpoint currently supports non-negative seeds up to 2^64-1;
 unusual JSON parsing and validation diagnostics may differ from the original.
+The observed-vol endpoint accepts the same market object, uses seed + 1 and
+also accepts seed -1; its largest supported seed is 2^64-2. Its implied-vol
+solver uses Brent interpolation with the original SciPy tolerances; numerical
+results can still differ for ill-conditioned inputs.
 
 For evaluation, send an object with string `id`, `name`, and `model`, and at
 least two chronologically increasing `returns` entries, each with a `date` and
@@ -85,6 +91,7 @@ against a running original backend over HTTP:
 
 ```sh
 REFERENCE_URL=http://127.0.0.1:8002 node tests/evaluation_contract.js ./build/tradeswift-api
+REFERENCE_URL=http://127.0.0.1:8002 node tests/surface_contract.js ./build/tradeswift-api
 ```
 
 The source's Pydantic and NumPy/SciPy behavior has many edge cases. Exotic date

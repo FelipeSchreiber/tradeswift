@@ -91,27 +91,62 @@ double implied_vol(double price, double spot, double strike, double time, double
   if (price <= intrinsic + 1e-12) {
     return nan;
   }
-  double low = 1e-4;
-  double high = 5.0;
-  double f_low = gk_price(spot, strike, time, domestic_rate, foreign_rate, low, option) - price;
-  const double f_high = gk_price(spot, strike, time, domestic_rate, foreign_rate, high, option) - price;
-  if (!std::isfinite(f_low) || !std::isfinite(f_high) ||
-      (f_low != 0 && f_high != 0 && std::signbit(f_low) == std::signbit(f_high))) {
+  double previous = 1e-4, current = 5.0;
+  auto residual = [&](double volatility) {
+    return gk_price(spot, strike, time, domestic_rate, foreign_rate, volatility, option) - price;
+  };
+  double f_previous = residual(previous), f_current = residual(current);
+  if (!std::isfinite(f_previous) || !std::isfinite(f_current) ||
+      (f_previous != 0 && f_current != 0 &&
+       std::signbit(f_previous) == std::signbit(f_current))) {
     return nan;
   }
-  if (f_low == 0) return low;
-  if (f_high == 0) return high;
+  if (f_previous == 0) return previous;
+  if (f_current == 0) return current;
+  double bracket = previous, f_bracket = f_previous;
+  double previous_step = current - previous, step = previous_step;
   for (int i = 0; i < 200; ++i) {
-    const double midpoint = (low + high) / 2.0;
-    const double f_mid = gk_price(spot, strike, time, domestic_rate, foreign_rate, midpoint, option) - price;
-    if (!std::isfinite(f_mid)) return nan;
-    if (f_mid == 0 || high - low <= 1e-8) return midpoint;
-    if (std::signbit(f_mid) == std::signbit(f_low)) {
-      low = midpoint;
-      f_low = f_mid;
-    } else {
-      high = midpoint;
+    if (f_previous != 0 && f_current != 0 &&
+        std::signbit(f_previous) != std::signbit(f_current)) {
+      bracket = previous;
+      f_bracket = f_previous;
+      previous_step = step = current - previous;
     }
+    if (std::abs(f_bracket) < std::abs(f_current)) {
+      previous = current;
+      current = bracket;
+      bracket = previous;
+      f_previous = f_current;
+      f_current = f_bracket;
+      f_bracket = f_previous;
+    }
+    const double tolerance = (1e-8 + 4 * std::numeric_limits<double>::epsilon() *
+                                        std::abs(current)) / 2;
+    const double bisect = (bracket - current) / 2;
+    if (f_current == 0 || std::abs(bisect) < tolerance) return current;
+    if (std::abs(previous_step) > tolerance && std::abs(f_current) < std::abs(f_previous)) {
+      double interpolation;
+      if (previous == bracket) {
+        interpolation = -f_current * (current - previous) / (f_current - f_previous);
+      } else {
+        const double slope_previous = (f_previous - f_current) / (previous - current);
+        const double slope_bracket = (f_bracket - f_current) / (bracket - current);
+        interpolation = -f_current * (f_bracket * slope_bracket - f_previous * slope_previous) /
+                        (slope_bracket * slope_previous * (f_bracket - f_previous));
+      }
+      if (2 * std::abs(interpolation) <
+          std::min(std::abs(previous_step), 3 * std::abs(bisect) - tolerance)) {
+        previous_step = step;
+        step = interpolation;
+      } else {
+        previous_step = step = bisect;
+      }
+    } else previous_step = step = bisect;
+    previous = current;
+    f_previous = f_current;
+    current += std::abs(step) > tolerance ? step : std::copysign(tolerance, bisect);
+    f_current = residual(current);
+    if (!std::isfinite(f_current)) return nan;
   }
   return nan;
 }
