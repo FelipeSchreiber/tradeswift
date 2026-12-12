@@ -1,87 +1,39 @@
-# tradeswift — Java 21 / Quarkus rewrite
+# TradeSwift — Java rewrite (initial batch)
 
-> **Work in progress:** the original Python source has been removed from this
-> branch, and the Java rewrite is not implemented yet. This branch is not
-> runnable. The description below is historical; the working reference remains
-> on the `main` branch.
+This is a **partial** Java 21 / Quarkus rewrite. Only `GET /api/health`
+and `GET /api/defaults` are implemented. Scalar Black-Scholes pricing and
+Greeks are available as numerical primitives but are not exposed through the
+API. Other API routes, calculations, and integrations are not implemented; the
+existing frontend cannot yet work as a complete application. The original
+implementation remains on `main`.
+No Python runtime is required for this Java service.
+For these routes, trailing slashes redirect and CORS permits the original
+frontend origins `http://localhost:5173` and `http://127.0.0.1:5173`.
 
-## Original application reference
+## Build, test and run
 
-Ambiente de estudo/prototipagem para precificação de opções europeias de
-câmbio **USDBRL** a partir de uma superfície de volatilidade **simulada**.
+With JDK 21 and Maven installed:
 
-Arquitetura **front + back desacoplados**:
-- **Backend** — FastAPI (Python), reaproveita os modelos de `src/` e expõe REST.
-- **Frontend** — Vite + React, consome a API e renderiza com Plotly.
-
-[WARN] Todos os dados são fictícios. Não é fonte de preços de mercado.
-
-## Telas (abas do frontend)
-
-1. **Insumos** — parâmetros de mercado (spot, juros BRL/USD) e a superfície de
-   vol implícita simulada (superfície 3D + matriz tenor×k + term structure ATM).
-2. **Interpolação (SVI / SABR)** — ajuste das duas parametrizações de smile,
-   slice a slice, com erro de ajuste (RMSE) e comparação visual.
-3. **Local Volatility (Gatheral)** — variância local de Dupire derivada da
-   superfície SVI pela fórmula de Gatheral, e preço por Monte Carlo comparado
-   ao Black-Scholes (Garman-Kohlhagen).
-
-## Estrutura
-
-```
-backend/
-  main.py                    # API FastAPI (endpoints /api/*)
-src/
-  black_scholes.py           # Garman-Kohlhagen (FX) + vol implícita
-  market_data.py             # superfície SIMULADA
-  svi.py                     # SVI raw (Gatheral)
-  sabr.py                    # SABR (Hagan 2002)
-  local_vol.py               # vol local de Gatheral + pricer Monte Carlo
-frontend/
-  index.html
-  vite.config.js             # proxy /api -> http://127.0.0.1:8001
-  src/
-    App.jsx                  # layout + navegação por abas
-    api.js                   # cliente REST
-    components/              # Insumos / Interpolação / LocalVol / Plot / MarketControls
+```sh
+mvn test
+mvn package
+java -jar target/quarkus-app/quarkus-run.jar
 ```
 
-## Como rodar
+The service listens on port 8001:
 
-**1) Backend** (a partir da raiz do repo):
-```powershell
-pip install -r requirements.txt
-uvicorn backend.main:app --reload --port 8001
+```sh
+curl http://localhost:8001/api/health
+curl http://localhost:8001/api/defaults
 ```
-ou duplo clique em `run-api.bat`.
 
-**2) Frontend** (em outra janela):
-```powershell
-cd frontend
-npm install
-npm run dev
+## Docker
+
+Build the application first with `mvn package`, then:
+
+```sh
+docker build -t tradeswift-java .
+docker run --rm -p 8001:8001 tradeswift-java
 ```
-ou duplo clique em `run-frontend.bat`. Abra **http://localhost:5173**.
 
-A API tem docs interativas em **http://127.0.0.1:8001/docs**.
-
-## Endpoints
-
-| Método | Rota                     | Descrição                                     |
-|--------|--------------------------|------------------------------------------------|
-| POST   | `/api/surface`           | superfície de vol implícita simulada           |
-| POST   | `/api/interpolation`     | ajuste SVI + SABR de um slice + superfície     |
-| POST   | `/api/localvol/surface`  | superfície de vol local (Gatheral)              |
-| POST   | `/api/localvol/price`    | preço Monte Carlo (LV) vs Black-Scholes        |
-| GET    | `/api/defaults`          | parâmetros de mercado padrão e tenores          |
-
-## Modelos
-
-- **Garman-Kohlhagen**: forward `F = S·exp((rd−rf)·T)`; preço vanilla de FX.
-- **SVI raw**: `w(k) = a + b(ρ(k−m) + √((k−m)²+σ²))`, com `w = σ²·T`, `k = ln(K/F)`.
-- **SABR**: aproximação lognormal de Hagan (β fixo; ajusta α, ρ, ν).
-- **Local Volatility (Gatheral)**: variância local de Dupire em log-moneyness
-  derivada de `w(k,T)`, e simulação de Monte Carlo do log-spot sob `σ_LV(S,t)`:
-```
-σ_LV² = ∂T w / [ 1 − (k/w)∂k w + ¼(−¼ − 1/w + k²/w²)(∂k w)² + ½ ∂kk w ]
-```
+The market defaults are simulated inputs, not live market data.

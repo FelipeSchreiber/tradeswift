@@ -1,0 +1,140 @@
+package com.tradeswift.api;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
+import jakarta.annotation.Priority;
+import jakarta.ws.rs.Priorities;
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.container.ContainerRequestContext;
+import jakarta.ws.rs.container.ContainerRequestFilter;
+import jakarta.ws.rs.container.ContainerResponseContext;
+import jakarta.ws.rs.container.ContainerResponseFilter;
+import jakarta.ws.rs.container.PreMatching;
+import jakarta.ws.rs.core.HttpHeaders;
+import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Response;
+import jakarta.ws.rs.ext.Provider;
+import java.net.URI;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import lombok.Value;
+
+@Path("/api")
+@Produces(MediaType.APPLICATION_JSON)
+public class ReferenceResource {
+    @GET
+    @Path("/health")
+    public Map<String, String> health() {
+        return Map.of("status", "ok");
+    }
+
+    @GET
+    @Path("/defaults")
+    public Defaults defaults() {
+        return new Defaults(new Market(5.4, 0.105, 0.05, 42, 15.0),
+                List.of("1W", "2W", "1M", "2M", "3M", "6M", "9M", "1Y", "15M",
+                        "18M", "2Y", "3Y", "4Y", "5Y", "7Y", "10Y", "15Y", "20Y"));
+    }
+
+    @Provider
+    @PreMatching
+    @Priority(Priorities.AUTHENTICATION)
+    public static class ReferenceHttpFilter implements ContainerRequestFilter, ContainerResponseFilter {
+        private static final Set<String> ORIGINS =
+                Set.of("http://localhost:5173", "http://127.0.0.1:5173");
+        private static final String METHODS = "DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT, QUERY";
+        private static final Set<String> ALLOWED_METHODS =
+                Set.of("DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT", "QUERY");
+        private static final String PREFLIGHT_VARY =
+                "Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network";
+
+        @Override
+        public void filter(ContainerRequestContext request) {
+            String origin = request.getHeaderString("Origin");
+            String method = request.getHeaderString("Access-Control-Request-Method");
+            if ("OPTIONS".equals(request.getMethod()) && origin != null && method != null) {
+                List<String> failures = new ArrayList<>();
+                Response.ResponseBuilder response = Response.ok()
+                        .type("text/plain; charset=utf-8")
+                        .header(HttpHeaders.VARY, PREFLIGHT_VARY)
+                        .header("Access-Control-Allow-Methods", METHODS)
+                        .header("Access-Control-Max-Age", "600");
+                if (ORIGINS.contains(origin)) {
+                    response.header("Access-Control-Allow-Origin", origin);
+                } else {
+                    failures.add("origin");
+                }
+                if (!ALLOWED_METHODS.contains(method)) {
+                    failures.add("method");
+                }
+                String headers = request.getHeaderString("Access-Control-Request-Headers");
+                if (headers != null) {
+                    response.header("Access-Control-Allow-Headers", headers);
+                }
+                if (request.getHeaderString("Access-Control-Request-Private-Network") != null) {
+                    failures.add("private-network");
+                }
+                if (!failures.isEmpty()) {
+                    response.status(400).entity("Disallowed CORS " + String.join(", ", failures));
+                } else {
+                    response.entity("OK");
+                }
+                request.abortWith(response.build());
+                return;
+            }
+
+            String path = request.getUriInfo().getRequestUri().getRawPath();
+            if ("/api/health/".equals(path) || "/api/defaults/".equals(path)) {
+                String url = request.getUriInfo().getRequestUri().toASCIIString();
+                int query = url.indexOf('?');
+                int slash = (query < 0 ? url.length() : query) - 1;
+                request.abortWith(Response.status(307)
+                        .location(URI.create(url.substring(0, slash) + url.substring(slash + 1)))
+                        .build());
+            } else if (("/api/health".equals(path) || "/api/defaults".equals(path))
+                    && !"GET".equals(request.getMethod())) {
+                request.abortWith(Response.status(405).header("Allow", "GET")
+                        .type(MediaType.APPLICATION_JSON_TYPE)
+                        .entity(Map.of("detail", "Method Not Allowed")).build());
+            }
+        }
+
+        @Override
+        public void filter(ContainerRequestContext request, ContainerResponseContext response) {
+            if ("OPTIONS".equals(request.getMethod())
+                    && request.getHeaderString("Origin") != null
+                    && request.getHeaderString("Access-Control-Request-Method") != null) {
+                return;
+            }
+            String origin = request.getHeaderString("Origin");
+            if (origin != null && ORIGINS.contains(origin)) {
+                response.getHeaders().putSingle("Access-Control-Allow-Origin", origin);
+            }
+            String path = request.getUriInfo().getRequestUri().getRawPath();
+            if (("/api/health".equals(path) || "/api/defaults".equals(path))
+                    && (response.getStatus() == 200 || response.getStatus() == 405)) {
+                response.getHeaders().putSingle(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON);
+            }
+            response.getHeaders().add(HttpHeaders.VARY, "Origin");
+        }
+    }
+
+    @Value
+    public static class Defaults {
+        Market market;
+        List<String> tenors;
+    }
+
+    @Value
+    public static class Market {
+        double spot;
+        double rd;
+        double rf;
+        int seed;
+        @JsonProperty("noise_bps")
+        double noiseBps;
+    }
+}
