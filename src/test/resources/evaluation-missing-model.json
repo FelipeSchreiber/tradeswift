@@ -1,0 +1,61 @@
+{
+  "method": "POST",
+  "path": "/api/evaluation/evaluate",
+  "input": {
+    "id": "x",
+    "name": "Minha",
+    "returns": [
+      {
+        "date": "2024-12-27",
+        "return": 0.01
+      },
+      {
+        "date": "2024-12-30",
+        "return": -0.003
+      },
+      {
+        "date": "2025-01-02",
+        "return": -0.005
+      },
+      {
+        "date": "2025-01-03",
+        "return": 0.002
+      }
+    ]
+  },
+  "status": 422,
+  "body": {
+    "detail": [
+      {
+        "type": "missing",
+        "loc": [
+          "body",
+          "model"
+        ],
+        "msg": "Field required",
+        "input": {
+          "id": "x",
+          "name": "Minha",
+          "returns": [
+            {
+              "date": "2024-12-27",
+              "return": 0.01
+            },
+            {
+              "date": "2024-12-30",
+              "return": -0.003
+            },
+            {
+              "date": "2025-01-02",
+              "return": -0.005
+            },
+            {
+              "date": "2025-01-03",
+              "return": 0.002
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

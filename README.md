@@ -1,9 +1,11 @@
 # TradeSwift — Java rewrite (initial batch)
 
-This is a **partial** Java 21 / Quarkus rewrite. Only `GET /api/health`
-and `GET /api/defaults` are implemented. Scalar Black-Scholes pricing and
-Greeks are available as numerical primitives but are not exposed through the
-API. Other API routes, calculations, and integrations are not implemented; the
+This is a **partial** Java 21 / Quarkus rewrite. `GET /api/health`,
+`GET /api/defaults`, and `POST /api/evaluation/evaluate` are implemented.
+Scalar Black-Scholes, SVI, SABR, local-volatility, and supplied-draw simulation
+primitives are not exposed through the API. Seeded NumPy-compatible random
+generation and calibration remain unimplemented. Other API routes, calculations,
+and integrations are not implemented; the
 existing frontend cannot yet work as a complete application. The original
 implementation remains on `main`.
 No Python runtime is required for this Java service.
@@ -37,3 +39,22 @@ docker run --rm -p 8001:8001 tradeswift-java
 ```
 
 The market defaults are simulated inputs, not live market data.
+
+## Strategy evaluation
+
+`POST /api/evaluation/evaluate` accepts an object with string `id`, `name`,
+and `model`, optional `description` and numeric `params`, and at least two
+`returns` points with strictly increasing dates and finite simple returns
+greater than -1. Each point uses `date` and `return` (`ret` is also accepted).
+It returns compounded equity, drawdown and episodes, a 50-bin density histogram,
+and overall and calendar-year metrics, using 252 trading days per year.
+Validation errors use HTTP 422 with a `detail` array. As in the original,
+some otherwise valid inputs produce HTTP 500 when a metric is non-finite,
+including series or calendar-year slices with no losses (infinite omega) and
+constant series long enough for undefined skewness or kurtosis.
+
+HTTP differential tests use synthetic outputs captured from original commit
+`674c9f2`; numerical comparisons allow 1e-10 absolute or relative error to
+accommodate floating-point implementation differences.
+Unusual malformed datetime/JSON error details are not guaranteed to match
+Pydantic's parser exactly.

@@ -87,16 +87,18 @@ public class ReferenceResource {
             }
 
             String path = request.getUriInfo().getRequestUri().getRawPath();
-            if ("/api/health/".equals(path) || "/api/defaults/".equals(path)) {
+            if ("/api/health/".equals(path) || "/api/defaults/".equals(path)
+                    || "/api/evaluation/evaluate/".equals(path)) {
                 String url = request.getUriInfo().getRequestUri().toASCIIString();
                 int query = url.indexOf('?');
                 int slash = (query < 0 ? url.length() : query) - 1;
                 request.abortWith(Response.status(307)
                         .location(URI.create(url.substring(0, slash) + url.substring(slash + 1)))
                         .build());
-            } else if (("/api/health".equals(path) || "/api/defaults".equals(path))
-                    && !"GET".equals(request.getMethod())) {
-                request.abortWith(Response.status(405).header("Allow", "GET")
+            } else if ((("/api/health".equals(path) || "/api/defaults".equals(path))
+                    && !"GET".equals(request.getMethod()))
+                    || ("/api/evaluation/evaluate".equals(path) && !"POST".equals(request.getMethod()))) {
+                request.abortWith(Response.status(405).header("Allow", "/api/evaluation/evaluate".equals(path) ? "POST" : "GET")
                         .type(MediaType.APPLICATION_JSON_TYPE)
                         .entity(Map.of("detail", "Method Not Allowed")).build());
             }

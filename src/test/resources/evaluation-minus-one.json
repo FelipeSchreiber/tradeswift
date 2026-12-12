@@ -1,0 +1,38 @@
+{
+  "method": "POST",
+  "path": "/api/evaluation/evaluate",
+  "input": {
+    "id": "x",
+    "name": "Minha",
+    "model": "Manual",
+    "returns": [
+      {
+        "date": "2024-12-27",
+        "return": 0.01
+      },
+      {
+        "date": "2025-01-02",
+        "return": -1.0
+      }
+    ]
+  },
+  "status": 422,
+  "body": {
+    "detail": [
+      {
+        "type": "value_error",
+        "loc": [
+          "body",
+          "returns",
+          1,
+          "return"
+        ],
+        "msg": "Value error, retorno simples deve ser maior que -1 (-100%)",
+        "input": -1.0,
+        "ctx": {
+          "error": {}
+        }
+      }
+    ]
+  }
+}
