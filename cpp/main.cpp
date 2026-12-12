@@ -22,6 +22,7 @@
 #include <unistd.h>
 
 #include "evaluation.hpp"
+#include "surface_api.hpp"
 
 namespace {
 
@@ -441,6 +442,14 @@ void add_simple_cors_headers(Response& response, const Request& request) {
   }
 }
 
+bool is_json_request(const Request& request) {
+  const auto content_type = lowercase(trim(request.header("content-type").substr(
+      0, request.header("content-type").find(';'))));
+  return content_type.empty() || content_type == "application/json" ||
+      (content_type.rfind("application/", 0) == 0 &&
+       content_type.size() >= 5 && content_type.compare(content_type.size() - 5, 5, "+json") == 0);
+}
+
 Response route_request(const Request& request, unsigned short port) {
   if (request.method == "OPTIONS" && request.has_header("origin") &&
       request.has_header("access-control-request-method")) {
@@ -459,7 +468,7 @@ Response route_request(const Request& request, unsigned short port) {
 
   Response response;
   if (path == "/api/health/" || path == "/api/defaults/" ||
-      path == "/api/evaluation/evaluate/") {
+      path == "/api/evaluation/evaluate/" || path == "/api/surface/") {
     const auto host = request.header("host");
     const std::string fallback_host =
         "127.0.0.1:" + std::to_string(port);
@@ -477,17 +486,15 @@ Response route_request(const Request& request, unsigned short port) {
     response = json_response(200, "OK", kHealth);
   } else if (request.method == "GET" && path == "/api/defaults") {
     response = json_response(200, "OK", kDefaults);
-  } else if (request.method == "POST" && path == "/api/evaluation/evaluate") {
-    const auto content_type = lowercase(trim(request.header("content-type").substr(
-        0, request.header("content-type").find(';'))));
-    const bool json_input = content_type.empty() || content_type == "application/json" ||
-        (content_type.rfind("application/", 0) == 0 &&
-         content_type.size() >= 5 && content_type.compare(content_type.size()-5, 5, "+json") == 0);
-    const auto result = tradeswift::evaluate(request.body, json_input);
+  } else if (request.method == "POST" &&
+             (path == "/api/evaluation/evaluate" || path == "/api/surface")) {
+    const auto result = path == "/api/surface"
+        ? tradeswift::surface_response(request.body, is_json_request(request))
+        : tradeswift::evaluate(request.body, is_json_request(request));
     response = {result.status, result.status == 200 ? "OK" :
         result.status == 422 ? "Unprocessable Entity" : "Internal Server Error",
         result.body, result.status == 500 ? "text/plain; charset=utf-8" : "application/json", {}};
-  } else if (path == "/api/evaluation/evaluate") {
+  } else if (path == "/api/evaluation/evaluate" || path == "/api/surface") {
     response = json_response(405, "Method Not Allowed", kMethodNotAllowed);
     response.headers.emplace_back("Allow", "POST");
   } else if (path == "/api/health" || path == "/api/defaults") {

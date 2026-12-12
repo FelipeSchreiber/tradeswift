@@ -1,12 +1,14 @@
 # TradeSwift C++ rewrite
 
 > **Partial rewrite — initial batch only.** This C++ service currently implements
-> `GET /api/health`, `GET /api/defaults`, and `POST /api/evaluation/evaluate`.
+> `GET /api/health`, `GET /api/defaults`, `POST /api/surface`, and
+> `POST /api/evaluation/evaluate`.
 > The original options analytics,
 > most market-data calculations, routers, and other application features have
 > not been ported. Scalar Black-Scholes, SVI, SABR, local-volatility, and
-> supplied-draw simulation primitives are not yet exposed through the API.
-> Seeded NumPy-compatible random generation and calibration remain unimplemented.
+> seeded simulation primitives are not yet exposed through the API. PCG64
+> normal sampling supports the synthetic surface endpoint, but
+> calibration remains unimplemented.
 > This does not yet replace the original application or integrate its frontend.
 
 The original TradeSwift project is a study/prototyping environment for pricing
@@ -20,9 +22,12 @@ Python runtime or Python application dependency.
 |---|---|---|
 | `GET` | `/api/health` | `{"status":"ok"}` |
 | `GET` | `/api/defaults` | Original default market parameters and tenor list |
+| `POST` | `/api/surface` | Synthetic market volatility surface |
 | `POST` | `/api/evaluation/evaluate` | Validates and evaluates a strategy return series |
 
 Other paths are intentionally not implemented in this batch.
+The surface endpoint currently supports non-negative seeds up to 2^64-1;
+unusual JSON parsing and validation diagnostics may differ from the original.
 
 For evaluation, send an object with string `id`, `name`, and `model`, and at
 least two chronologically increasing `returns` entries, each with a `date` and
@@ -52,6 +57,7 @@ the original server.
 Requirements: a C++17 compiler, GNU Make, Bash, Node.js (18+), and `curl` for
 tests. The pinned nlohmann/json 3.11.3 header and its MIT license are vendored
 under `third_party/nlohmann`; no system-wide installation is needed.
+NumPy random-algorithm attribution is in `third_party/numpy-random-LICENSE`.
 
 ```sh
 make
@@ -102,6 +108,6 @@ curl http://127.0.0.1:8001/api/defaults
 
 ## Rewrite status
 
-This batch covers health, defaults, strategy evaluation, and the numerical
+This batch covers health, defaults, surface, strategy evaluation, and the numerical
 primitives described above. Remaining application functionality, frontend
 integration, and full differential verification are future work.

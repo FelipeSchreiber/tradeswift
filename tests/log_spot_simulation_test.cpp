@@ -2,6 +2,7 @@
 #include "../cpp/log_spot_simulation.hpp"
 #include "../cpp/volatility_models.hpp"
 
+#include <cassert>
 #include <cmath>
 #include <cstdlib>
 #include <iostream>
@@ -58,6 +59,19 @@ int main() {
     check(low.terminal[j], low_expected[j]);
     check(high.terminal[j], high_expected[j]);
   }
+  const double seeded_expected[][3] = {
+      {1.6863989535702288, 1.6863989535702288, 1.6863989535702288},
+      {1.7171123322805397, 1.607317940207108, 1.7535063704564717},
+      {1.7997424531213413, 1.4538499174598876, 1.6530171922790815},
+      {1.8160139116637257, 1.4338621512539953, 1.657478716846627}};
+  const auto seeded = evolve_seeded_log_spot(5.4, .105, .05, .5, 3, 3, 42, true,
+                                              [](double, double) { return .2; });
+  const auto seeded_terminal = evolve_seeded_log_spot(5.4, .105, .05, .5, 3, 3, 42, false,
+                                                       [](double, double) { return .2; });
+  assert(seeded_terminal.paths.empty());
+  for (int i = 0; i < 4; ++i)
+    for (int j = 0; j < 3; ++j) check(seeded.paths[i][j], seeded_expected[i][j]);
+  for (int j = 0; j < 3; ++j) check(seeded_terminal.terminal[j], seeded_expected[3][j]);
   try {
     evolve_log_spot(5.4, .105, .05, .5, {{1, 2}, {3}}, false, volatility);
     std::cerr << "Inconsistent draw counts were accepted\n";
