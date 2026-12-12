@@ -49,8 +49,18 @@ public class ReferenceResource {
     @GET
     @Path("/evaluation/schema")
     public JsonNode strategySchema() throws IOException {
-        try (InputStream input = ReferenceResource.class.getResourceAsStream("/strategy-schema.json")) {
-            if (input == null) throw new IllegalStateException("strategy schema resource is missing");
+        return referenceJson("/strategy-schema.json");
+    }
+
+    @GET
+    @Path("/portfolio-opt/catalog")
+    public JsonNode portfolioCatalog() throws IOException {
+        return referenceJson("/portfolio-catalog.json");
+    }
+
+    private JsonNode referenceJson(String path) throws IOException {
+        try (InputStream input = ReferenceResource.class.getResourceAsStream(path)) {
+            if (input == null) throw new IllegalStateException("reference resource is missing: " + path);
             return mapper.readTree(input);
         }
     }
@@ -106,7 +116,8 @@ public class ReferenceResource {
             if ("/api/health/".equals(path) || "/api/defaults/".equals(path)
                     || "/api/evaluation/evaluate/".equals(path) || "/api/surface/".equals(path)
                     || "/api/observed-vol/".equals(path) || "/api/evaluation/schema/".equals(path)
-                    || "/api/evaluation/strategies/".equals(path)) {
+                    || "/api/evaluation/strategies/".equals(path) || "/api/portfolio-opt/catalog/".equals(path)
+                    || "/api/portfolio-opt/assets/".equals(path)) {
                 String url = request.getUriInfo().getRequestUri().toASCIIString();
                 int query = url.indexOf('?');
                 int slash = (query < 0 ? url.length() : query) - 1;
@@ -114,7 +125,8 @@ public class ReferenceResource {
                         .location(URI.create(url.substring(0, slash) + url.substring(slash + 1)))
                         .build());
             } else if ((("/api/health".equals(path) || "/api/defaults".equals(path)
-                    || "/api/evaluation/schema".equals(path) || "/api/evaluation/strategies".equals(path))
+                    || "/api/evaluation/schema".equals(path) || "/api/evaluation/strategies".equals(path)
+                    || "/api/portfolio-opt/catalog".equals(path) || "/api/portfolio-opt/assets".equals(path))
                     && !"GET".equals(request.getMethod()))
                     || (("/api/evaluation/evaluate".equals(path) || "/api/surface".equals(path)
                             || "/api/observed-vol".equals(path))

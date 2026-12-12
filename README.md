@@ -3,7 +3,9 @@
 This is a **partial** Java 21 / Quarkus rewrite. `GET /api/health`,
 `GET /api/defaults`, `POST /api/surface`, `POST /api/observed-vol`, and
 `GET /api/evaluation/schema`, `GET /api/evaluation/strategies`, and
-`POST /api/evaluation/evaluate` are implemented.
+`POST /api/evaluation/evaluate`, `GET /api/portfolio-opt/catalog`, and
+`GET /api/portfolio-opt/assets` are implemented. Portfolio optimization itself
+is not implemented.
 Scalar Black-Scholes, SVI,
 SABR, local-volatility and seeded
 simulation primitives are not exposed through the API. The PCG64 normal sampler
@@ -73,3 +75,7 @@ HTTP differential tests use synthetic outputs captured from original commit
 accommodate floating-point implementation differences.
 Unusual malformed datetime/JSON error details are not guaranteed to match
 Pydantic's parser exactly.
+
+The portfolio assets simulation limits either dimension to 100,000 and the
+return matrix to 5,000,000 values to avoid exhausting server memory; requests
+exceeding those limits return HTTP 500. The original does not impose these limits.

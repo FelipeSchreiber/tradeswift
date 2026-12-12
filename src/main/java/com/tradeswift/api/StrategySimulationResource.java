@@ -9,7 +9,6 @@ import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.UriInfo;
-import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.List;
@@ -25,7 +24,8 @@ public class StrategySimulationResource {
     @GET
     public Response strategies() {
         List<Map<String, Object>> errors = new ArrayList<>();
-        String pointsText = last("pontos"), muText = last("mu"), sigmaText = last("sigma");
+        String pointsText = QueryParameters.last(uri, "pontos"), muText = QueryParameters.last(uri, "mu");
+        String sigmaText = QueryParameters.last(uri, "sigma");
         Integer points = points(pointsText, errors);
         Double mu = number("mu", muText, .12, -2, 2, false, errors);
         Double sigma = number("sigma", sigmaText, .18, 0, 5, true, errors);
@@ -40,24 +40,9 @@ public class StrategySimulationResource {
         }
     }
 
-    private String last(String name) {
-        List<String> values = uri.getQueryParameters().get(name);
-        return values == null || values.isEmpty() ? null : values.getLast();
-    }
-
     private static Integer points(String text, List<Map<String, Object>> errors) {
-        if (text == null) return 3780;
-        BigInteger value;
-        try {
-            String numeric = text.trim();
-            if (!numeric.matches("[+-]?\\d(?:_?\\d)*(?:\\.0(?:_?0)*)?"))
-                throw new NumberFormatException("invalid integer");
-            value = new BigDecimal(numeric.replace("_", "")).toBigIntegerExact();
-        } catch (NumberFormatException | ArithmeticException ex) {
-            EvaluationResource.error(errors, "int_parsing", List.of("query", "pontos"),
-                    "Input should be a valid integer, unable to parse string as an integer", text, null);
-            return null;
-        }
+        BigInteger value = QueryParameters.integer("pontos", text, 3780, errors);
+        if (value == null) return null;
         if (value.compareTo(BigInteger.valueOf(5040)) > 0) {
             bound(errors, "pontos", text, "less_than_equal", "less than or equal to", "le", 5040);
             return null;

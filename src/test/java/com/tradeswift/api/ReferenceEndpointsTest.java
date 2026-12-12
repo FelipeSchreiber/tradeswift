@@ -36,6 +36,19 @@ class ReferenceEndpointsTest {
     }
 
     @Test
+    void portfolioCatalogAndRouting() throws Exception {
+        Response response = given().get("/api/portfolio-opt/catalog");
+        assertEquals(200, response.statusCode());
+        JsonNode catalog = mapper.readTree(response.asString());
+        assertEquals(12, catalog.path("metrics").size());
+        assertEquals(6, catalog.path("algorithms").size());
+        assertEquals("sharpe", catalog.at("/metrics/0/id").asText());
+        assertEquals("equal_weight", catalog.at("/algorithms/0/id").asText());
+        assertEquals(405, given().post("/api/portfolio-opt/catalog").statusCode());
+        assertEquals(307, given().redirects().follow(false).get("/api/portfolio-opt/catalog/").statusCode());
+    }
+
+    @Test
     void allowedFrontendOriginReceivesCorsHeader() {
         for (String origin : List.of("http://localhost:5173", "http://127.0.0.1:5173")) {
             given().header("Origin", origin)

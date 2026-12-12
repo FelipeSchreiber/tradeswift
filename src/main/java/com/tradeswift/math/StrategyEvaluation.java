@@ -117,10 +117,10 @@ public final class StrategyEvaluation {
             m4 += square * square;
             if (value < 0) downside += (value - negativeMean) * (value - negativeMean);
         }
-        double volDaily = n > 1 ? Math.sqrt(m2 / (n - 1)) : 0;
+        double volDaily = sampleDeviation(m2, n);
         double vol = volDaily * Math.sqrt(252);
         double dvol = negatives > 1 ? Math.sqrt(downside / (negatives - 1)) * Math.sqrt(252) : 0;
-        double ann = Math.pow(capital, 252.0 / n) - 1;
+        double ann = annualizedReturn(capital, n);
         double[] sorted = r.clone();
         Arrays.sort(sorted);
         double pos = 0.05 * (n - 1);
@@ -154,6 +154,14 @@ public final class StrategyEvaluation {
         result.put("mean_daily", mean);
         result.put("vol_daily", volDaily);
         return result;
+    }
+
+    static double sampleDeviation(double squaredDeviations, int count) {
+        return count > 1 ? Math.sqrt(squaredDeviations / (count - 1)) : 0;
+    }
+
+    static double annualizedReturn(double capital, int count) {
+        return Math.pow(capital, 252.0 / count) - 1;
     }
 
     private static void ensureFinite(Object value) {
