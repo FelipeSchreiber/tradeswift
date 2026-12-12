@@ -1,0 +1,15 @@
+FROM gcc:12-bookworm AS build
+WORKDIR /src
+COPY cpp/ cpp/
+RUN g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -pthread \
+    cpp/main.cpp cpp/black_scholes.cpp -o /tradeswift-api
+
+FROM debian:bookworm-slim
+RUN apt-get update \
+    && apt-get install --no-install-recommends --yes libstdc++6 \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=build /tradeswift-api /usr/local/bin/tradeswift-api
+USER 65532:65532
+EXPOSE 8001
+ENV PORT=8001
+ENTRYPOINT ["/usr/local/bin/tradeswift-api"]

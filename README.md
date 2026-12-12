@@ -1,87 +1,79 @@
-# tradeswift — C++ rewrite
+# TradeSwift C++ rewrite
 
-> **Work in progress:** the original Python source has been removed from this
-> branch, and the C++ rewrite is not implemented yet. This branch is not
-> runnable. The description below is historical; the working reference remains
-> on the `main` branch.
+> **Partial rewrite — initial batch only.** This C++ service currently implements
+> `GET /api/health` and `GET /api/defaults`. The original options analytics,
+> most market-data calculations, routers, and other application features have
+> not been ported. Scalar Black-Scholes pricing and Greeks are implemented as
+> numerical primitives but are not exposed through the API. This does not yet
+> replace the original application or integrate its frontend.
 
-## Original application reference
+The original TradeSwift project is a study/prototyping environment for pricing
+USDBRL FX options from a **simulated** volatility surface. The data is
+illustrative, not live market data. The C++ service in this repository has no
+Python runtime or Python application dependency.
 
-Ambiente de estudo/prototipagem para precificação de opções europeias de
-câmbio **USDBRL** a partir de uma superfície de volatilidade **simulada**.
+## Implemented endpoints
 
-Arquitetura **front + back desacoplados**:
-- **Backend** — FastAPI (Python), reaproveita os modelos de `src/` e expõe REST.
-- **Frontend** — Vite + React, consome a API e renderiza com Plotly.
+| Method | Path | Response |
+|---|---|---|
+| `GET` | `/api/health` | `{"status":"ok"}` |
+| `GET` | `/api/defaults` | Original default market parameters and tenor list |
 
-[WARN] Todos os dados são fictícios. Não é fonte de preços de mercado.
+Other paths are intentionally not implemented in this batch.
 
-## Telas (abas do frontend)
+The service matches the original CORS behavior for the two configured
+development origins (`http://localhost:5173` and `http://127.0.0.1:5173`),
+including preflight responses. GET requests to an implemented path with a
+trailing slash receive a 307 redirect to the slashless path, preserving the
+query string.
 
-1. **Insumos** — parâmetros de mercado (spot, juros BRL/USD) e a superfície de
-   vol implícita simulada (superfície 3D + matriz tenor×k + term structure ATM).
-2. **Interpolação (SVI / SABR)** — ajuste das duas parametrizações de smile,
-   slice a slice, com erro de ajuste (RMSE) e comparação visual.
-3. **Local Volatility (Gatheral)** — variância local de Dupire derivada da
-   superfície SVI pela fórmula de Gatheral, e preço por Monte Carlo comparado
-   ao Black-Scholes (Garman-Kohlhagen).
+To keep resource use bounded, the HTTP server uses four workers and a queue of
+up to 32 pending connections; excess connections receive HTTP 503. Request
+headers are limited to 16 KiB (a complete oversized header block receives HTTP
+400), and an incomplete header block has a two-second total deadline (HTTP
+408). The original Python server has no equivalent request-read deadline, so
+HTTP 408 is an intentional hardening behavior rather than strict response
+parity.
 
-## Estrutura
+## Build and run locally
 
-```
-backend/
-  main.py                    # API FastAPI (endpoints /api/*)
-src/
-  black_scholes.py           # Garman-Kohlhagen (FX) + vol implícita
-  market_data.py             # superfície SIMULADA
-  svi.py                     # SVI raw (Gatheral)
-  sabr.py                    # SABR (Hagan 2002)
-  local_vol.py               # vol local de Gatheral + pricer Monte Carlo
-frontend/
-  index.html
-  vite.config.js             # proxy /api -> http://127.0.0.1:8001
-  src/
-    App.jsx                  # layout + navegação por abas
-    api.js                   # cliente REST
-    components/              # Insumos / Interpolação / LocalVol / Plot / MarketControls
+Requirements: a C++17 compiler, GNU Make, Bash, and `curl` for tests.
+
+```sh
+make
+./build/tradeswift-api
 ```
 
-## Como rodar
+The service listens on `0.0.0.0:8001` by default. Set `PORT` to override it:
 
-**1) Backend** (a partir da raiz do repo):
-```powershell
-pip install -r requirements.txt
-uvicorn backend.main:app --reload --port 8001
+```sh
+PORT=8001 ./build/tradeswift-api
+curl http://127.0.0.1:8001/api/health
+curl http://127.0.0.1:8001/api/defaults
 ```
-ou duplo clique em `run-api.bat`.
 
-**2) Frontend** (em outra janela):
-```powershell
-cd frontend
-npm install
-npm run dev
+Run the focused HTTP contract tests with:
+
+```sh
+make test
 ```
-ou duplo clique em `run-frontend.bat`. Abra **http://localhost:5173**.
 
-A API tem docs interativas em **http://127.0.0.1:8001/docs**.
+## Run with Docker
 
-## Endpoints
-
-| Método | Rota                     | Descrição                                     |
-|--------|--------------------------|------------------------------------------------|
-| POST   | `/api/surface`           | superfície de vol implícita simulada           |
-| POST   | `/api/interpolation`     | ajuste SVI + SABR de um slice + superfície     |
-| POST   | `/api/localvol/surface`  | superfície de vol local (Gatheral)              |
-| POST   | `/api/localvol/price`    | preço Monte Carlo (LV) vs Black-Scholes        |
-| GET    | `/api/defaults`          | parâmetros de mercado padrão e tenores          |
-
-## Modelos
-
-- **Garman-Kohlhagen**: forward `F = S·exp((rd−rf)·T)`; preço vanilla de FX.
-- **SVI raw**: `w(k) = a + b(ρ(k−m) + √((k−m)²+σ²))`, com `w = σ²·T`, `k = ln(K/F)`.
-- **SABR**: aproximação lognormal de Hagan (β fixo; ajusta α, ρ, ν).
-- **Local Volatility (Gatheral)**: variância local de Dupire em log-moneyness
-  derivada de `w(k,T)`, e simulação de Monte Carlo do log-spot sob `σ_LV(S,t)`:
+```sh
+docker build -t tradeswift-cpp .
+docker run --rm -p 8001:8001 tradeswift-cpp
 ```
-σ_LV² = ∂T w / [ 1 − (k/w)∂k w + ¼(−¼ − 1/w + k²/w²)(∂k w)² + ½ ∂kk w ]
+
+In another terminal:
+
+```sh
+curl http://127.0.0.1:8001/api/health
+curl http://127.0.0.1:8001/api/defaults
 ```
+
+## Rewrite status
+
+This batch covers health and defaults from the original entry points and scalar
+pricing primitives. Remaining application functionality, frontend integration,
+and full differential verification are future work.
