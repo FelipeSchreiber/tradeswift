@@ -4,7 +4,7 @@
 > `GET /api/health`, `GET /api/defaults`, `POST /api/surface`,
 > `POST /api/observed-vol`, and
 > `GET /api/evaluation/schema`, `GET /api/evaluation/strategies`,
-> and `POST /api/evaluation/evaluate`.
+> `POST /api/evaluation/evaluate`, and portfolio catalog and assets endpoints.
 > The original options analytics,
 > most market-data calculations, routers, and other application features have
 > not been ported. Scalar Black-Scholes, SVI, SABR, local-volatility, and
@@ -29,6 +29,8 @@ Python runtime or Python application dependency.
 | `GET` | `/api/evaluation/strategies` | Random GBM, OU and Merton strategy objects |
 | `POST` | `/api/observed-vol` | Noisy option prices, implied vols and delta-pivot smile |
 | `POST` | `/api/evaluation/evaluate` | Validates and evaluates a strategy return series |
+| `GET` | `/api/portfolio-opt/catalog` | Portfolio metric and algorithm catalog |
+| `GET` | `/api/portfolio-opt/assets` | Seeded synthetic asset metadata and business dates |
 
 Other paths are intentionally not implemented in this batch.
 The surface endpoint currently supports non-negative seeds up to 2^64-1;
@@ -37,6 +39,13 @@ The observed-vol endpoint accepts the same market object, uses seed + 1 and
 also accepts seed -1; its largest supported seed is 2^64-2. Its implied-vol
 solver uses Brent interpolation with the original SciPy tolerances; numerical
 results can still differ for ill-conditioned inputs.
+
+Portfolio assets accept integer query parameters `seed` (default 7),
+`n_assets` (default 30), and `n` (default 756). Seeds must fit unsigned 64-bit;
+`n_assets` is limited to 500, `n` to 10,000, and their product to 1,000,000.
+Negative values, oversized seeds or dimensions, and empty return series for
+nonempty assets return HTTP 500. These resource limits intentionally differ
+from the original; floating-point results are close but not bit-identical.
 
 The strategies endpoint accepts `pontos` (60–5040, default 3780), `mu`
 (-2–2, default 0.12), and `sigma` (greater than 0 through 5, default 0.18).
@@ -120,6 +129,7 @@ against a running original backend over HTTP:
 REFERENCE_URL=http://127.0.0.1:8002 node tests/evaluation_contract.js ./build/tradeswift-api
 REFERENCE_URL=http://127.0.0.1:8002 node tests/surface_contract.js ./build/tradeswift-api
 REFERENCE_URL=http://127.0.0.1:8002 node tests/strategies_contract.js ./build/tradeswift-api
+REFERENCE_URL=http://127.0.0.1:8002 node tests/portfolio_contract.js ./build/tradeswift-api
 ```
 
 The source's Pydantic and NumPy/SciPy behavior has many edge cases. Exotic date
@@ -149,5 +159,7 @@ curl http://127.0.0.1:8001/api/defaults
 ## Rewrite status
 
 This batch covers health, defaults, surface, observed volatility, strategy
-evaluation, and the numerical primitives described above. Remaining application functionality, frontend
-integration, and full differential verification are future work.
+evaluation, portfolio catalog and simulated assets, and the numerical
+primitives described above. Portfolio optimization itself, other application
+functionality, frontend integration, and full differential verification are
+future work.
