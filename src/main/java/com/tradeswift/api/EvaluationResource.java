@@ -177,7 +177,7 @@ public class EvaluationResource {
         }
     }
 
-    private static Double number(JsonNode node, List<Object> location, List<Map<String, Object>> errors, boolean validateReturn) {
+    static Double number(JsonNode node, List<Object> location, List<Map<String, Object>> errors, boolean validateReturn) {
         double result;
         try {
             if (node.isBoolean()) result = node.asBoolean() ? 1 : 0;
@@ -266,7 +266,7 @@ public class EvaluationResource {
         return null;
     }
 
-    private static void error(List<Map<String, Object>> errors, String type, List<Object> loc, String message, Object input, Object ctx) {
+    static void error(List<Map<String, Object>> errors, String type, List<Object> loc, String message, Object input, Object ctx) {
         Map<String, Object> e = new LinkedHashMap<>();
         e.put("type", type);
         e.put("loc", loc);

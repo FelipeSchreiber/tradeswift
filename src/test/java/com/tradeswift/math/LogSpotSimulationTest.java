@@ -9,6 +9,24 @@ import org.junit.jupiter.api.Test;
 
 class LogSpotSimulationTest {
     @Test
+    void seededPathsMatchOriginalNumpySimulation() {
+        double[][] expected = {
+            {1.6863989535702288, 1.6863989535702288, 1.6863989535702288},
+            {1.7171123322805397, 1.607317940207108, 1.7535063704564717},
+            {1.7997424531213413, 1.4538499174598876, 1.6530171922790815},
+            {1.8160139116637257, 1.4338621512539953, 1.657478716846627}
+        };
+        var result = LogSpotSimulation.evolveSeeded(5.4, .105, .05, .5, 3, 3, 42,
+                true, (spot, time) -> .2);
+        for (int i = 0; i < expected.length; i++) assertArrayEquals(expected[i], result.paths()[i], 1e-14);
+        assertArrayEquals(expected[3], result.terminal(), 1e-14);
+        var terminalOnly = LogSpotSimulation.evolveSeeded(5.4, .105, .05, .5, 3, 3, 42,
+                false, (spot, time) -> .2);
+        assertNull(terminalOnly.paths());
+        assertArrayEquals(expected[3], terminalOnly.terminal(), 1e-14);
+    }
+
+    @Test
     void suppliedDrawsMatchOriginalLocalVolatilityPaths() {
         var shortSvi = new VolatilityModels.SviParams(.01, .12, -.3, 0, .1);
         var midSvi = new VolatilityModels.SviParams(.025, .15, -.2, .01, .12);

@@ -1,14 +1,16 @@
 # TradeSwift — Java rewrite (initial batch)
 
 This is a **partial** Java 21 / Quarkus rewrite. `GET /api/health`,
-`GET /api/defaults`, and `POST /api/evaluation/evaluate` are implemented.
-Scalar Black-Scholes, SVI, SABR, local-volatility, and supplied-draw simulation
-primitives are not exposed through the API. Seeded NumPy-compatible random
-generation and calibration remain unimplemented. Other API routes, calculations,
+`GET /api/defaults`, `POST /api/surface`, and `POST /api/evaluation/evaluate`
+are implemented. Scalar Black-Scholes, SVI, SABR, local-volatility and seeded
+simulation primitives are not exposed through the API. The PCG64 normal sampler
+is used for synthetic market surfaces and seeded simulation primitives;
+calibration remains unimplemented. Other API routes, calculations,
 and integrations are not implemented; the
 existing frontend cannot yet work as a complete application. The original
 implementation remains on `main`.
 No Python runtime is required for this Java service.
+NumPy random-algorithm attribution is in `third_party/numpy-random-LICENSE`.
 For these routes, trailing slashes redirect and CORS permits the original
 frontend origins `http://localhost:5173` and `http://127.0.0.1:5173`.
 
@@ -39,6 +41,9 @@ docker run --rm -p 8001:8001 tradeswift-java
 ```
 
 The market defaults are simulated inputs, not live market data.
+`POST /api/surface` accepts the market fields returned by `/api/defaults`
+and generates the original synthetic volatility surface. Unusual JSON parsing
+and validation diagnostics may differ from the original service.
 
 ## Strategy evaluation
 

@@ -3,3 +3,6 @@
 target/*
 !target/quarkus-app/
 !target/quarkus-app/**
+!third_party/
+third_party/*
+!third_party/numpy-random-LICENSE

@@ -104,7 +104,7 @@ class EvaluationResourceTest {
         else compare(fixture.get("body"), JSON.readTree(response.asString()), name);
     }
 
-    private static void compare(JsonNode expected, JsonNode actual, String path) {
+    static void compare(JsonNode expected, JsonNode actual, String path) {
         if (expected.isNumber()) {
             assertTrue(actual.isNumber(), path + " expected numeric, got " + actual);
             double e = expected.doubleValue(), a = actual.doubleValue();

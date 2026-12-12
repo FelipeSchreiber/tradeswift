@@ -115,7 +115,7 @@ class ReferenceEndpointsTest {
 
     @Test
     void unimplementedApiRouteIsAbsent() {
-        given().when().post("/api/surface").then().statusCode(404);
+        given().when().post("/api/price").then().statusCode(404);
     }
 
     private Response preflight(String origin, String method, String headers) {
