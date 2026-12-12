@@ -1,4 +1,11 @@
-# tradeswift — Sandbox de Opções USDBRL
+# tradeswift — C++ rewrite
+
+> **Work in progress:** the original Python source has been removed from this
+> branch, and the C++ rewrite is not implemented yet. This branch is not
+> runnable. The description below is historical; the working reference remains
+> on the `main` branch.
+
+## Original application reference
 
 Ambiente de estudo/prototipagem para precificação de opções europeias de
 câmbio **USDBRL** a partir de uma superfície de volatilidade **simulada**.
