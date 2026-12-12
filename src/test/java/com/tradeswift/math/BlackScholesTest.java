@@ -55,7 +55,7 @@ class BlackScholesTest {
                     finiteIv++;
                     double difference = Math.abs(expectedIv.asDouble() - implied);
                     maxIvError = Math.max(maxIvError, difference);
-                    if (!Double.isFinite(implied) || difference > 1e-8) {
+                    if (!Double.isFinite(implied) || difference > 1e-10) {
                         errors.append("case ").append(i).append(" IV: expected ").append(expectedIv.asDouble())
                                 .append(", actual ").append(implied).append('\n');
                     }

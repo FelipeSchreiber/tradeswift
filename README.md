@@ -1,8 +1,9 @@
 # TradeSwift — Java rewrite (initial batch)
 
 This is a **partial** Java 21 / Quarkus rewrite. `GET /api/health`,
-`GET /api/defaults`, `POST /api/surface`, and `POST /api/evaluation/evaluate`
-are implemented. Scalar Black-Scholes, SVI, SABR, local-volatility and seeded
+`GET /api/defaults`, `POST /api/surface`, `POST /api/observed-vol`, and
+`POST /api/evaluation/evaluate` are implemented. Scalar Black-Scholes, SVI,
+SABR, local-volatility and seeded
 simulation primitives are not exposed through the API. The PCG64 normal sampler
 is used for synthetic market surfaces and seeded simulation primitives;
 calibration remains unimplemented. Other API routes, calculations,
@@ -44,6 +45,8 @@ The market defaults are simulated inputs, not live market data.
 `POST /api/surface` accepts the market fields returned by `/api/defaults`
 and generates the original synthetic volatility surface. Unusual JSON parsing
 and validation diagnostics may differ from the original service.
+`POST /api/observed-vol` accepts the same market fields and derives implied
+volatilities and delta smile pivots from simulated noisy option prices.
 
 ## Strategy evaluation
 

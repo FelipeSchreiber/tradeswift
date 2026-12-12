@@ -13,7 +13,7 @@ public final class MarketSurface {
     }
     public record Point(String tenor, double time, double forward, double logMoneyness,
             double strike, double impliedVolatility) {}
-    private record Tenor(String name, double time) {}
+    public record Tenor(String name, double time) {}
 
     private static final List<Tenor> TENORS = List.of(
             new Tenor("1W", 1.0 / 52), new Tenor("2W", 2.0 / 52),
@@ -26,6 +26,10 @@ public final class MarketSurface {
             new Tenor("15Y", 15), new Tenor("20Y", 20));
 
     private MarketSurface() {}
+
+    public static List<Tenor> tenors() {
+        return TENORS;
+    }
 
     public static List<Point> generate(Parameters parameters) {
         if (!Double.isFinite(parameters.spot()) || !Double.isFinite(parameters.domesticRate())

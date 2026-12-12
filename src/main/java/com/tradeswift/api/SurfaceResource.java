@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.TextNode;
 import com.tradeswift.math.MarketSurface;
+import com.tradeswift.math.ObservedVolatility;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.POST;
@@ -23,7 +24,7 @@ import java.util.List;
 import java.util.Map;
 import org.jboss.logging.Logger;
 
-@Path("/api/surface")
+@Path("/api")
 @Consumes(MediaType.WILDCARD)
 @Produces(MediaType.APPLICATION_JSON)
 public class SurfaceResource {
@@ -32,7 +33,18 @@ public class SurfaceResource {
     @Context HttpHeaders headers;
 
     @POST
+    @Path("/surface")
     public Response surface(String raw) {
+        return generate(raw, false);
+    }
+
+    @POST
+    @Path("/observed-vol")
+    public Response observedVol(String raw) {
+        return generate(raw, true);
+    }
+
+    private Response generate(String raw, boolean observed) {
         List<Map<String, Object>> errors = new ArrayList<>();
         JsonNode body = null;
         if (raw != null && !raw.isEmpty()) {
@@ -66,7 +78,7 @@ public class SurfaceResource {
             if (errors.isEmpty()) {
                 try {
                     var parameters = new MarketSurface.Parameters(spot, rd, rf, seed, noise);
-                    return Response.ok(response(parameters)).build();
+                    return Response.ok(observed ? ObservedVolatility.generate(parameters) : response(parameters)).build();
                 } catch (IllegalArgumentException | ArithmeticException e) {
                     LOG.error("Market surface generation failed", e);
                     return Response.serverError().type(MediaType.TEXT_PLAIN_TYPE).entity("Internal Server Error").build();

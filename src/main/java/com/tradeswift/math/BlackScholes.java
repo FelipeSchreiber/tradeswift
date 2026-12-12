@@ -89,7 +89,7 @@ public final class BlackScholes {
     /**
      * Finds implied volatility on [1e-4, 5], returning NaN for the original
      * near-intrinsic rejection, non-bracketing prices, or non-finite evaluations.
-     * Bisection uses the source solver's 1e-8 absolute volatility tolerance.
+     * Brent interpolation uses the source solver's 1e-8 absolute volatility tolerance.
      */
     public static double impliedVol(double marketPrice, double spot, double strike, double time,
                                     double domesticRate, double foreignRate) {
@@ -102,27 +102,57 @@ public final class BlackScholes {
         if (marketPrice <= intrinsic + 1e-12) {
             return Double.NaN;
         }
-        double low = 1e-4;
-        double high = 5.0;
-        double fLow = price(spot, strike, time, domesticRate, foreignRate, low, option) - marketPrice;
-        double fHigh = price(spot, strike, time, domesticRate, foreignRate, high, option) - marketPrice;
-        if (!Double.isFinite(fLow) || !Double.isFinite(fHigh)) {
-            return Double.NaN;
-        }
-        if (fLow == 0) return low;
-        if (fHigh == 0) return high;
-        if (Math.copySign(1.0, fLow) == Math.copySign(1.0, fHigh)) return Double.NaN;
+        double previous = 1e-4, current = 5.0, bracket = previous;
+        double fPrevious = price(spot, strike, time, domesticRate, foreignRate, previous, option) - marketPrice;
+        double fCurrent = price(spot, strike, time, domesticRate, foreignRate, current, option) - marketPrice;
+        if (!Double.isFinite(fPrevious) || !Double.isFinite(fCurrent)) return Double.NaN;
+        if (fPrevious == 0) return previous;
+        if (fCurrent == 0) return current;
+        if (Math.copySign(1.0, fPrevious) == Math.copySign(1.0, fCurrent)) return Double.NaN;
+        double fBracket = fPrevious;
+        double previousStep = current - previous, step = previousStep;
         for (int i = 0; i < 200; i++) {
-            double mid = low + (high - low) / 2;
-            double fMid = price(spot, strike, time, domesticRate, foreignRate, mid, option) - marketPrice;
-            if (!Double.isFinite(fMid)) return Double.NaN;
-            if (fMid == 0 || (high - low) <= 1e-8) return mid;
-            if (Math.copySign(1.0, fMid) == Math.copySign(1.0, fLow)) {
-                low = mid;
-                fLow = fMid;
-            } else {
-                high = mid;
+            if (fPrevious != 0 && fCurrent != 0
+                    && Math.copySign(1.0, fPrevious) != Math.copySign(1.0, fCurrent)) {
+                bracket = previous;
+                fBracket = fPrevious;
+                previousStep = step = current - previous;
             }
+            if (Math.abs(fBracket) < Math.abs(fCurrent)) {
+                previous = current;
+                current = bracket;
+                bracket = previous;
+                fPrevious = fCurrent;
+                fCurrent = fBracket;
+                fBracket = fPrevious;
+            }
+            double tolerance = (1e-8 + 4 * Math.ulp(1.0) * Math.abs(current)) / 2;
+            double bisect = (bracket - current) / 2;
+            if (fCurrent == 0 || Math.abs(bisect) < tolerance) return current;
+            if (Math.abs(previousStep) > tolerance && Math.abs(fCurrent) < Math.abs(fPrevious)) {
+                double candidate;
+                if (previous == bracket) {
+                    candidate = -fCurrent * (current - previous) / (fCurrent - fPrevious);
+                } else {
+                    double firstSlope = (fPrevious - fCurrent) / (previous - current);
+                    double secondSlope = (fBracket - fCurrent) / (bracket - current);
+                    candidate = -fCurrent * (fBracket * secondSlope - fPrevious * firstSlope)
+                            / (secondSlope * firstSlope * (fBracket - fPrevious));
+                }
+                if (2 * Math.abs(candidate) < Math.min(Math.abs(previousStep), 3 * Math.abs(bisect) - tolerance)) {
+                    previousStep = step;
+                    step = candidate;
+                } else {
+                    previousStep = step = bisect;
+                }
+            } else {
+                previousStep = step = bisect;
+            }
+            previous = current;
+            fPrevious = fCurrent;
+            current += Math.abs(step) > tolerance ? step : Math.copySign(tolerance, bisect);
+            fCurrent = price(spot, strike, time, domesticRate, foreignRate, current, option) - marketPrice;
+            if (!Double.isFinite(fCurrent)) return Double.NaN;
         }
         return Double.NaN;
     }
