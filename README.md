@@ -3,11 +3,11 @@
 > **Partial rewrite — initial batch only.** This C++ service currently implements
 > `GET /api/health`, `GET /api/defaults`, `POST /api/surface`,
 > `POST /api/observed-vol`, and
-> `POST /api/evaluation/evaluate`.
+> `GET /api/evaluation/schema`, `POST /api/evaluation/evaluate`.
 > The original options analytics,
 > most market-data calculations, routers, and other application features have
 > not been ported. Scalar Black-Scholes, SVI, SABR, local-volatility, and
-> seeded simulation primitives are not yet exposed through the API. PCG64
+> seeded simulation and smile interpolation primitives are not yet exposed through the API. PCG64
 > normal sampling supports the synthetic surface endpoint, but
 > calibration remains unimplemented.
 > This does not yet replace the original application or integrate its frontend.
@@ -24,6 +24,7 @@ Python runtime or Python application dependency.
 | `GET` | `/api/health` | `{"status":"ok"}` |
 | `GET` | `/api/defaults` | Original default market parameters and tenor list |
 | `POST` | `/api/surface` | Synthetic market volatility surface |
+| `GET` | `/api/evaluation/schema` | Strategy input JSON schema |
 | `POST` | `/api/observed-vol` | Noisy option prices, implied vols and delta-pivot smile |
 | `POST` | `/api/evaluation/evaluate` | Validates and evaluates a strategy return series |
 
@@ -59,6 +60,18 @@ send a single Content-Length. These bounds are intentional differences from
 the original server.
 
 ## Build and run locally
+
+`cpp/smile_interpolation.hpp` provides a `Smile` callable for `linear`,
+`spline`, and `poly`. Linear interpolation uses flat endpoint extrapolation;
+the natural cubic spline extrapolates its endpoint polynomials; `poly` fits
+one quadratic by least squares and exposes `c2`, `c1`, `c0` via `params()`.
+These primitives are internal and are **not API-exposed**; `svi`, `sabr`,
+and unknown method names explicitly throw. Inputs must be finite and equally
+sized; linear requires at least one strictly increasing knot, spline at least
+two, and polynomial fitting at least three points with full quadratic rank.
+Unlike NumPy's warning-based rank-deficient polynomial fit and its permissive
+linear inputs, these malformed inputs are rejected. Extreme or ill-conditioned
+data may differ numerically from NumPy/SciPy.
 
 Requirements: a C++17 compiler, GNU Make, Bash, Node.js (18+), and `curl` for
 tests. The pinned nlohmann/json 3.11.3 header and its MIT license are vendored
@@ -98,6 +111,9 @@ The source's Pydantic and NumPy/SciPy behavior has many edge cases. Exotic date
 and malformed JSON diagnostic variants, non-standard NaN/Infinity JSON, and
 extreme or numerically ill-conditioned input are not exhaustively equivalent.
 The captured cases are not evidence of full application parity.
+The interpolation test additionally uses 25 fixture cases verified against
+NumPy `interp`/`polyfit` and SciPy `CubicSpline(bc_type="natural")`, including
+interior and extrapolated queries.
 
 ## Run with Docker
 
@@ -115,6 +131,6 @@ curl http://127.0.0.1:8001/api/defaults
 
 ## Rewrite status
 
-This batch covers health, defaults, surface, strategy evaluation, and the numerical
-primitives described above. Remaining application functionality, frontend
+This batch covers health, defaults, surface, observed volatility, strategy
+evaluation, and the numerical primitives described above. Remaining application functionality, frontend
 integration, and full differential verification are future work.

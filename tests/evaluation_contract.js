@@ -91,6 +91,21 @@ async function main() {
       await new Promise(r=>setTimeout(r,100));
     }
     assert.ok(ready, 'server failed to start');
+    const schema = await fetch(target+'/api/evaluation/schema');
+    assert.equal(schema.status, 200);
+    const schemaBody = await schema.json();
+    assert.equal(schemaBody.title, 'StrategyObject');
+    assert.equal(schemaBody.properties.returns.minItems, 2);
+    if (process.env.REFERENCE_URL) {
+      const original = await fetch(process.env.REFERENCE_URL+'/api/evaluation/schema');
+      compare(schemaBody, await original.json(), 'strategy schema');
+    }
+    const wrongSchemaMethod = await fetch(target+'/api/evaluation/schema', {method:'POST'});
+    assert.equal(wrongSchemaMethod.status, 405);
+    assert.equal(wrongSchemaMethod.headers.get('allow'), 'GET');
+    const schemaRedirect = await fetch(target+'/api/evaluation/schema/?x=1', {redirect:'manual'});
+    assert.equal(schemaRedirect.status, 307);
+    assert.ok(schemaRedirect.headers.get('location').endsWith('/api/evaluation/schema?x=1'));
     for (const [name,input] of Object.entries(samples)) {
       const actual = await request(target,input);
       compare(actual, expected[name], name);

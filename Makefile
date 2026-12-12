@@ -8,8 +8,9 @@ LOCAL_VOL_TEST := $(BUILD_DIR)/local-vol-surface-test
 SIMULATION_TEST := $(BUILD_DIR)/log-spot-simulation-test
 RANDOM_TEST := $(BUILD_DIR)/numpy-random-test
 MARKET_TEST := $(BUILD_DIR)/market-surface-test
-MATH_SOURCES := cpp/black_scholes.cpp cpp/volatility_models.cpp cpp/local_vol_surface.cpp cpp/log_spot_simulation.cpp cpp/numpy_random.cpp cpp/market_surface.cpp
-MATH_HEADERS := cpp/black_scholes.hpp cpp/volatility_models.hpp cpp/local_vol_surface.hpp cpp/log_spot_simulation.hpp cpp/numpy_random.hpp cpp/market_surface.hpp
+INTERPOLATION_TEST := $(BUILD_DIR)/smile-interpolation-test
+MATH_SOURCES := cpp/black_scholes.cpp cpp/volatility_models.cpp cpp/local_vol_surface.cpp cpp/log_spot_simulation.cpp cpp/numpy_random.cpp cpp/market_surface.cpp cpp/smile_interpolation.cpp
+MATH_HEADERS := cpp/black_scholes.hpp cpp/volatility_models.hpp cpp/local_vol_surface.hpp cpp/log_spot_simulation.hpp cpp/numpy_random.hpp cpp/market_surface.hpp cpp/smile_interpolation.hpp
 
 .PHONY: all test clean
 
@@ -43,7 +44,11 @@ $(MARKET_TEST): tests/market_surface_test.cpp $(MATH_SOURCES) $(MATH_HEADERS)
 	mkdir -p $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) tests/market_surface_test.cpp $(MATH_SOURCES) -o $@
 
-test: $(SERVER) $(PRICING_TEST) $(VOLATILITY_TEST) $(LOCAL_VOL_TEST) $(SIMULATION_TEST) $(RANDOM_TEST) $(MARKET_TEST)
+$(INTERPOLATION_TEST): tests/smile_interpolation_test.cpp tests/fixtures/interpolation-reference.json cpp/smile_interpolation.cpp cpp/smile_interpolation.hpp third_party/nlohmann/json.hpp
+	mkdir -p $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) tests/smile_interpolation_test.cpp cpp/smile_interpolation.cpp -o $@
+
+test: $(SERVER) $(PRICING_TEST) $(VOLATILITY_TEST) $(LOCAL_VOL_TEST) $(SIMULATION_TEST) $(RANDOM_TEST) $(MARKET_TEST) $(INTERPOLATION_TEST)
 	bash tests/http_contract.sh "$(abspath $(SERVER))"
 	$(PRICING_TEST)
 	$(VOLATILITY_TEST)
@@ -51,6 +56,7 @@ test: $(SERVER) $(PRICING_TEST) $(VOLATILITY_TEST) $(LOCAL_VOL_TEST) $(SIMULATIO
 	$(SIMULATION_TEST)
 	$(RANDOM_TEST)
 	$(MARKET_TEST)
+	$(INTERPOLATION_TEST)
 	node tests/evaluation_contract.js "$(abspath $(SERVER))"
 	node tests/surface_contract.js "$(abspath $(SERVER))"
 
