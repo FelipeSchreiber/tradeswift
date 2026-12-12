@@ -4,7 +4,8 @@ This is a **partial** Java 21 / Quarkus rewrite. `GET /api/health`,
 `GET /api/defaults`, `POST /api/surface`, `POST /api/observed-vol`, and
 `GET /api/evaluation/schema`, `GET /api/evaluation/strategies`, and
 `POST /api/evaluation/evaluate`, `GET /api/portfolio-opt/catalog`, and
-`GET /api/portfolio-opt/assets` are implemented. Portfolio optimization itself
+`GET /api/portfolio-opt/assets`, `GET /api/evaluation/cvm-funds` and
+`GET /api/evaluation/cvm-fund` are implemented. Portfolio optimization itself
 is not implemented.
 Scalar Black-Scholes, SVI,
 SABR, local-volatility and seeded
@@ -58,6 +59,13 @@ volatilities and delta smile pivots from simulated noisy option prices.
 `GET /api/evaluation/strategies` generates GBM, Ornstein-Uhlenbeck, and Merton
 sample strategies, optionally configured with `pontos`, `mu`, and `sigma`.
 The generated samples are random, as in the original service.
+
+The CVM endpoints load `cdi_quant_feeder_funds.csv` from the same three
+repository-relative locations as the original; the Docker image includes the
+copy under `data/processors/funds`. Data is cached after loading. Results are
+sorted by descending observation count; funds tied on count use CNPJ order,
+which can differ from NumPy's unstable tie ordering and therefore affect
+which tied funds appear when `limit` cuts through a tie.
 
 `POST /api/evaluation/evaluate` accepts an object with string `id`, `name`,
 and `model`, optional `description` and numeric `params`, and at least two

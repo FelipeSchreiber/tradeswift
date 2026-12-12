@@ -6,3 +6,10 @@ target/*
 !third_party/
 third_party/*
 !third_party/numpy-random-LICENSE
+!data/
+data/*
+!data/processors/
+data/processors/*
+!data/processors/funds/
+data/processors/funds/*
+!data/processors/funds/cdi_quant_feeder_funds.csv
