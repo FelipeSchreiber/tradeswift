@@ -16,6 +16,22 @@ class EvaluationResourceTest {
     private static final ObjectMapper JSON = new ObjectMapper();
 
     @Test
+    void exposesStrategySchemaAndRouting() throws Exception {
+        Response response = given().get("/api/evaluation/schema");
+        assertEquals(200, response.statusCode());
+        JsonNode schema = JSON.readTree(response.asString());
+        assertEquals("StrategyObject", schema.path("title").asText());
+        assertEquals(2, schema.at("/properties/returns/minItems").asInt());
+        assertEquals("number", schema.at("/$defs/ReturnPoint/properties/return/type").asText());
+        Response method = given().post("/api/evaluation/schema");
+        assertEquals(405, method.statusCode());
+        assertEquals("GET", method.header("Allow"));
+        Response redirect = given().redirects().follow(false).get("/api/evaluation/schema/?x=1");
+        assertEquals(307, redirect.statusCode());
+        assertTrue(redirect.header("Location").endsWith("/api/evaluation/schema?x=1"));
+    }
+
+    @Test
     void originalCapturedFixtures() throws Exception {
         for (String name : List.of("valid", "missing-model", "single-point", "minus-one", "duplicate-date", "extra-field")) {
             check(read("evaluation-" + name + ".json"), name);

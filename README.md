@@ -2,7 +2,8 @@
 
 This is a **partial** Java 21 / Quarkus rewrite. `GET /api/health`,
 `GET /api/defaults`, `POST /api/surface`, `POST /api/observed-vol`, and
-`POST /api/evaluation/evaluate` are implemented. Scalar Black-Scholes, SVI,
+`GET /api/evaluation/schema` and `POST /api/evaluation/evaluate` are implemented.
+Scalar Black-Scholes, SVI,
 SABR, local-volatility and seeded
 simulation primitives are not exposed through the API. The PCG64 normal sampler
 is used for synthetic market surfaces and seeded simulation primitives;

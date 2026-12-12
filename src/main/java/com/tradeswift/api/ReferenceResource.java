@@ -1,7 +1,10 @@
 package com.tradeswift.api;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.annotation.Priority;
+import jakarta.inject.Inject;
 import jakarta.ws.rs.Priorities;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
@@ -16,6 +19,8 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.ext.Provider;
 import java.net.URI;
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -25,6 +30,8 @@ import lombok.Value;
 @Path("/api")
 @Produces(MediaType.APPLICATION_JSON)
 public class ReferenceResource {
+    @Inject ObjectMapper mapper;
+
     @GET
     @Path("/health")
     public Map<String, String> health() {
@@ -37,6 +44,15 @@ public class ReferenceResource {
         return new Defaults(new Market(5.4, 0.105, 0.05, 42, 15.0),
                 List.of("1W", "2W", "1M", "2M", "3M", "6M", "9M", "1Y", "15M",
                         "18M", "2Y", "3Y", "4Y", "5Y", "7Y", "10Y", "15Y", "20Y"));
+    }
+
+    @GET
+    @Path("/evaluation/schema")
+    public JsonNode strategySchema() throws IOException {
+        try (InputStream input = ReferenceResource.class.getResourceAsStream("/strategy-schema.json")) {
+            if (input == null) throw new IllegalStateException("strategy schema resource is missing");
+            return mapper.readTree(input);
+        }
     }
 
     @Provider
@@ -89,14 +105,15 @@ public class ReferenceResource {
             String path = request.getUriInfo().getRequestUri().getRawPath();
             if ("/api/health/".equals(path) || "/api/defaults/".equals(path)
                     || "/api/evaluation/evaluate/".equals(path) || "/api/surface/".equals(path)
-                    || "/api/observed-vol/".equals(path)) {
+                    || "/api/observed-vol/".equals(path) || "/api/evaluation/schema/".equals(path)) {
                 String url = request.getUriInfo().getRequestUri().toASCIIString();
                 int query = url.indexOf('?');
                 int slash = (query < 0 ? url.length() : query) - 1;
                 request.abortWith(Response.status(307)
                         .location(URI.create(url.substring(0, slash) + url.substring(slash + 1)))
                         .build());
-            } else if ((("/api/health".equals(path) || "/api/defaults".equals(path))
+            } else if ((("/api/health".equals(path) || "/api/defaults".equals(path)
+                    || "/api/evaluation/schema".equals(path))
                     && !"GET".equals(request.getMethod()))
                     || (("/api/evaluation/evaluate".equals(path) || "/api/surface".equals(path)
                             || "/api/observed-vol".equals(path))
