@@ -6,7 +6,8 @@ This is a **partial** Java 21 / Quarkus rewrite. `GET /api/health`,
 SABR, local-volatility and seeded
 simulation primitives are not exposed through the API. The PCG64 normal sampler
 is used for synthetic market surfaces and seeded simulation primitives;
-calibration remains unimplemented. Other API routes, calculations,
+linear, natural-cubic-spline, and quadratic smile interpolation primitives are
+available internally, but SVI/SABR calibration remains unimplemented. Other API routes, calculations,
 and integrations are not implemented; the
 existing frontend cannot yet work as a complete application. The original
 implementation remains on `main`.
