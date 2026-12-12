@@ -2,7 +2,8 @@
 
 This is a **partial** Java 21 / Quarkus rewrite. `GET /api/health`,
 `GET /api/defaults`, `POST /api/surface`, `POST /api/observed-vol`, and
-`GET /api/evaluation/schema` and `POST /api/evaluation/evaluate` are implemented.
+`GET /api/evaluation/schema`, `GET /api/evaluation/strategies`, and
+`POST /api/evaluation/evaluate` are implemented.
 Scalar Black-Scholes, SVI,
 SABR, local-volatility and seeded
 simulation primitives are not exposed through the API. The PCG64 normal sampler
@@ -51,6 +52,10 @@ and validation diagnostics may differ from the original service.
 volatilities and delta smile pivots from simulated noisy option prices.
 
 ## Strategy evaluation
+
+`GET /api/evaluation/strategies` generates GBM, Ornstein-Uhlenbeck, and Merton
+sample strategies, optionally configured with `pontos`, `mu`, and `sigma`.
+The generated samples are random, as in the original service.
 
 `POST /api/evaluation/evaluate` accepts an object with string `id`, `name`,
 and `model`, optional `description` and numeric `params`, and at least two
