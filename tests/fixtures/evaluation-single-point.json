@@ -1,0 +1,39 @@
+{
+  "method": "POST",
+  "path": "/api/evaluation/evaluate",
+  "input": {
+    "id": "x",
+    "name": "Minha",
+    "model": "Manual",
+    "returns": [
+      {
+        "date": "2024-12-27",
+        "return": 0.01
+      }
+    ]
+  },
+  "status": 422,
+  "body": {
+    "detail": [
+      {
+        "type": "too_short",
+        "loc": [
+          "body",
+          "returns"
+        ],
+        "msg": "List should have at least 2 items after validation, not 1",
+        "input": [
+          {
+            "date": "2024-12-27",
+            "return": 0.01
+          }
+        ],
+        "ctx": {
+          "field_type": "List",
+          "min_length": 2,
+          "actual_length": 1
+        }
+      }
+    ]
+  }
+}

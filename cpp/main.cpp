@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cerrno>
+#include <charconv>
 #include <chrono>
 #include <condition_variable>
 #include <csignal>
@@ -20,6 +21,8 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
+#include "evaluation.hpp"
+
 namespace {
 
 using Clock = std::chrono::steady_clock;
@@ -38,6 +41,7 @@ constexpr std::string_view kRequestTimeout =
 constexpr std::string_view kServiceUnavailable =
     R"({"detail":"Service Unavailable"})";
 constexpr std::size_t kMaxHeaderBytes = 16 * 1024;
+constexpr std::size_t kMaxBodyBytes = 4 * 1024 * 1024;
 constexpr std::chrono::seconds kRequestReadTimeout{2};
 constexpr std::chrono::seconds kResponseWriteTimeout{2};
 constexpr std::size_t kWorkerCount = 4;
@@ -79,6 +83,7 @@ struct Request {
   std::string target;
   std::string version;
   std::vector<Header> headers;
+  std::string body;
 
   bool has_header(std::string_view name) const {
     return std::any_of(headers.begin(), headers.end(),
@@ -280,6 +285,40 @@ ReadResult read_request(int socket, std::string& raw,
   }
 }
 
+ReadResult read_body(int socket, Request& request, const std::string& raw,
+                     Clock::time_point deadline) {
+  std::size_t length = 0;
+  unsigned lengths = 0;
+  for (const auto& [name, value] : request.headers) {
+    if (name == "transfer-encoding") return ReadResult::bad_request;
+    if (name != "content-length") continue;
+    if (++lengths != 1 || value.empty()) return ReadResult::bad_request;
+    const auto parsed = std::from_chars(value.data(), value.data() + value.size(), length);
+    if (parsed.ec != std::errc{} || parsed.ptr != value.data() + value.size())
+      return ReadResult::bad_request;
+  }
+  if (length > kMaxBodyBytes) return ReadResult::too_large;
+  auto start = raw.find("\r\n\r\n") + 4;
+  request.body = raw.substr(start, length);
+  while (request.body.size() < length) {
+    const int wait_ms = milliseconds_until(deadline);
+    if (!wait_ms) return ReadResult::timeout;
+    pollfd descriptor{socket, POLLIN, 0};
+    int ready = poll(&descriptor, 1, wait_ms);
+    if (!ready) return ReadResult::timeout;
+    if (ready < 0) {
+      if (errno == EINTR) continue;
+      return ReadResult::bad_request;
+    }
+    char buffer[8192];
+    auto count = recv(socket, buffer, std::min(sizeof(buffer), length - request.body.size()), 0);
+    if (count < 0 && (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK)) continue;
+    if (count <= 0) return ReadResult::bad_request;
+    request.body.append(buffer, static_cast<std::size_t>(count));
+  }
+  return ReadResult::complete;
+}
+
 bool wait_writable(int socket, Clock::time_point deadline) {
   while (true) {
     const int wait_ms = milliseconds_until(deadline);
@@ -419,12 +458,12 @@ Response route_request(const Request& request, unsigned short port) {
           : std::string_view(request.target).substr(query_start);
 
   Response response;
-  if (path == "/api/health/" || path == "/api/defaults/") {
+  if (path == "/api/health/" || path == "/api/defaults/" ||
+      path == "/api/evaluation/evaluate/") {
     const auto host = request.header("host");
     const std::string fallback_host =
         "127.0.0.1:" + std::to_string(port);
-    const std::string_view redirect_path =
-        path == "/api/health/" ? "/api/health" : "/api/defaults";
+    const std::string_view redirect_path = path.substr(0, path.size() - 1);
     response = {307,
                 "Temporary Redirect",
                 "",
@@ -438,6 +477,19 @@ Response route_request(const Request& request, unsigned short port) {
     response = json_response(200, "OK", kHealth);
   } else if (request.method == "GET" && path == "/api/defaults") {
     response = json_response(200, "OK", kDefaults);
+  } else if (request.method == "POST" && path == "/api/evaluation/evaluate") {
+    const auto content_type = lowercase(trim(request.header("content-type").substr(
+        0, request.header("content-type").find(';'))));
+    const bool json_input = content_type.empty() || content_type == "application/json" ||
+        (content_type.rfind("application/", 0) == 0 &&
+         content_type.size() >= 5 && content_type.compare(content_type.size()-5, 5, "+json") == 0);
+    const auto result = tradeswift::evaluate(request.body, json_input);
+    response = {result.status, result.status == 200 ? "OK" :
+        result.status == 422 ? "Unprocessable Entity" : "Internal Server Error",
+        result.body, result.status == 500 ? "text/plain; charset=utf-8" : "application/json", {}};
+  } else if (path == "/api/evaluation/evaluate") {
+    response = json_response(405, "Method Not Allowed", kMethodNotAllowed);
+    response.headers.emplace_back("Allow", "POST");
   } else if (path == "/api/health" || path == "/api/defaults") {
     response = json_response(405, "Method Not Allowed", kMethodNotAllowed);
     response.headers.emplace_back("Allow", "GET");
@@ -473,6 +525,16 @@ void handle_client(int client, Clock::time_point deadline,
     send_response(client,
                   json_response(400, "Bad Request",
                                 R"({"detail":"Bad Request"})"));
+    return;
+  }
+  const auto body_result = read_body(client, request, raw, deadline);
+  if (body_result != ReadResult::complete) {
+    if (body_result == ReadResult::timeout)
+      send_response(client, json_response(408, "Request Timeout", kRequestTimeout));
+    else if (body_result == ReadResult::too_large)
+      send_response(client, json_response(413, "Payload Too Large", R"({"detail":"Payload Too Large"})"));
+    else
+      send_response(client, json_response(400, "Bad Request", R"({"detail":"Bad Request"})"));
     return;
   }
   send_response(client, route_request(request, port));

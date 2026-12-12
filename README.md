@@ -1,11 +1,13 @@
 # TradeSwift C++ rewrite
 
 > **Partial rewrite — initial batch only.** This C++ service currently implements
-> `GET /api/health` and `GET /api/defaults`. The original options analytics,
+> `GET /api/health`, `GET /api/defaults`, and `POST /api/evaluation/evaluate`.
+> The original options analytics,
 > most market-data calculations, routers, and other application features have
-> not been ported. Scalar Black-Scholes pricing and Greeks are implemented as
-> numerical primitives but are not exposed through the API. This does not yet
-> replace the original application or integrate its frontend.
+> not been ported. Scalar Black-Scholes, SVI, SABR, local-volatility, and
+> supplied-draw simulation primitives are not yet exposed through the API.
+> Seeded NumPy-compatible random generation and calibration remain unimplemented.
+> This does not yet replace the original application or integrate its frontend.
 
 The original TradeSwift project is a study/prototyping environment for pricing
 USDBRL FX options from a **simulated** volatility surface. The data is
@@ -18,26 +20,38 @@ Python runtime or Python application dependency.
 |---|---|---|
 | `GET` | `/api/health` | `{"status":"ok"}` |
 | `GET` | `/api/defaults` | Original default market parameters and tenor list |
+| `POST` | `/api/evaluation/evaluate` | Validates and evaluates a strategy return series |
 
 Other paths are intentionally not implemented in this batch.
 
+For evaluation, send an object with string `id`, `name`, and `model`, and at
+least two chronologically increasing `returns` entries, each with a `date` and
+simple `return`. Optional `description` and numeric `params` are validated.
+The response contains the original equity, drawdown, histogram, performance
+metrics, annual breakdown and ranked drawdown episodes. As in the original,
+some otherwise valid series (including positive-only or constant series) can
+produce non-finite statistics and HTTP 500 rather than a JSON response.
+
 The service matches the original CORS behavior for the two configured
 development origins (`http://localhost:5173` and `http://127.0.0.1:5173`),
-including preflight responses. GET requests to an implemented path with a
+including preflight responses. Requests to an implemented path with a
 trailing slash receive a 307 redirect to the slashless path, preserving the
 query string.
 
 To keep resource use bounded, the HTTP server uses four workers and a queue of
 up to 32 pending connections; excess connections receive HTTP 503. Request
 headers are limited to 16 KiB (a complete oversized header block receives HTTP
-400), and an incomplete header block has a two-second total deadline (HTTP
-408). The original Python server has no equivalent request-read deadline, so
-HTTP 408 is an intentional hardening behavior rather than strict response
-parity.
+400), and bodies to 4 MiB (HTTP 413). Headers and body share a two-second
+total read deadline (HTTP 408). Transfer-Encoding, including chunked requests,
+and ambiguous or duplicate Content-Length headers are rejected (HTTP 400);
+send a single Content-Length. These bounds are intentional differences from
+the original server.
 
 ## Build and run locally
 
-Requirements: a C++17 compiler, GNU Make, Bash, and `curl` for tests.
+Requirements: a C++17 compiler, GNU Make, Bash, Node.js (18+), and `curl` for
+tests. The pinned nlohmann/json 3.11.3 header and its MIT license are vendored
+under `third_party/nlohmann`; no system-wide installation is needed.
 
 ```sh
 make
@@ -58,6 +72,20 @@ Run the focused HTTP contract tests with:
 make test
 ```
 
+The evaluation tests include captured synthetic responses from the original
+commit `674c9f2` and compare every JSON field, allowing relative/absolute
+floating-point tolerance of `1e-10 * max(1, abs(expected))`. To also compare
+against a running original backend over HTTP:
+
+```sh
+REFERENCE_URL=http://127.0.0.1:8002 node tests/evaluation_contract.js ./build/tradeswift-api
+```
+
+The source's Pydantic and NumPy/SciPy behavior has many edge cases. Exotic date
+and malformed JSON diagnostic variants, non-standard NaN/Infinity JSON, and
+extreme or numerically ill-conditioned input are not exhaustively equivalent.
+The captured cases are not evidence of full application parity.
+
 ## Run with Docker
 
 ```sh
@@ -74,6 +102,6 @@ curl http://127.0.0.1:8001/api/defaults
 
 ## Rewrite status
 
-This batch covers health and defaults from the original entry points and scalar
-pricing primitives. Remaining application functionality, frontend integration,
-and full differential verification are future work.
+This batch covers health, defaults, strategy evaluation, and the numerical
+primitives described above. Remaining application functionality, frontend
+integration, and full differential verification are future work.
