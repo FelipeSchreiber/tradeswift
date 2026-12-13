@@ -12,9 +12,9 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 |---|---|---|---|
 | `src/black_scholes.py` and `quant/models/options/black_scholes.py` | Scalar pricing and arbitrary-rank `gk_price` broadcasting | Scalar pricing and arbitrary-rank `gk_price` broadcasting | Full boundary/error parity, scalar implied-vol cross-language fixtures |
 | `src/market_data.py` | Synthetic surface primitives | Synthetic surface primitives | Exact seeded fixtures and complete response parity |
-| `src/svi.py`, `src/sabr.py` | Volatility primitives, bounded slice fits, and SVI tenor grouping | Volatility primitives, bounded slice fits, and SVI tenor grouping | SciPy trust-region parameter and edge-case parity; options API |
+| `src/svi.py`, `src/sabr.py` | Volatility primitives, bounded slice fits, and SVI tenor grouping | Volatility primitives, bounded slice fits, and SVI tenor grouping | SciPy trust-region parameter and edge-case parity |
 | `src/interpolation.py` | Smile interpolation present | Smile interpolation present | Compare all methods and extrapolation semantics |
-| `src/local_vol.py` | Local-vol components present | Local-vol components present | Dupire decomposition, paths, MC price, deterministic fixtures |
+| `src/local_vol.py` | Dupire surface, decomposition, and seeded MC price present | Dupire surface, decomposition, and seeded MC price present | Python numeric fixtures, edge cases and MC parity |
 | `src/strategy_object.py` | Evaluation contract partially represented | Evaluation contract partially represented | Strict schema, dates, finite simple returns, extra-field rejection |
 | `src/strategy_eval.py` | Evaluation and metrics port in part | Evaluation and metrics port in part | Metric-by-metric parity, histograms, drawdown episodes, seeded simulation |
 | `src/portfolio_opt.py` | Asset simulation and experimental optimizer core | Asset simulation and experimental optimizer core | Python-parity optimizer behavior, six algorithms, convergence histories, rankings, API |
@@ -28,6 +28,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 | `strategies/indicators/*` | Nine technical-indicator cores, carry ratio, rolling mode, EWMA correlation/covariance ported | Nine technical-indicator cores, carry ratio, rolling mode, EWMA correlation/covariance ported | Determinant and zero-mean Mahalanobis numeric cores added; CSV/plot wrappers and broad missing-data parity remain |
 | `strategies/forecasting_returns/*` | Not ported | Not ported | Model pipeline, feature engineering and reproducible evaluation |
 | `lib/strategy_and_portfolio_obj.py` | Not ported | Not ported | Strategy/portfolio domain model contracts |
+| `api/routers/options.py` | Surface, interpolation, local-vol surface and price routes present | Surface, interpolation, local-vol surface and price routes present | Full request/response and seeded numerical parity; malformed input parity |
 | `api/routers/data_catalog.py`, `research.py`, `portfolio.py`, `execution.py`, `intelligence.py` | Partial / not ported | Partial / not ported | Endpoint-by-endpoint request/response and error parity |
 | `execution/*`, `research/*`, `evaluation/*` | Not fully implemented | Not fully implemented | Domain services, interfaces and integration tests |
 | `frontend/*` | Not ported as a Java UI | Not ported as a C++ UI | Preserve existing React UI or document replacement boundary |
@@ -62,6 +63,8 @@ adjusted EWMA weights, unbiased variance and missing-return weight aging. The
 Python CSV mutation and output-file wrapper remain unported.
 
 The optimizer cores are not verified as Python-equivalent. Java now exposes `/api/portfolio-opt/optimize` with simulated assets and full comparison-shaped responses for the four implemented algorithms; it is still partial parity because default selection omits SLSQP and differential evolution. The existing matrix endpoint remains at `/api/experimental/portfolio-opt/optimize`. Random number generation and analytic methods differ from Python. SVI/SABR slice fits now use bounded damped least squares; SVI fit parameters can differ from SciPy's trust-region reflective solver even when fitted-vol RMSE is comparable. Slice grouping and the options API remain unported. CVM fund ordering is deterministic but differs from pandas for ties; a limit cutting a tie can select different funds.
+
+The mounted options API now includes interpolation and local-volatility surface/price routes in both targets. `/api/surface` and `/api/defaults` use the Python router’s eight short tenors; the separate observed-volatility workflow retains the 18-tenor source model. Python-generated default fixtures cover full interpolation curves/surface (1e-5 tolerance), the full local-volatility grid (2e-4), and seeded 128-path MC price/stderr (2e-5 / 1e-4). Full fit-parameter and custom-input edge parity remain outstanding; SVI parameter values can differ from SciPy trust-region output despite close fitted curves.
 
 Java and C++ now provide square-matrix determinants and zero-mean Mahalanobis distance, matching the numerical cores used by `calculate_determinants` and the anomaly workflow. Singular covariance returns NaN; file loading, date-index handling, rolling determinant orchestration and plotting remain unported.
 

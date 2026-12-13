@@ -71,4 +71,35 @@ public final class LocalVolSurface {
         double f = BlackScholes.forward(spot, domesticRate, foreignRate, effectiveTime);
         return localVol(Math.log(value / f), effectiveTime);
     }
+
+    /** Seeded Euler simulation matching quant.models.options.local_vol.mc_price. */
+    public double[] monteCarloPrice(double strike, double time, String option,
+                                    int paths, int steps, long seed) {
+        if (paths < 2 || steps < 1 || !(time > 0))
+            throw new IllegalArgumentException("time must be positive, paths at least two, and steps positive");
+        NumpyRandom random = new NumpyRandom(seed);
+        double dt = time / steps, sqrtDt = Math.sqrt(dt), drift = (domesticRate - foreignRate) * dt;
+        double[] logSpot = new double[paths];
+        java.util.Arrays.fill(logSpot, Math.log(spot));
+        double[] normals = new double[paths];
+        for (int step = 0; step < steps; step++) {
+            double t = step * dt;
+            for (int i = 0; i < paths; i++) normals[i] = random.normal();
+            for (int i = 0; i < paths; i++) {
+                double value = Math.exp(logSpot[i]);
+                double sigma = Math.max(1e-3, Math.min(5.0, localVolFromSpot(value, t + dt / 2)));
+                logSpot[i] += drift - .5 * sigma * sigma * dt + sigma * sqrtDt * normals[i];
+            }
+        }
+        double mean = 0, m2 = 0, discount = Math.exp(-domesticRate * time);
+        for (int i = 0; i < paths; i++) {
+            double terminal = Math.exp(logSpot[i]);
+            double payoff = "call".equals(option) ? Math.max(terminal - strike, 0) : Math.max(strike - terminal, 0);
+            double value = payoff * discount;
+            double delta = value - mean;
+            mean += delta / (i + 1);
+            m2 += delta * (value - mean);
+        }
+        return new double[]{mean, Math.sqrt(m2 / (paths - 1) / paths)};
+    }
 }

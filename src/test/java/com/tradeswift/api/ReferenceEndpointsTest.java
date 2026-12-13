@@ -30,8 +30,7 @@ class ReferenceEndpointsTest {
     void defaultsMatchOriginalMarketAndOrderedTenors() throws Exception {
         assertResponse("/api/defaults", """
                 {"market":{"spot":5.4,"rd":0.105,"rf":0.05,"seed":42,"noise_bps":15.0},
-                 "tenors":["1W","2W","1M","2M","3M","6M","9M","1Y","15M","18M","2Y",
-                           "3Y","4Y","5Y","7Y","10Y","15Y","20Y"]}
+                 "tenors":["1W","2W","1M","2M","3M","6M","9M","1Y"]}
                 """);
     }
 

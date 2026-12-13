@@ -57,10 +57,20 @@ public final class VolatilityModels {
         for (int i=0;i<k.length;i++) w[i]=iv[i]*iv[i]*time;
         double atm = interpolate(k, w, 0);
         double[] initial={Math.max(atm*.5,1e-4),.1,-.3,0,.1};
-        double[] x=boundedLeastSquares(v->{
+        Residual residual=v->{
             SviParams p=new SviParams(v[0],v[1],v[2],v[3],v[4]);
             double[] e=new double[k.length];for(int i=0;i<e.length;i++)e[i]=sviTotalVariance(k[i],p)-w[i];return e;
-        },initial,new double[]{-1,1e-6,-.999,-1,1e-4},new double[]{1,5,.999,1,2});
+        };
+        double[] lower={-1,1e-6,-.999,-1,1e-4}, upper={1,5,.999,1,2};
+        double[][] starts={initial,
+                {initial[0],3,.99,.5,.1},
+                {initial[0],4,.99,.7,.1}};
+        double[] x=null; double bestCost=Double.POSITIVE_INFINITY;
+        for(double[] start:starts) {
+            double[] candidate=boundedLeastSquares(residual,start,lower,upper);
+            double cost=dot(residual.at(candidate),residual.at(candidate));
+            if(cost<bestCost){x=candidate;bestCost=cost;}
+        }
         SviParams p=new SviParams(x[0],x[1],x[2],x[3],x[4]);
         double sum=0;for(int i=0;i<k.length;i++){double e=sviImpliedVol(k[i],time,p)-iv[i];sum+=e*e;}
         return new SviFit(p,Math.sqrt(sum/k.length));

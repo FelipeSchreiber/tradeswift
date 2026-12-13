@@ -121,7 +121,7 @@ public class SurfaceResource {
     }
 
     private static Map<String, Object> response(MarketSurface.Parameters p) {
-        var points = MarketSurface.generate(p);
+        var points = MarketSurface.generateOptionsSurface(p);
         List<Double> ks = new ArrayList<>(), ts = new ArrayList<>();
         List<List<Double>> z = new ArrayList<>();
         List<Map<String, Object>> rows = new ArrayList<>(), atm = new ArrayList<>();

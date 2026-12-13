@@ -54,4 +54,9 @@ public final class MarketSurface {
         }
         return points;
     }
+
+    /** The mounted Python options router uses the original eight-tenor surface. */
+    public static List<Point> generateOptionsSurface(Parameters parameters) {
+        return List.copyOf(generate(parameters).subList(0, 8 * 9));
+    }
 }
