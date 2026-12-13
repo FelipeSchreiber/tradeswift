@@ -74,7 +74,7 @@ which can differ from NumPy's unstable tie ordering and therefore affect
 which tied funds appear when `limit` cuts through a tie.
 
 The AUM endpoint reads `index_master_aum_weighted_pct.csv` from
-`hedge_fund_industry` by default, or from the directory set with
+`data/processors/funds` by default, matching the original API, or from the directory set with
 `TRADESWIFT_HEDGE_FUNDS_DIRECTORY`. Mount the directory into the container to
 use external data. An absent file or required columns yields the original
 empty-series response.

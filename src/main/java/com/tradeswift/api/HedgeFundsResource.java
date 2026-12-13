@@ -21,7 +21,7 @@ import org.jboss.logging.Logger;
 public class HedgeFundsResource {
     private static final Logger LOG = Logger.getLogger(HedgeFundsResource.class);
 
-    @ConfigProperty(name = "tradeswift.hedge-funds.directory", defaultValue = "hedge_fund_industry")
+    @ConfigProperty(name = "tradeswift.hedge-funds.directory", defaultValue = "data/processors/funds")
     String directory;
 
     private record Point(LocalDate date, double value) {}
