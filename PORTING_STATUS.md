@@ -48,7 +48,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 
 ## Current limitations
 
-This ledger is an initial source-tree inventory, not a claim that every file has been fully compared. Latest Java 21 `mvn -q test` passed all 159 tests, including Python-figure backtest parity, reusable strategy/evaluation metric helpers, the paginated Binance collector, and pandas `adjust=False` EWMA variance-covariance fixtures. Latest C++ `make test` passed with Python-figure backtest parity, strategy/evaluation helper tests, the complete API contract scripts, paginated Binance, EWMA, and daily-informe fixtures.
+This ledger is an initial source-tree inventory, not a claim that every file has been fully compared. Latest Java 21 `mvn -q test` passed all 177 tests with zero failures. Latest C++ `make test` passed with the full API contract scripts and the new pandas-backed indicator and CKAN CSV fixtures.
 
 Java and C++ Black-Scholes pricing now accept arbitrary-rank array inputs for
 the four array-capable `gk_price` arguments, including NumPy-style trailing-axis
@@ -105,7 +105,7 @@ convergence parity remain acceptance work.
 
 The mounted options API now includes interpolation and local-volatility surface/price routes in both targets. `/api/surface` and `/api/defaults` use the Python router’s eight short tenors; the separate observed-volatility workflow retains the 18-tenor source model. Python-generated default fixtures cover full interpolation curves/surface (1e-5 tolerance), the full local-volatility grid (2e-4), and seeded 128-path MC price/stderr (2e-5 / 1e-4). Full fit-parameter and custom-input edge parity remain outstanding; SVI parameter values can differ from SciPy trust-region output despite close fitted curves.
 
-Java and C++ now provide square-matrix determinants and zero-mean Mahalanobis distance, matching the numerical cores used by `calculate_determinants` and the anomaly workflow. Singular covariance returns NaN; file loading, date-index handling, rolling determinant orchestration and plotting remain unported.
+Java and C++ now provide square-matrix determinants and zero-mean Mahalanobis distance, matching the numerical cores used by `calculate_determinants` and the anomaly workflow. Singular covariance returns NaN. The rolling determinant CSV orchestration is now ported; Plotly rendering and broad missing-data parity remain open.
 
 The Java fund performance routes matched the original API against the bundled
 top-fund dataset and missing-data responses for the other three routes.
