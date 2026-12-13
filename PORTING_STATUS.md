@@ -46,7 +46,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 
 ## Current limitations
 
-This ledger is an initial source-tree inventory, not a claim that every file has been fully compared. Java Maven package passed 60 tests after adding fund performance routes. C++ `make test` passed after integrating its optimizer and CVM endpoints.
+This ledger is an initial source-tree inventory, not a claim that every file has been fully compared. The latest Java `mvn -q test` run passed all 144 tests. The C++ `make test` suite passed after the legacy price-route contract was corrected.
 
 Java and C++ Black-Scholes pricing now accept arbitrary-rank array inputs for
 the four array-capable `gk_price` arguments, including NumPy-style trailing-axis
@@ -108,10 +108,10 @@ signal-to-return calculations, cumulative-return calculations, and JSON
 persistence shared in shape with C++. Python pickle files still need a
 conversion path; pickle bytes are not a portable Java/C++ interchange format.
 
-Latest Java acceptance run: `mvn test` passed on Java 21 after adding monthly
-fund categories, AUM splits/indices, same-base performance, CDI excess returns
-and rolling AUM changes. Live Binance access and byte-for-byte pandas CSV/hash
-parity remain unverified.
+Latest full Java acceptance run (2026-12-13): Java 21 `mvn -q test` passed all
+144 tests. The suite exercised the Java API, including the legacy `POST
+/api/price` route and its `GET` method response. Live Binance access and
+byte-for-byte pandas CSV/hash parity remain unverified.
 
 ## Portfolio optimization slice (experimental; parity incomplete)
 

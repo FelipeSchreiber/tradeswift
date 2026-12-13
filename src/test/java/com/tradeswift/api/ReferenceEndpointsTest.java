@@ -135,8 +135,12 @@ class ReferenceEndpointsTest {
     }
 
     @Test
-    void unimplementedApiRouteIsAbsent() {
-        given().when().post("/api/price").then().statusCode(404);
+    void legacyPriceRouteMatchesThePythonApiMethods() {
+        given().contentType("application/json").body("{\"n_paths\":2}")
+                .when().post("/api/price").then().statusCode(200)
+                .body("style", org.hamcrest.Matchers.equalTo("european"));
+        given().when().get("/api/price").then().statusCode(405)
+                .header("Allow", org.hamcrest.Matchers.containsString("POST"));
     }
 
     private Response preflight(String origin, String method, String headers) {
