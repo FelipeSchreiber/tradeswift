@@ -52,6 +52,15 @@ MATH_HEADERS := cpp/black_scholes.hpp cpp/volatility_models.hpp cpp/local_vol_su
 
 .PHONY: all test clean ibov-ticker-map
 
+DAILY_OHLC_CLI := $(BUILD_DIR)/daily-ohlc
+
+.PHONY: daily-ohlc
+daily-ohlc: $(DAILY_OHLC_CLI)
+
+$(DAILY_OHLC_CLI): cpp/daily_ohlc_cli.cpp cpp/daily_ohlc_files.cpp cpp/daily_ohlc_files.hpp cpp/daily_returns.cpp cpp/daily_returns.hpp cpp/csv.hpp
+	mkdir -p $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) cpp/daily_ohlc_cli.cpp cpp/daily_ohlc_files.cpp cpp/daily_returns.cpp -o $@
+
 all: $(SERVER)
 
 ibov-ticker-map: $(IBOV_TICKER_MAP_CLI)
