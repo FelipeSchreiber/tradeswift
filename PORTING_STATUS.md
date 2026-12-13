@@ -51,6 +51,7 @@ This ledger is an initial source-tree inventory, not a claim that every file has
 ## Portfolio optimization slice (implemented, not yet wired to HTTP)
 
 - Added `cpp/portfolio_optimizer.hpp/.cpp` with 12 Python-compatible metric identifiers, long-only simplex projection, equal-weight baseline, seeded Dirichlet Monte Carlo search, and covariance-based minimum-variance / maximum-Sharpe candidates.
-- Added `tests/portfolio_optimizer_test.cpp` and wired it into `make test`.
+- Added `tests/portfolio_optimizer_test.cpp` and wired it into `make test`; corrected the test target variable in the Makefile.
+- The C++ portfolio catalog now advertises only the four implemented algorithms; SLSQP and differential evolution remain excluded until implemented.
 - SLSQP and differential evolution are intentionally not advertised as implemented; these require dedicated solver implementations and parity tests.
 - Build/test execution has not been performed in this environment.
