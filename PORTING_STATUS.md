@@ -23,9 +23,9 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 | `data/collectors/cvm/*` | CDA, class history, consolidated registry, annual FCA, open-fund archive/aggregation, and daily-informe workflows | CDA, class history, consolidated registry, annual FCA, open-fund archive/aggregation, and daily-informe workflows | Remaining CVM collectors, retry/cache, schemas, validation, integration; open-fund gather retains the Python 2020–2025 filename window |
 | `data/processors/cvm_balancos/*` | Shared utilities, balance-sheet and DRE/DVA YTD/LTM builders, Latin-1 CSV ingestion and CSV outputs ported | Shared utilities, balance-sheet and DRE/DVA YTD/LTM builders, Latin-1 CSV ingestion and CSV outputs ported | Python CLI summaries and exact pandas CSV formatting parity remain |
 | `data/processors/funds/*` | TP_FUNDO correction, monthly categories, AUM indices, same-base performance, CDI excess returns, rolling AUM changes, information ratio, and risk-budget allocation ported | TP_FUNDO correction, monthly categories, AUM indices, same-base performance, CDI excess returns, rolling AUM changes, information ratio, and risk-budget allocation ported | CDA/file ingestion, plotting, and remaining workflows |
-| `data/collectors/market/*`, `data/collectors/macro/*` | Not ported | Not ported | Market/macro ingestion interfaces and fixtures |
+| `data/collectors/market/*`, `data/collectors/macro/*` | Binance Spot candle collection and CKAN package ingestion are implemented through the data-catalog routes; Python macro package contains no collector implementation | Same Binance Spot and CKAN ingestion route behavior is implemented | Direct collector APIs, Binance Python CKAN metadata/hash parity, and future macro collectors |
 | `etl/*` | Threshold signal, daily close-return, policy-signal split, first-difference and daily OHLC transforms ported | Threshold signal, daily close-return, policy-signal split, first-difference and daily OHLC transforms ported | Remaining file wrappers, ETL stages, schemas, idempotency and error handling |
-| `strategies/indicators/*` | Nine technical-indicator cores, trend strength, carry ratio, rolling mode, EWMA correlation/covariance ported | Nine technical-indicator cores, trend strength, carry ratio, rolling mode, EWMA correlation/covariance ported | Determinant and zero-mean Mahalanobis numeric cores added; CSV/plot wrappers and broad missing-data parity remain |
+| `strategies/indicators/*` | Nine technical-indicator cores, trend strength, carry ratio, rolling mode, EWMA correlation/covariance and pandas `adjust=False` terminal variance-covariance matrix ported | Nine technical-indicator cores, trend strength, carry ratio, rolling mode, EWMA correlation/covariance and pandas `adjust=False` terminal variance-covariance matrix ported | Determinant and zero-mean Mahalanobis numeric cores added; CSV/plot wrappers and broad missing-data parity remain |
 | `strategies/forecasting_returns/*` | Three-asset forecast consensus and forecast-vs-return anomaly CSV workflows ported | Three-asset forecast consensus and forecast-vs-return anomaly CSV workflows ported | XGBoost/model-selection workflows, ROC and Plotly output, date parsing and reproducible evaluation |
 | `lib/strategy_and_portfolio_obj.py` | Signal-return calculation, Strategy/Portfolio models and JSON persistence | Signal-return calculation, Strategy/Portfolio models and JSON persistence | Legacy Python pickle conversion and full pandas missing/non-finite parity |
 | `api/routers/options.py` | Surface, interpolation, local-vol surface and price routes present | Surface, interpolation, local-vol surface and price routes present | Full request/response and seeded numerical parity; malformed input parity |
@@ -46,7 +46,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 
 ## Current limitations
 
-This ledger is an initial source-tree inventory, not a claim that every file has been fully compared. Latest Java 21 `mvn -q test` passed all 151 tests, including CVM daily-informe file-workflow fixtures. Latest C++ `make test` passed with the matching daily-informe fixture.
+This ledger is an initial source-tree inventory, not a claim that every file has been fully compared. Latest Java 21 `mvn -q test` passed all 152 tests, including pandas `adjust=False` EWMA variance-covariance fixtures and CVM daily-informe file-workflow fixtures. Latest C++ `make test` passed with the matching EWMA and daily-informe fixtures.
 
 Java and C++ Black-Scholes pricing now accept arbitrary-rank array inputs for
 the four array-capable `gk_price` arguments, including NumPy-style trailing-axis
@@ -59,9 +59,16 @@ and compounded strategy equity. Their CSV adapters load prices and signals,
 preserve duplicate-date join expansion, and can write result CSVs. The Plotly
 chart and shading wrapper and full malformed-input/date parity remain open.
 
-Java and C++ now also implement `calculate_ewma_volatility` using pandas
-adjusted EWMA weights, unbiased variance and missing-return weight aging. The
-Python CSV mutation and output-file wrapper remain unported.
+Java and C++ implement the volatility calculation and CSV file workflow from
+`calculate_ewma_volatility` / `process_price_data`, using pandas adjusted EWMA
+weights, unbiased variance and missing-return weight aging. Exact pandas CSV
+formatting and malformed-input parity remain open.
+
+Java and C++ now implement the terminal matrix from
+`calculate_ewma_varcovar_matrix`, matching pandas `ewm(span, adjust=False)`
+unbiased variance/covariance with missing paired observations. Shared fixtures
+cover finite data, leading and paired missing observations, and span 1. Its
+source CSV/plot wrappers and broader missing-data edge cases remain unported.
 
 The forecast anomaly CSV workflow now retains Pandas many-to-many expansion for
 duplicate dates, writes the per-asset CSV index column, and sorts combined
@@ -134,7 +141,7 @@ persistence shared in shape with C++. Python pickle files still need a
 conversion path; pickle bytes are not a portable Java/C++ interchange format.
 
 Latest full Java acceptance run (2026-12-13): Java 21 `mvn -q test` passed all
-151 tests. The suite exercised the Java API, including the legacy `POST
+152 tests. The suite exercised the Java API, including the legacy `POST
 /api/price` route and its `GET` method response. Live Binance access and
 byte-for-byte pandas CSV/hash parity remain unverified.
 

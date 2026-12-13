@@ -322,6 +322,60 @@ public final class TechnicalIndicators {
         return correlation;
     }
 
+    /** Final pandas-compatible `ewm(span=span, adjust=False).cov()` matrix. */
+    public static double[][] ewmaVarianceCovariance(double[][] values, int span) {
+        if (values == null || values.length == 0 || span < 1)
+            throw new IllegalArgumentException("non-empty observations and positive span are required");
+        int columns = values[0] == null ? -1 : values[0].length;
+        if (columns < 1) throw new IllegalArgumentException("at least one column is required");
+        for (double[] row : values)
+            if (row == null || row.length != columns)
+                throw new IllegalArgumentException("observations must be rectangular");
+        double[][] covariance = new double[columns][columns];
+        for (int i = 0; i < columns; i++) for (int j = i; j < columns; j++) {
+            double value = ewmaCovariance(values, i, j, span);
+            covariance[i][j] = value;
+            covariance[j][i] = value;
+        }
+        return covariance;
+    }
+
+    private static double ewmaCovariance(double[][] values, int left, int right, int span) {
+        double alpha = 2.0 / (span + 1.0), decay = 1.0 - alpha;
+        double newWeight = alpha, sumWeight = 1, sumSquaredWeight = 1, oldWeight = 1, covariance = 0;
+        double meanLeft = values[0][left], meanRight = values[0][right];
+        boolean observed = !Double.isNaN(meanLeft) && !Double.isNaN(meanRight);
+        if (!observed) meanLeft = meanRight = Double.NaN;
+        for (int row = 1; row < values.length; row++) {
+            double x = values[row][left], y = values[row][right];
+            observed = !Double.isNaN(x) && !Double.isNaN(y);
+            if (!Double.isNaN(meanLeft)) {
+                sumWeight *= decay;
+                sumSquaredWeight *= decay * decay;
+                oldWeight *= decay;
+                if (observed) {
+                    double oldMeanLeft = meanLeft, oldMeanRight = meanRight;
+                    if (meanLeft != x) meanLeft = (oldWeight * oldMeanLeft + newWeight * x) / (oldWeight + newWeight);
+                    if (meanRight != y) meanRight = (oldWeight * oldMeanRight + newWeight * y) / (oldWeight + newWeight);
+                    covariance = (oldWeight * (covariance + (oldMeanLeft - meanLeft) * (oldMeanRight - meanRight))
+                            + newWeight * (x - meanLeft) * (y - meanRight)) / (oldWeight + newWeight);
+                    sumWeight += newWeight;
+                    sumSquaredWeight += newWeight * newWeight;
+                    oldWeight += newWeight;
+                    // The Python workflow uses adjust=False.
+                    sumWeight /= oldWeight;
+                    sumSquaredWeight /= oldWeight * oldWeight;
+                    oldWeight = 1;
+                }
+            } else if (observed) {
+                meanLeft = x;
+                meanRight = y;
+            }
+        }
+        double denominator = sumWeight * sumWeight - sumSquaredWeight;
+        return denominator > 0 ? (sumWeight * sumWeight / denominator) * covariance : Double.NaN;
+    }
+
     private static double[] rollingMean(double[] values,int window) {
         double[] result=new double[values.length];Arrays.fill(result,Double.NaN);
         for(int i=window-1;i<values.length;i++){double sum=0;for(int j=i-window+1;j<=i;j++)sum+=values[j]/window;result[i]=sum;}

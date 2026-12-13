@@ -108,6 +108,27 @@ class TechnicalIndicatorsTest {
         assertEquals(1,corr[0][0],0);assertEquals(.4878670903589642,corr[0][1],1e-12);
     }
 
+    @Test void pandasAdjustFalseEwmaCovarianceMatchesPythonWithMissingObservations() {
+        double n = Double.NaN;
+        double[][] data = {{1,2,3},{2,1,n},{4,5,2},{3,6,4}};
+        double[][] actual = TechnicalIndicators.ewmaVarianceCovariance(data, 2);
+        double[][] expected = {
+                {.8791208791208796, 1.0, -.7596153846153845},
+                {1.0, 4.241758241758243, .9903846153846159},
+                {-.7596153846153845, .9903846153846159, 1.7115384615384615}
+        };
+        for (int i=0;i<3;i++) for(int j=0;j<3;j++) assertEquals(expected[i][j],actual[i][j],1e-12);
+        double[][] spanThree = TechnicalIndicators.ewmaVarianceCovariance(data, 3);
+        assertEquals(1.3095238095238095, spanThree[0][0], 1e-12);
+        assertEquals(1.8333333333333333, spanThree[0][1], 1e-12);
+        double[][] leadingMissing = {{n,2},{1,3},{2,n},{4,5}};
+        double[][] leading = TechnicalIndicators.ewmaVarianceCovariance(leadingMissing, 2);
+        assertEquals(2.6, leading[0][0], 1e-12);
+        assertEquals(3.0, leading[0][1], 1e-12);
+        assertEquals(2.75, leading[1][1], 1e-12);
+        assertTrue(Double.isNaN(TechnicalIndicators.ewmaVarianceCovariance(data, 1)[0][0]));
+    }
+
     @Test void trendStrengthMatchesLagSignAverageAndMissingDataRules() {
         double n = Double.NaN;
         var result = TechnicalIndicators.trendStrength(
