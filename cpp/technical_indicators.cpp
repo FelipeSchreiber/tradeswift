@@ -1,4 +1,5 @@
 #include "technical_indicators.hpp"
+#include "ewma_volatility.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -207,6 +208,43 @@ std::vector<double> moving_mode(const std::vector<double>& values,std::size_t wi
   std::vector<double> out(values.size(),std::numeric_limits<double>::quiet_NaN());
   for(std::size_t i=window-1;i<values.size();++i){std::vector<double> sample(values.begin()+static_cast<std::ptrdiff_t>(i-window+1),values.begin()+static_cast<std::ptrdiff_t>(i+1));if(std::any_of(sample.begin(),sample.end(),[](double x){return std::isnan(x);}))continue;std::sort(sample.begin(),sample.end());double best=sample.front();std::size_t best_count=0;for(std::size_t j=0;j<sample.size();){std::size_t next=j+1;while(next<sample.size()&&sample[next]==sample[j])++next;const auto count=next-j;if(count>best_count){best_count=count;best=sample[j];}j=next;}out[i]=best;}
   return out;
+}
+
+std::vector<double> ewma_correlation(const std::vector<double>& close1,const std::vector<double>& close2,int span){
+  if(close1.size()!=close2.size()||span<1) throw std::invalid_argument("aligned close arrays and positive span are required");
+  auto vol1=indicators::ewma_volatility(close1,span),vol2=indicators::ewma_volatility(close2,span);
+  const double alpha=2.0/(span+1.0),decay=1-alpha;
+  std::vector<double> covariance(close1.size(),0),correlation(close1.size());
+  for(std::size_t i=1;i<close1.size();++i){
+    const double r1=std::log(close1[i]/close1[i-1]),r2=std::log(close2[i]/close2[i-1]);
+    covariance[i]=decay*covariance[i-1]+alpha*r1*r2;
+  }
+  for(std::size_t i=0;i<correlation.size();++i){
+    const double value=covariance[i]/(vol1[i]*vol2[i]);correlation[i]=std::isnan(value)?0:value;
+  }
+  return correlation;
+}
+
+std::vector<std::vector<std::vector<double>>> ewma_covariance_sequence(const std::vector<std::vector<double>>& returns,double lambda){
+  const std::size_t assets=returns.empty()?0:returns.front().size();
+  for(const auto& row:returns)if(row.size()!=assets)throw std::invalid_argument("returns must be rectangular");
+  std::vector<std::vector<double>> covariance(assets,std::vector<double>(assets,0));
+  std::vector<std::vector<std::vector<double>>> states;states.reserve(returns.size());
+  for(const auto& values:returns){
+    std::vector<double> row=values;for(auto& value:row)if(std::isnan(value))value=0;
+    for(std::size_t i=0;i<assets;++i)for(std::size_t j=0;j<assets;++j)covariance[i][j]=lambda*covariance[i][j]+(1-lambda)*row[i]*row[j];
+    states.push_back(covariance);
+  }
+  return states;
+}
+
+std::vector<std::vector<double>> covariance_to_correlation(const std::vector<std::vector<double>>& covariance){
+  const std::size_t n=covariance.size();for(const auto& row:covariance)if(row.size()!=n)throw std::invalid_argument("covariance must be square");
+  std::vector<double> deviation(n);for(std::size_t i=0;i<n;++i)deviation[i]=std::sqrt(covariance[i][i]);
+  std::vector<std::vector<double>> correlation(n,std::vector<double>(n));
+  for(std::size_t i=0;i<n;++i)for(std::size_t j=0;j<n;++j)correlation[i][j]=covariance[i][j]/(deviation[i]*deviation[j]);
+  for(std::size_t i=0;i<n;++i)correlation[i][i]=1;
+  return correlation;
 }
 
 }  // namespace tradeswift::technical_indicators

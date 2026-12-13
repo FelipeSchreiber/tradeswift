@@ -69,9 +69,9 @@ $(EWMA_TEST): tests/ewma_volatility_test.cpp cpp/ewma_volatility.cpp cpp/ewma_vo
 	mkdir -p $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) tests/ewma_volatility_test.cpp cpp/ewma_volatility.cpp -o $@
 
-$(TECH_INDICATORS_TEST): tests/technical_indicators_test.cpp cpp/technical_indicators.cpp cpp/technical_indicators.hpp
+$(TECH_INDICATORS_TEST): tests/technical_indicators_test.cpp cpp/technical_indicators.cpp cpp/technical_indicators.hpp cpp/ewma_volatility.cpp cpp/ewma_volatility.hpp
 	mkdir -p $(BUILD_DIR)
-	$(CXX) $(CXXFLAGS) tests/technical_indicators_test.cpp cpp/technical_indicators.cpp -o $@
+	$(CXX) $(CXXFLAGS) tests/technical_indicators_test.cpp cpp/technical_indicators.cpp cpp/ewma_volatility.cpp -o $@
 
 test: $(PORTFOLIO_OPT_TEST) $(BACKTEST_TEST) $(EWMA_TEST) $(TECH_INDICATORS_TEST) $(SERVER) $(PRICING_TEST) $(VOLATILITY_TEST) $(LOCAL_VOL_TEST) $(SIMULATION_TEST) $(RANDOM_TEST) $(MARKET_TEST) $(INTERPOLATION_TEST) $(STRATEGY_TEST)
 	bash tests/http_contract.sh "$(abspath $(SERVER))"

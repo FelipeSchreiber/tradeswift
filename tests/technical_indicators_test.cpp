@@ -63,5 +63,13 @@ int main() {
   assert(std::isnan(mode[0])&&std::isnan(mode[1]));
   assert((std::vector<double>(mode.begin()+2,mode.end())==std::vector<double>{2,2,3,3,1}));
   assert(moving_mode({4,2,4,2},4)[3]==2);
+  const auto corr=ewma_correlation({100,101,99,103,102,105},{50,49,51,52,51,54},3);
+  const double corr_expected[]={0,0,-.499445301140294,.18680734528666568,.20508805779710698,.8700078034130739};
+  assert(corr.size()==std::size(corr_expected));for(std::size_t i=0;i<corr.size();++i)assert(std::abs(corr[i]-corr_expected[i])<1e-12);
+  const auto covariances=ewma_covariance_sequence({{.1,.2},{-.05,.03},{.02,-.04}},.5);
+  assert(std::abs(covariances[0][0][0]-.005)<1e-15&&std::abs(covariances[1][0][1]-.00425)<1e-15);
+  assert(std::abs(covariances[2][0][0]-.002075)<1e-15&&std::abs(covariances[2][0][1]-.001725)<1e-15);
+  const auto correlations=covariance_to_correlation(covariances[2]);
+  assert(correlations[0][0]==1&&std::abs(correlations[0][1]-.4878670903589642)<1e-12);
   std::cout<<"Technical indicator reference tests passed\n";
 }

@@ -64,5 +64,12 @@ CarryResult carry_signal(const std::vector<double>& cdi,
                          const std::vector<double>& volatility);
 std::vector<double> moving_mode(const std::vector<double>& values,
                                 std::size_t window);
+std::vector<double> ewma_correlation(const std::vector<double>& close1,
+                                     const std::vector<double>& close2,
+                                     int span = 33);
+std::vector<std::vector<std::vector<double>>> ewma_covariance_sequence(
+    const std::vector<std::vector<double>>& returns, double lambda = .94);
+std::vector<std::vector<double>> covariance_to_correlation(
+    const std::vector<std::vector<double>>& covariance);
 
 }  // namespace tradeswift::technical_indicators
