@@ -20,6 +20,7 @@ FINANCIAL_UTILS_TEST := $(BUILD_DIR)/cvm-financial-utils-test
 FUND_BACKFILL_TEST := $(BUILD_DIR)/fund-type-backfill-test
 FUND_ROLES_TEST := $(BUILD_DIR)/fund-roles-test
 FUND_TYPE_SERIES_TEST := $(BUILD_DIR)/fund-type-series-test
+FUND_AUM_TEST := $(BUILD_DIR)/fund-aum-category-test
 MATH_SOURCES := cpp/black_scholes.cpp cpp/volatility_models.cpp cpp/local_vol_surface.cpp cpp/log_spot_simulation.cpp cpp/numpy_random.cpp cpp/market_surface.cpp cpp/smile_interpolation.cpp cpp/backtest_engine.cpp cpp/ewma_volatility.cpp
 MATH_HEADERS := cpp/black_scholes.hpp cpp/volatility_models.hpp cpp/local_vol_surface.hpp cpp/log_spot_simulation.hpp cpp/numpy_random.hpp cpp/market_surface.hpp cpp/smile_interpolation.hpp cpp/backtest_engine.hpp cpp/ewma_volatility.hpp
 
@@ -103,7 +104,11 @@ $(FUND_TYPE_SERIES_TEST): tests/fund_type_time_series_test.cpp cpp/fund_type_tim
 	mkdir -p $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) tests/fund_type_time_series_test.cpp cpp/fund_type_time_series.cpp -o $@
 
-test: $(PORTFOLIO_OPT_TEST) $(BACKTEST_TEST) $(EWMA_TEST) $(TECH_INDICATORS_TEST) $(STRATEGY_PORTFOLIO_TEST) $(DAILY_RETURNS_TEST) $(FINANCIAL_UTILS_TEST) $(FUND_BACKFILL_TEST) $(FUND_ROLES_TEST) $(FUND_TYPE_SERIES_TEST) $(SERVER) $(PRICING_TEST) $(VOLATILITY_TEST) $(LOCAL_VOL_TEST) $(SIMULATION_TEST) $(RANDOM_TEST) $(MARKET_TEST) $(INTERPOLATION_TEST) $(STRATEGY_TEST)
+$(FUND_AUM_TEST): tests/fund_aum_by_category_test.cpp cpp/fund_aum_by_category.cpp cpp/fund_aum_by_category.hpp
+	mkdir -p $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) tests/fund_aum_by_category_test.cpp cpp/fund_aum_by_category.cpp -o $@
+
+test: $(PORTFOLIO_OPT_TEST) $(BACKTEST_TEST) $(EWMA_TEST) $(TECH_INDICATORS_TEST) $(STRATEGY_PORTFOLIO_TEST) $(DAILY_RETURNS_TEST) $(FINANCIAL_UTILS_TEST) $(FUND_BACKFILL_TEST) $(FUND_ROLES_TEST) $(FUND_TYPE_SERIES_TEST) $(FUND_AUM_TEST) $(SERVER) $(PRICING_TEST) $(VOLATILITY_TEST) $(LOCAL_VOL_TEST) $(SIMULATION_TEST) $(RANDOM_TEST) $(MARKET_TEST) $(INTERPOLATION_TEST) $(STRATEGY_TEST)
 	bash tests/http_contract.sh "$(abspath $(SERVER))"
 	$(PRICING_TEST)
 	$(VOLATILITY_TEST)
@@ -123,6 +128,7 @@ test: $(PORTFOLIO_OPT_TEST) $(BACKTEST_TEST) $(EWMA_TEST) $(TECH_INDICATORS_TEST
 	$(FUND_BACKFILL_TEST)
 	$(FUND_ROLES_TEST)
 	$(FUND_TYPE_SERIES_TEST)
+	$(FUND_AUM_TEST)
 	node tests/evaluation_contract.js "$(abspath $(SERVER))"
 	node tests/surface_contract.js "$(abspath $(SERVER))"
 	node tests/strategies_contract.js "$(abspath $(SERVER))"
