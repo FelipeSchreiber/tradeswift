@@ -2,6 +2,7 @@ package com.tradeswift.data;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.core.JsonGenerator;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.IOException;
@@ -61,8 +62,7 @@ public final class CkanPipe {
                           CkanSchema.Dataset dataset, CkanSchema.Resource resource) {
         Objects.requireNonNull(columns, "columns");
         Objects.requireNonNull(rows, "rows");
-        if (!"csv".equalsIgnoreCase(resource.format))
-            throw new IllegalArgumentException("ingestCsv requires a csv resource format");
+        if (!"csv".equalsIgnoreCase(resource.format)) throw new IllegalArgumentException("ingestCsv requires a csv resource format");
         try {
             java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
             try (var writer = new java.io.OutputStreamWriter(bytes, java.nio.charset.Charset.forName(resource.encoding));
@@ -79,6 +79,32 @@ public final class CkanPipe {
         } catch (IOException ex) {
             throw new IllegalStateException("Cannot serialize CKAN CSV resource", ex);
         }
+    }
+
+    /** Serialize ordered scalar rows using the formats accepted by the Python CKAN pipe. */
+    public Path ingestRecords(List<String> columns, List<? extends List<?>> rows,
+                              CkanSchema.Dataset dataset, CkanSchema.Resource resource) {
+        Objects.requireNonNull(columns, "columns"); Objects.requireNonNull(rows, "rows");
+        if ("csv".equalsIgnoreCase(resource.format)) return ingestCsv(columns, rows, dataset, resource);
+        if (!List.of("json", "ndjson").contains(resource.format.toLowerCase()))
+            throw new IllegalArgumentException("Unsupported tabular resource format: " + resource.format);
+        try {
+            ArrayNode records = JSON.createArrayNode();
+            for (List<?> row : rows) {
+                if (row.size() != columns.size()) throw new IllegalArgumentException("JSON row width does not match columns");
+                ObjectNode record = JSON.createObjectNode();
+                for (int i = 0; i < columns.size(); i++) record.set(columns.get(i), jsonCell(row.get(i)));
+                records.add(record);
+            }
+            byte[] bytes = JSON.writer().with(JsonGenerator.Feature.ESCAPE_NON_ASCII).writeValueAsBytes(records);
+            return ingest(bytes, rows.size(), dataset, resource);
+        } catch (IOException ex) { throw new IllegalStateException("Cannot serialize CKAN JSON resource", ex); }
+    }
+
+    private static JsonNode jsonCell(Object value) {
+        if (value == null) return JSON.getNodeFactory().nullNode();
+        if (value instanceof JsonNode node) return node;
+        return JSON.valueToTree(value);
     }
 
     private static String csvCell(Object value) {

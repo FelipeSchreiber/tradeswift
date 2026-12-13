@@ -51,5 +51,12 @@ class CkanPipeTest {
         assertArrayEquals(Files.readAllBytes(Path.of("tests/fixtures/ckan-csv/reference.csv")),
                 pipe.readResource("acme", "prices", "bars"));
         assertEquals(3, pipe.loadDatapackage("acme", "prices").path("resources").get(0).path("rowcount").asInt());
+        byte[] json = Files.readAllBytes(Path.of("tests/fixtures/ckan-csv/reference.json"));
+        var jsonResource = new CkanSchema.Resource("bars-json", "bars.json"); jsonResource.format = "json";
+        pipe.ingestRecords(List.of("name", "value", "flag", "missing"), rows, dataset, jsonResource);
+        assertArrayEquals(json, pipe.readResource("acme", "prices", "bars-json"));
+        var ndjsonResource = new CkanSchema.Resource("bars-ndjson", "bars.ndjson"); ndjsonResource.format = "ndjson";
+        pipe.ingestRecords(List.of("name", "value", "flag", "missing"), rows, dataset, ndjsonResource);
+        assertArrayEquals(json, pipe.readResource("acme", "prices", "bars-ndjson"));
     }
 }
