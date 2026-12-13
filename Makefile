@@ -71,6 +71,13 @@ $(BUILD_DIR)/hedge-fund-index-signal: cpp/hedge_fund_index_signal_cli.cpp cpp/he
 	mkdir -p $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) cpp/hedge_fund_index_signal_cli.cpp cpp/hedge_fund_index_signal_files.cpp cpp/technical_indicators.cpp cpp/ewma_volatility.cpp -o $@
 
+.PHONY: quant-aum
+quant-aum: $(BUILD_DIR)/quant-aum
+
+$(BUILD_DIR)/quant-aum: cpp/quant_aum_cli.cpp cpp/quant_aum_files.cpp cpp/quant_aum_files.hpp
+	mkdir -p $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) cpp/quant_aum_cli.cpp cpp/quant_aum_files.cpp -o $@
+
 $(DAILY_OHLC_CLI): cpp/daily_ohlc_cli.cpp cpp/daily_ohlc_files.cpp cpp/daily_ohlc_files.hpp cpp/daily_returns.cpp cpp/daily_returns.hpp cpp/csv.hpp
 	mkdir -p $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) cpp/daily_ohlc_cli.cpp cpp/daily_ohlc_files.cpp cpp/daily_returns.cpp -o $@
