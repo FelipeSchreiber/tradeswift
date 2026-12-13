@@ -46,44 +46,53 @@ std::vector<Prediction> read(const std::filesystem::path& path, const std::strin
 
 std::vector<Flag> compare(const std::vector<Prediction>& predictions,
                           const std::vector<Prediction>& returns) {
-  std::map<std::string, double> actual;
-  for (const auto& row : returns) if (row.value) {
-    if (!actual.emplace(row.date, *row.value).second) throw std::invalid_argument("duplicate return date: " + row.date);
-  }
+  std::map<std::string, std::vector<std::optional<double>>> actual;
+  for (const auto& row : returns) actual[row.date].push_back(row.value);
   std::vector<Flag> flags;
   for (const auto& row : predictions) {
-    if (!row.value) continue;
     const auto found = actual.find(row.date);
     if (found == actual.end()) continue;
-    flags.push_back({row.date, *row.value == (found->second > 0.0 ? 1.0 : 0.0) ? 1 : 0});
+    for (const auto value : found->second) {
+      const double positive = value && *value > 0.0 ? 1.0 : 0.0;
+      flags.push_back({row.date, row.value && *row.value == positive ? 1 : 0});
+    }
   }
   return flags;
 }
 
 std::vector<Summary> run_anomalies(const std::filesystem::path& forecast_directory,
                                    const std::filesystem::path& price_directory) {
-  std::map<std::string, std::map<std::string, int>> by_asset;
+  std::map<std::string, std::vector<Flag>> by_asset;
   for (const auto& asset : assets) {
     const auto flags = compare(read(forecast_directory / ("market_forecast_" + asset + ".csv"), "predicted"),
                                read(price_directory / ("returns_data_" + asset + ".csv"), "return"));
-    auto& rows = by_asset[asset];
-    for (const auto& flag : flags) if (!rows.emplace(flag.date, flag.anomaly).second)
-      throw std::invalid_argument("duplicate joined forecast date: " + flag.date);
+    by_asset[asset] = flags;
     std::ofstream output(price_directory / ("anomaly_" + asset + ".csv"), std::ios::binary);
     if (!output) throw std::runtime_error("cannot write anomaly file for " + asset);
     output << "date,anomaly_" << asset << '\n';
-    for (const auto& [date, anomaly] : rows) output << date << ',' << anomaly << '\n';
+    for (const auto& flag : flags) output << flag.date << ',' << flag.anomaly << '\n';
   }
+  auto by_date = [](const std::vector<Flag>& flags) {
+    std::map<std::string, std::vector<int>> result;
+    for (const auto& flag : flags) result[flag.date].push_back(flag.anomaly);
+    return result;
+  };
+  const auto ibov_by_date = by_date(by_asset["ibov"]);
+  const auto usdbrl_by_date = by_date(by_asset["usdbrl"]);
   std::vector<Summary> summary;
   std::ofstream output(price_directory / "combined_anomalies.csv", std::ios::binary);
   if (!output) throw std::runtime_error("cannot write combined anomaly file");
   output << "date,anomaly_di,anomaly_ibov,anomaly_usdbrl,total_anomalies\n";
-  for (const auto& [date, di] : by_asset["di"]) {
-    const auto ibov = by_asset["ibov"].find(date), usdbrl = by_asset["usdbrl"].find(date);
-    if (ibov == by_asset["ibov"].end() || usdbrl == by_asset["usdbrl"].end()) continue;
-    const int total = di + ibov->second + usdbrl->second;
-    summary.push_back({date, di, ibov->second, usdbrl->second, total});
-    output << date << ',' << di << ',' << ibov->second << ',' << usdbrl->second << ',' << total << '\n';
+  for (const auto& di : by_asset["di"]) {
+    const auto ibov = ibov_by_date.find(di.date), usdbrl = usdbrl_by_date.find(di.date);
+    if (ibov == ibov_by_date.end() || usdbrl == usdbrl_by_date.end()) continue;
+    for (int ibov_value : ibov->second) {
+      for (int usdbrl_value : usdbrl->second) {
+        const int total = di.anomaly + ibov_value + usdbrl_value;
+        summary.push_back({di.date, di.anomaly, ibov_value, usdbrl_value, total});
+        output << di.date << ',' << di.anomaly << ',' << ibov_value << ',' << usdbrl_value << ',' << total << '\n';
+      }
+    }
   }
   return summary;
 }
