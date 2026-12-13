@@ -58,6 +58,25 @@ EvaluationResponse local_vol_surface_response(const std::string& body) {
   }catch(const std::exception&e){return {422,fail(e).dump()};}
 }
 
+EvaluationResponse local_vol_decompose_response(const std::string& body) {
+  try {
+    const Json root=Json::parse(body);
+    const auto p=market(root.value("market",Json::object()));
+    const auto pts=points(p);
+    const auto lv=local_surface(p,pts);
+    const double lo=pts.front().time,hi=pts.back().time;
+    const double k=root.value("k",0.0),requested=root.value("T",.5),t=std::clamp(requested,lo,hi);
+    const auto d=lv.decompose(k,t);
+    std::string method=root.value("method",std::string("svi"));
+    if(method!="svi"&&method!="sabr"&&method!="poly"&&method!="linear")method="svi";
+    return {200,Json({{"method",method},{"T_min",lo},{"T_max",hi},{"k",d.k},{"T",d.time},
+      {"w",d.w},{"implied_vol",d.implied_vol},{"dwdk",d.dwdk},{"d2wdk2",d.d2wdk2},
+      {"dwdT",d.dwdt},{"term_skew",d.term_skew},{"term_quartic",d.term_quartic},
+      {"term_curv",d.term_curvature},{"denom",d.denominator},{"v_loc",d.local_variance},
+      {"sigma_lv",d.local_vol}}).dump()};
+  }catch(const std::exception&e){return {422,fail(e).dump()};}
+}
+
 EvaluationResponse local_vol_price_response(const std::string& body) {
   try {
     const Json root=Json::parse(body);const auto p=market(root.value("market",Json::object()));const auto pts=points(p);const auto lv=local_surface(p,pts);
