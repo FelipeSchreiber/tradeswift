@@ -22,7 +22,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 | `src/cvm_funds.py` and `api/routers/hedge_funds.py` | CVM endpoints and AUM time series | CVM endpoints and AUM time series | Full hedge-fund routes, CSV edge cases and tied-order differences |
 | `data/collectors/cvm/*` | Not ported | Not ported | CVM ingestion, schemas, retry/cache, data validation |
 | `data/processors/cvm_balancos/*` | Shared description, period, scale, refiling and account-classification utilities ported | Shared description, period, scale, refiling and account-classification utilities ported | Balance-sheet and income-statement series builders and CSV ingestion remain |
-| `data/processors/funds/*` | TP_FUNDO correction, monthly categories, AUM splits/indices and per-fund same-base performance ported | TP_FUNDO correction, monthly categories, AUM splits/indices and per-fund same-base performance ported | CDA/file ingestion and remaining fund performance/category workflows |
+| `data/processors/funds/*` | TP_FUNDO correction, monthly categories, AUM indices, same-base performance, CDI excess returns and rolling AUM changes ported | TP_FUNDO correction, monthly categories, AUM indices, same-base performance, CDI excess returns and rolling AUM changes ported | CDA/file ingestion and remaining fund performance/category workflows |
 | `data/collectors/market/*`, `data/collectors/macro/*` | Not ported | Not ported | Market/macro ingestion interfaces and fixtures |
 | `etl/*` | Threshold signal, daily close-return, policy-signal split, first-difference and daily OHLC transforms ported | Threshold signal, daily close-return, policy-signal split, first-difference and daily OHLC transforms ported | Remaining file wrappers, ETL stages, schemas, idempotency and error handling |
 | `strategies/indicators/*` | Nine technical-indicator cores, trend strength, carry ratio, rolling mode, EWMA correlation/covariance ported | Nine technical-indicator cores, trend strength, carry ratio, rolling mode, EWMA correlation/covariance ported | Determinant and zero-mean Mahalanobis numerical cores added; CSV/plot wrappers, rolling orchestration and broad missing-data parity remain |
@@ -81,8 +81,8 @@ conversion path; pickle bytes are not a portable Java/C++ interchange format.
 
 Latest acceptance run: `make test` passed with the TP_FUNDO backfill,
 structural-register fallback, master/feeder role table and monthly category
-series, AUM split, weighted-index, same-base performance and fund date utility
-tests included, along with all API contracts. Live Binance access and
+series, AUM split, weighted-index, same-base performance, date and benchmark
+utility tests included, along with all API contracts. Live Binance access and
 byte-for-byte pandas CSV/hash parity remain unverified.
 
 
