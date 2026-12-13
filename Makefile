@@ -64,6 +64,13 @@ $(BUILD_DIR)/hedge-fund-index: cpp/hedge_fund_index_cli.cpp cpp/hedge_fund_index
 	mkdir -p $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) cpp/hedge_fund_index_cli.cpp cpp/hedge_fund_index_files.cpp cpp/hedge_fund_index.cpp -o $@
 
+.PHONY: hedge-fund-index-signal
+hedge-fund-index-signal: $(BUILD_DIR)/hedge-fund-index-signal
+
+$(BUILD_DIR)/hedge-fund-index-signal: cpp/hedge_fund_index_signal_cli.cpp cpp/hedge_fund_index_signal_files.cpp cpp/hedge_fund_index_signal_files.hpp cpp/technical_indicators.cpp cpp/technical_indicators.hpp cpp/ewma_volatility.cpp cpp/ewma_volatility.hpp cpp/csv.hpp
+	mkdir -p $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) cpp/hedge_fund_index_signal_cli.cpp cpp/hedge_fund_index_signal_files.cpp cpp/technical_indicators.cpp cpp/ewma_volatility.cpp -o $@
+
 $(DAILY_OHLC_CLI): cpp/daily_ohlc_cli.cpp cpp/daily_ohlc_files.cpp cpp/daily_ohlc_files.hpp cpp/daily_returns.cpp cpp/daily_returns.hpp cpp/csv.hpp
 	mkdir -p $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) cpp/daily_ohlc_cli.cpp cpp/daily_ohlc_files.cpp cpp/daily_returns.cpp -o $@
