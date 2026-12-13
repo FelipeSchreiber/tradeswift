@@ -21,6 +21,21 @@ public final class TechnicalIndicators {
     public record CarryResult(double[] indicator,double[] signal) {}
     public record TrendStrengthResult(java.util.List<String> columns, double[][] values) {}
 
+    /** Equivalent to etl.transform_data.cut_strategies_threshold.create_signal_column. */
+    public static int[] createSignalColumn(double[] values, double threshold) {
+        return createSignalColumn(values, threshold, 0.0);
+    }
+
+    public static int[] createSignalColumn(double[] values, double threshold, double distanceToZero) {
+        if (values == null) throw new IllegalArgumentException("values are required");
+        int[] signals = new int[values.length];
+        for (int i = 0; i < values.length; i++) {
+            if (values[i] > threshold + distanceToZero) signals[i] = 1;
+            else if (values[i] < threshold - distanceToZero) signals[i] = -1;
+        }
+        return signals;
+    }
+
     /** Rolling-simple-average RSI matching rsi_signal.calculate_rsi. */
     public static double[] rsi(double[] close, int window) {
         if (close == null || window < 1) throw new IllegalArgumentException("close and window are required");

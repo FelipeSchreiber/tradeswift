@@ -8,6 +8,12 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class TechnicalIndicatorsTest {
+    @Test void thresholdSignalsUseStrictBoundsAndZeroForMissingValues() {
+        double[] values={47,48,49,50,51,52,53,Double.NaN};
+        assertArrayEquals(new int[]{-1,0,0,0,0,0,1,0},
+                TechnicalIndicators.createSignalColumn(values,50,2));
+    }
+
     @Test void rsiMatchesPandasRollingMeanAndCrossingSignals() {
         double[] close={10,9,8,7,6,7,8,9,10,9,8,7,8,9,10};
         double[] actual=TechnicalIndicators.rsi(close,3);
