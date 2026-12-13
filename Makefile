@@ -14,6 +14,7 @@ PORTFOLIO_OPT_TEST := $(BUILD_DIR)/portfolio-optimizer-test
 BACKTEST_TEST := $(BUILD_DIR)/backtest-engine-test
 EWMA_TEST := $(BUILD_DIR)/ewma-volatility-test
 TECH_INDICATORS_TEST := $(BUILD_DIR)/technical-indicators-test
+STRATEGY_PORTFOLIO_TEST := $(BUILD_DIR)/strategy-portfolio-test
 MATH_SOURCES := cpp/black_scholes.cpp cpp/volatility_models.cpp cpp/local_vol_surface.cpp cpp/log_spot_simulation.cpp cpp/numpy_random.cpp cpp/market_surface.cpp cpp/smile_interpolation.cpp cpp/backtest_engine.cpp cpp/ewma_volatility.cpp
 MATH_HEADERS := cpp/black_scholes.hpp cpp/volatility_models.hpp cpp/local_vol_surface.hpp cpp/log_spot_simulation.hpp cpp/numpy_random.hpp cpp/market_surface.hpp cpp/smile_interpolation.hpp cpp/backtest_engine.hpp cpp/ewma_volatility.hpp
 
@@ -73,7 +74,11 @@ $(TECH_INDICATORS_TEST): tests/technical_indicators_test.cpp cpp/technical_indic
 	mkdir -p $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) tests/technical_indicators_test.cpp cpp/technical_indicators.cpp cpp/ewma_volatility.cpp -o $@
 
-test: $(PORTFOLIO_OPT_TEST) $(BACKTEST_TEST) $(EWMA_TEST) $(TECH_INDICATORS_TEST) $(SERVER) $(PRICING_TEST) $(VOLATILITY_TEST) $(LOCAL_VOL_TEST) $(SIMULATION_TEST) $(RANDOM_TEST) $(MARKET_TEST) $(INTERPOLATION_TEST) $(STRATEGY_TEST)
+$(STRATEGY_PORTFOLIO_TEST): tests/strategy_portfolio_test.cpp cpp/strategy_portfolio.cpp cpp/strategy_portfolio.hpp third_party/nlohmann/json.hpp
+	mkdir -p $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) tests/strategy_portfolio_test.cpp cpp/strategy_portfolio.cpp -o $@
+
+test: $(PORTFOLIO_OPT_TEST) $(BACKTEST_TEST) $(EWMA_TEST) $(TECH_INDICATORS_TEST) $(STRATEGY_PORTFOLIO_TEST) $(SERVER) $(PRICING_TEST) $(VOLATILITY_TEST) $(LOCAL_VOL_TEST) $(SIMULATION_TEST) $(RANDOM_TEST) $(MARKET_TEST) $(INTERPOLATION_TEST) $(STRATEGY_TEST)
 	bash tests/http_contract.sh "$(abspath $(SERVER))"
 	$(PRICING_TEST)
 	$(VOLATILITY_TEST)
@@ -87,6 +92,7 @@ test: $(PORTFOLIO_OPT_TEST) $(BACKTEST_TEST) $(EWMA_TEST) $(TECH_INDICATORS_TEST
 	$(BACKTEST_TEST)
 	$(EWMA_TEST)
 	$(TECH_INDICATORS_TEST)
+	$(STRATEGY_PORTFOLIO_TEST)
 	node tests/evaluation_contract.js "$(abspath $(SERVER))"
 	node tests/surface_contract.js "$(abspath $(SERVER))"
 	node tests/strategies_contract.js "$(abspath $(SERVER))"
@@ -94,6 +100,7 @@ test: $(PORTFOLIO_OPT_TEST) $(BACKTEST_TEST) $(EWMA_TEST) $(TECH_INDICATORS_TEST
 	node tests/cvm_funds_contract.js "$(abspath $(SERVER))"
 	node tests/hedge_funds_contract.js "$(abspath $(SERVER))"
 	node tests/options_analytics_contract.js "$(abspath $(SERVER))"
+	node tests/data_catalog_contract.js "$(abspath $(SERVER))"
 
 clean:
 	rm -rf $(BUILD_DIR)

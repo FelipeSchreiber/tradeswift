@@ -25,7 +25,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 | `data/processors/funds/*` | Not ported | Not ported | AUM, fund classification, master-feeder and category series |
 | `data/collectors/market/*`, `data/collectors/macro/*` | Not ported | Not ported | Market/macro ingestion interfaces and fixtures |
 | `etl/*` | Not ported | Not ported | ETL stages, schemas, idempotency and error handling |
-| `strategies/indicators/*` | Nine technical-indicator cores, carry ratio, rolling mode, EWMA correlation/covariance ported | Nine technical-indicator cores, carry ratio, rolling mode, EWMA correlation/covariance ported | Determinant and zero-mean Mahalanobis numerical cores added; CSV/plot wrappers, rolling orchestration and broad missing-data parity remain |
+| `strategies/indicators/*` | Nine technical-indicator cores, trend strength, carry ratio, rolling mode, EWMA correlation/covariance ported | Nine technical-indicator cores, trend strength, carry ratio, rolling mode, EWMA correlation/covariance ported | Determinant and zero-mean Mahalanobis numerical cores added; CSV/plot wrappers, rolling orchestration and broad missing-data parity remain |
 | `strategies/forecasting_returns/*` | Not ported | Not ported | Model pipeline, feature engineering and reproducible evaluation |
 | `lib/strategy_and_portfolio_obj.py` | Signal-return calculation, Strategy/Portfolio models and JSON persistence | Signal-return calculation, Strategy/Portfolio models and JSON persistence | Legacy Python pickle conversion and full pandas missing/non-finite parity |
 | `api/routers/options.py` | Surface, interpolation, local-vol surface and price routes present | Surface, interpolation, local-vol surface and price routes present | Full request/response and seeded numerical parity; malformed input parity |
@@ -78,6 +78,11 @@ The strategy and portfolio domain objects now have native C++ models,
 signal-to-return calculations, cumulative-return calculations, and JSON
 persistence shared in shape with Java. Python pickle files still need a
 conversion path; pickle bytes are not a portable Java/C++ interchange format.
+
+Latest acceptance run: `make clean test` passed after adding catalog read,
+mocked Binance ingestion, strategy/portfolio JSON round-trip, and trend-strength
+fixtures. Live Binance access and byte-for-byte pandas CSV/hash parity remain
+unverified.
 
 
 ## Portfolio optimization slice (experimental)

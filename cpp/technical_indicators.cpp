@@ -203,6 +203,20 @@ CarryResult carry_signal(const std::vector<double>& cdi,const std::vector<double
   if(cdi.size()!=volatility.size())throw std::invalid_argument("carry arrays must have equal lengths");
   CarryResult out;out.indicator.resize(cdi.size());out.signal.resize(cdi.size());for(std::size_t i=0;i<cdi.size();++i){out.indicator[i]=cdi[i]/volatility[i];out.signal[i]=out.indicator[i]/4;}return out;
 }
+TrendStrengthResult trend_strength(const std::vector<std::vector<double>>& close_prices,
+                                   const std::vector<std::string>& columns,
+                                   std::size_t window){
+  if(window==0)throw std::invalid_argument("window must be positive");
+  for(const auto& row:close_prices)if(row.size()!=columns.size())throw std::invalid_argument("close prices must be rectangular and align with columns");
+  TrendStrengthResult out;out.columns.reserve(columns.size());for(const auto& column:columns)out.columns.push_back(column+".trend_strength");
+  out.values.assign(close_prices.size(),std::vector<double>(columns.size(),std::numeric_limits<double>::quiet_NaN()));
+  for(std::size_t row=0;row<close_prices.size();++row)for(std::size_t col=0;col<columns.size();++col){
+    double sign_sum=0;std::size_t count=0;const std::size_t max_lag=std::min(window,row);
+    for(std::size_t lag=1;lag<=max_lag;++lag){const double current=close_prices[row][col],previous=close_prices[row-lag][col];if(std::isnan(current)||std::isnan(previous))continue;const double difference=current-previous;if(std::isnan(difference))continue;sign_sum+=(difference>0)-(difference<0);++count;}
+    if(count)out.values[row][col]=sign_sum/static_cast<double>(count);
+  }
+  return out;
+}
 std::vector<double> moving_mode(const std::vector<double>& values,std::size_t window){
   if(window==0)throw std::invalid_argument("window must be positive");
   std::vector<double> out(values.size(),std::numeric_limits<double>::quiet_NaN());

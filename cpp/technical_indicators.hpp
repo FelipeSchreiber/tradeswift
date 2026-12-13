@@ -2,6 +2,7 @@
 
 #include <vector>
 #include <map>
+#include <string>
 
 namespace tradeswift::technical_indicators {
 
@@ -20,6 +21,10 @@ struct IchimokuResult {
   std::vector<double> tenkan, kijun, senkou_a, senkou_b, chikou, s1, s2, s3, score;
 };
 struct CarryResult { std::vector<double> indicator, signal; };
+struct TrendStrengthResult {
+  std::vector<std::string> columns;
+  std::vector<std::vector<double>> values;
+};
 
 std::vector<double> rsi(const std::vector<double>& close, std::size_t window = 14);
 std::vector<int> rsi_signals(const std::vector<double>& rsi,
@@ -62,6 +67,9 @@ std::vector<int> ichimoku_signals(const std::vector<double>& close,
                                   const std::vector<double>& senkou_b);
 CarryResult carry_signal(const std::vector<double>& cdi,
                          const std::vector<double>& volatility);
+TrendStrengthResult trend_strength(const std::vector<std::vector<double>>& close_prices,
+                                   const std::vector<std::string>& columns,
+                                   std::size_t window);
 std::vector<double> moving_mode(const std::vector<double>& values,
                                 std::size_t window);
 std::vector<double> ewma_correlation(const std::vector<double>& close1,

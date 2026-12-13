@@ -218,6 +218,8 @@ struct BinanceCandle {
   std::string open, high, low, close, volume, quote_volume, taker_buy_base, taker_buy_quote;
 };
 
+EvaluationResponse error(int status, const std::string& detail);
+
 std::int64_t iso_to_millis(const std::string& value) {
   static const std::regex pattern(
       R"(^([0-9]{4})-([0-9]{2})-([0-9]{2})(?:[T ]([0-9]{2}):([0-9]{2}):([0-9]{2})(?:\.([0-9]+))?(Z|[+-][0-9]{2}:?[0-9]{2})?)?$)");
@@ -436,8 +438,11 @@ EvaluationResponse ingest_binance(const std::string& body) {
     std::map<std::int64_t, BinanceCandle> unique;
     std::optional<std::int64_t> cursor = start_ms;
     std::size_t seen = 0;
+    const char* configured_api = std::getenv("TRADESWIFT_BINANCE_API");
+    std::string api_base = configured_api && *configured_api ? configured_api : "https://api.binance.com";
+    while (!api_base.empty() && api_base.back() == '/') api_base.pop_back();
     while (true) {
-      std::string url = "https://api.binance.com/api/v3/klines?symbol=" + url_encode(symbol) +
+      std::string url = api_base + "/api/v3/klines?symbol=" + url_encode(symbol) +
           "&interval=" + url_encode(interval) + "&limit=1000";
       if (cursor) url += "&startTime=" + std::to_string(*cursor);
       if (end_ms) url += "&endTime=" + std::to_string(*end_ms);

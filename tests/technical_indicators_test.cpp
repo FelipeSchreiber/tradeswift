@@ -71,5 +71,12 @@ int main() {
   assert(std::abs(covariances[2][0][0]-.002075)<1e-15&&std::abs(covariances[2][0][1]-.001725)<1e-15);
   const auto correlations=covariance_to_correlation(covariances[2]);
   assert(correlations[0][0]==1&&std::abs(correlations[0][1]-.4878670903589642)<1e-12);
+  const auto trend=trend_strength({{1,5},{2,5},{1,3},{1,4},{NAN,6},{2,8}},
+                                  {"close","other"},2);
+  assert((trend.columns==std::vector<std::string>{"close.trend_strength","other.trend_strength"}));
+  const double trend_expected[][2]={{NAN,NAN},{1,0},{-.5,-1},{-.5,0},{NAN,1},{1,1}};
+  for(std::size_t row=0;row<6;++row)for(std::size_t col=0;col<2;++col)
+    if(std::isnan(trend_expected[row][col]))assert(std::isnan(trend.values[row][col]));
+    else assert(std::abs(trend.values[row][col]-trend_expected[row][col])<1e-12);
   std::cout<<"Technical indicator reference tests passed\n";
 }
