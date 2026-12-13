@@ -1,0 +1,120 @@
+package com.tradeswift.api;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import com.sun.net.httpserver.HttpServer;
+import java.net.InetSocketAddress;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+class DataCatalogResourceTest {
+    @TempDir Path temporaryDirectory;
+    private String previousRoot;
+    private String previousBinanceApi;
+    private DataCatalogResource resource;
+    private ObjectMapper mapper;
+
+    @BeforeEach void setUp() throws Exception {
+        previousRoot = System.getProperty("tradeswift.ckan.dir");
+        previousBinanceApi = System.getProperty("tradeswift.binance.api");
+        System.setProperty("tradeswift.ckan.dir", temporaryDirectory.resolve("ckan").toString());
+        mapper = new ObjectMapper();
+        resource = new DataCatalogResource();
+        resource.mapper = mapper;
+        Path dataset = temporaryDirectory.resolve("ckan/acme/sample");
+        Files.createDirectories(dataset);
+        Files.writeString(temporaryDirectory.resolve("ckan/catalog.json"), """
+                {"updated":"2024-01-03T00:00:00+00:00","datasets":[
+                  {"id":"acme/sample","name":"sample","title":"Sample","owner_org":"acme",
+                   "version":"1.0.0","keywords":["test"],"resources":["bars"]}]}
+                """);
+        Files.writeString(dataset.resolve("bars.csv"), "date,value\n2024-01-01,1\n2024-01-02,\n2024-01-03,3\n");
+        Files.writeString(dataset.resolve("datapackage.json"), """
+                {"name":"sample","resources":[{"name":"bars","path":"bars.csv","format":"csv",
+                 "bytes":42,"rowcount":3,"schema":{"fields":[{"name":"date"},{"name":"value"}],"primaryKey":["date"]}}]}
+                """);
+    }
+
+    @AfterEach void restoreRoot() {
+        if (previousRoot == null) System.clearProperty("tradeswift.ckan.dir");
+        else System.setProperty("tradeswift.ckan.dir", previousRoot);
+        if (previousBinanceApi == null) System.clearProperty("tradeswift.binance.api");
+        else System.setProperty("tradeswift.binance.api", previousBinanceApi);
+    }
+
+    @Test void catalogEnrichesDatasetAndAggregatesResourceStats() throws Exception {
+        var response = resource.catalog();
+        assertEquals(200, response.getStatus());
+        JsonNode body = mapper.valueToTree(response.getEntity());
+        assertEquals(1, body.path("stats").path("n_datasets").asInt());
+        assertEquals(1, body.path("stats").path("n_resources").asInt());
+        assertEquals(42, body.path("stats").path("total_bytes").asInt());
+        assertEquals(3, body.path("stats").path("total_rows").asInt());
+        assertEquals(2, body.path("datasets").get(0).path("resources").get(0).path("n_fields").asInt());
+        assertEquals("date", body.path("datasets").get(0).path("resources").get(0).path("primary_key").get(0).asText());
+    }
+
+    @Test void packageAndCsvPreviewPreserveShapeAndNullValues() {
+        assertEquals(200, resource.dataset("acme", "sample").getStatus());
+        var response = resource.resourcePreview("acme", "sample", "bars", 2);
+        assertEquals(200, response.getStatus());
+        JsonNode body = mapper.valueToTree(response.getEntity());
+        assertEquals(List.of("date", "value"), mapper.convertValue(body.path("columns"), mapper.getTypeFactory().constructCollectionType(List.class, String.class)));
+        assertEquals(2, body.path("preview_rows").asInt());
+        assertEquals(2, body.path("rows").size());
+        assertTrue(body.path("rows").get(1).get(1).isNull());
+    }
+
+    @Test void previewReportsMissingPackagesResourcesAndUnsupportedFormats() throws Exception {
+        assertEquals(404, resource.dataset("missing", "dataset").getStatus());
+        assertEquals(404, resource.resourcePreview("acme", "sample", "missing", 20).getStatus());
+        assertEquals(422, resource.resourcePreview("acme", "sample", "bars", 501).getStatus());
+        Path packagePath = temporaryDirectory.resolve("ckan/acme/sample/datapackage.json");
+        Files.writeString(packagePath, "{\"resources\":[{\"name\":\"bars\",\"path\":\"bars.csv\",\"format\":\"parquet\"}]}");
+        assertEquals(400, resource.resourcePreview("acme", "sample", "bars", 20).getStatus());
+    }
+
+    @Test void binanceIngestPersistsCsvDatapackageAndCatalogFromSpotResponse() throws Exception {
+        String payload = "[[1704067200000,\"100.0\",\"110.0\",\"90.0\",\"105.0\",\"5.0\",1704153599999,\"500.0\",10,\"2.0\",\"200.0\",\"0\"],"
+                + "[1704153600000,\"105.0\",\"115.0\",\"100.0\",\"110.0\",\"6.0\",1704239999999,\"660.0\",11,\"3.0\",\"330.0\",\"0\"],"
+                + "[1704240000000,\"110.0\",\"120.0\",\"105.0\",\"115.0\",\"7.0\",1704326399999,\"805.0\",12,\"4.0\",\"460.0\",\"0\"]]";
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/api/v3/klines", exchange -> {
+            byte[] body = payload.getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().set("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, body.length);
+            exchange.getResponseBody().write(body);
+            exchange.close();
+        });
+        server.start();
+        System.setProperty("tradeswift.binance.api", "http://127.0.0.1:" + server.getAddress().getPort());
+        try {
+            JsonNode request = mapper.readTree("{\"symbol\":\"BTCUSDT\",\"interval\":\"1d\",\"limit\":2}");
+            var response = resource.ingestBinance(request);
+            assertEquals(200, response.getStatus());
+            JsonNode body = mapper.valueToTree(response.getEntity());
+            assertEquals(2, body.path("rows").asInt());
+            assertEquals("2024-01-02", body.path("coverage_start").asText());
+            assertEquals("2024-01-03", body.path("coverage_end").asText());
+            JsonNode packageResponse = mapper.readTree(Files.readString(
+                    Path.of(body.path("datapackage").asText())));
+            assertEquals(2, packageResponse.path("resources").get(0).path("rowcount").asInt());
+            assertTrue(packageResponse.path("resources").get(0).path("hash").asText().startsWith("sha256:"));
+            JsonNode catalog = mapper.valueToTree(resource.catalog().getEntity());
+            assertEquals(2, catalog.path("stats").path("n_datasets").asInt());
+            var preview = resource.resourcePreview("binance", "binance-btcusdt-1d", "btcusdt-1d", 2);
+            assertEquals(2, mapper.valueToTree(preview.getEntity()).path("preview_rows").asInt());
+        } finally {
+            server.stop(0);
+        }
+    }
+}

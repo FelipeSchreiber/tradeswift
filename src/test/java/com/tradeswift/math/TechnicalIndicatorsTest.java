@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class TechnicalIndicatorsTest {
@@ -99,5 +100,18 @@ class TechnicalIndicatorsTest {
         assertEquals(.002075,states[2][0][0],1e-15);assertEquals(.001725,states[2][0][1],1e-15);
         double[][] corr=TechnicalIndicators.covarianceToCorrelation(states[2]);
         assertEquals(1,corr[0][0],0);assertEquals(.4878670903589642,corr[0][1],1e-12);
+    }
+
+    @Test void trendStrengthMatchesLagSignAverageAndMissingDataRules() {
+        double n = Double.NaN;
+        var result = TechnicalIndicators.trendStrength(
+                new double[][]{{1,5},{2,5},{1,3},{1,4},{n,6},{2,8}},
+                List.of("close", "other"), 2);
+        assertEquals(List.of("close.trend_strength", "other.trend_strength"), result.columns());
+        double[][] expected = {{n,n},{1,0},{-.5,-1},{-.5,0},{n,1},{1,1}};
+        for (int row=0; row<expected.length; row++) for (int col=0; col<2; col++) {
+            if (Double.isNaN(expected[row][col])) assertTrue(Double.isNaN(result.values()[row][col]));
+            else assertEquals(expected[row][col], result.values()[row][col], 1e-12);
+        }
     }
 }

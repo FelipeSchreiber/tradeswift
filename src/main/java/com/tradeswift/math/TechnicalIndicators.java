@@ -19,6 +19,7 @@ public final class TechnicalIndicators {
     public record IchimokuResult(double[] tenkan,double[] kijun,double[] senkouA,double[] senkouB,
                                  double[] chikou,double[] s1,double[] s2,double[] s3,double[] score) {}
     public record CarryResult(double[] indicator,double[] signal) {}
+    public record TrendStrengthResult(java.util.List<String> columns, double[][] values) {}
 
     /** Rolling-simple-average RSI matching rsi_signal.calculate_rsi. */
     public static double[] rsi(double[] close, int window) {
@@ -211,6 +212,43 @@ public final class TechnicalIndicators {
         double[] indicator=new double[cdi.length],signal=new double[cdi.length];
         for(int i=0;i<cdi.length;i++){indicator[i]=cdi[i]/volatility[i];signal[i]=indicator[i]/4;}
         return new CarryResult(indicator,signal);
+    }
+
+    /**
+     * Mean sign of price changes over lags 1..window, matching
+     * data.processors.funds._utils.generate_trend_strength.
+     * Rows with no valid lag comparison remain NaN.
+     */
+    public static TrendStrengthResult trendStrength(double[][] closePrices,
+                                                    java.util.List<String> columns,
+                                                    int window) {
+        if (closePrices == null || columns == null || window < 1)
+            throw new IllegalArgumentException("close prices, columns, and positive window are required");
+        int width = columns.size();
+        for (double[] row : closePrices) {
+            if (row == null || row.length != width)
+                throw new IllegalArgumentException("close prices must be rectangular and align with columns");
+        }
+        java.util.List<String> outputColumns = columns.stream().map(c -> c + ".trend_strength").toList();
+        double[][] values = new double[closePrices.length][width];
+        for (double[] row : values) Arrays.fill(row, Double.NaN);
+        for (int row = 0; row < closePrices.length; row++) {
+            for (int col = 0; col < width; col++) {
+                double signSum = 0;
+                int count = 0;
+                for (int lag = 1; lag <= window && lag <= row; lag++) {
+                    double current = closePrices[row][col];
+                    double previous = closePrices[row - lag][col];
+                    if (Double.isNaN(current) || Double.isNaN(previous)) continue;
+                    double difference = current - previous;
+                    if (Double.isNaN(difference)) continue;
+                    signSum += Math.signum(difference);
+                    count++;
+                }
+                if (count > 0) values[row][col] = signSum / count;
+            }
+        }
+        return new TrendStrengthResult(outputColumns, values);
     }
 
     /** Full-window rolling mode; ties choose the smallest value as scipy.stats.mode does. */

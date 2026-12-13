@@ -226,7 +226,7 @@ public class DataCatalogResource {
         List<Candle> rows = new ArrayList<>();
         Long cursor = startMs;
         while (true) {
-            StringBuilder url = new StringBuilder("https://api.binance.com/api/v3/klines?symbol=")
+            StringBuilder url = new StringBuilder(binanceApiBase()).append("/api/v3/klines?symbol=")
                     .append(URLEncoder.encode(symbol, StandardCharsets.UTF_8))
                     .append("&interval=").append(URLEncoder.encode(interval, StandardCharsets.UTF_8))
                     .append("&limit=").append(BINANCE_PAGE_LIMIT);
@@ -260,6 +260,13 @@ public class DataCatalogResource {
         rows = new ArrayList<>(unique.values());
         if (limit != null && rows.size() > limit) rows = new ArrayList<>(rows.subList(rows.size() - limit, rows.size()));
         return rows;
+    }
+
+    private static String binanceApiBase() {
+        String configured = System.getenv("TRADESWIFT_BINANCE_API");
+        if (configured == null || configured.isBlank()) configured = System.getProperty("tradeswift.binance.api", "https://api.binance.com");
+        while (configured.endsWith("/")) configured = configured.substring(0, configured.length() - 1);
+        return configured;
     }
 
     private Long toEpochMillis(String value) {
