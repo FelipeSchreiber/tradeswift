@@ -20,7 +20,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 | `src/portfolio_opt.py` | Asset simulation, six optimizer IDs, experimental optimizer core, risk-budget weights | Asset simulation, six optimizer IDs, experimental optimizer core, risk-budget weights | SciPy SLSQP and DE initialization/RNG/convergence parity, exact comparison fixtures, full error/history parity, API limits |
 | `backtest_engine/backtest_engine.py` | Backtest core, CSV ingestion and duplicate-index joins | Backtest core, CSV ingestion and duplicate-index joins | Plotly chart/shading output and full malformed-input/date parity |
 | `src/cvm_funds.py` and `api/routers/hedge_funds.py` | CVM routes, AUM, fund table and four performance routes | CVM routes, AUM, fund table and four performance routes | CSV/date edge cases, pandas ordering and rounding parity |
-| `data/collectors/cvm/*` | CDA, class history, consolidated registry, annual FCA, and open-fund archive/aggregation workflows | CDA, class history, consolidated registry, annual FCA, and open-fund archive/aggregation workflows | Remaining CVM collectors, retry/cache, schemas, validation, integration; open-fund gather retains the Python 2020–2025 filename window |
+| `data/collectors/cvm/*` | CDA, class history, consolidated registry, annual FCA, open-fund archive/aggregation, and daily-informe workflows | CDA, class history, consolidated registry, annual FCA, open-fund archive/aggregation, and daily-informe workflows | Remaining CVM collectors, retry/cache, schemas, validation, integration; open-fund gather retains the Python 2020–2025 filename window |
 | `data/processors/cvm_balancos/*` | Shared utilities, balance-sheet and DRE/DVA YTD/LTM builders, Latin-1 CSV ingestion and CSV outputs ported | Shared utilities, balance-sheet and DRE/DVA YTD/LTM builders, Latin-1 CSV ingestion and CSV outputs ported | Python CLI summaries and exact pandas CSV formatting parity remain |
 | `data/processors/funds/*` | TP_FUNDO correction, monthly categories, AUM indices, same-base performance, CDI excess returns, rolling AUM changes, information ratio, and risk-budget allocation ported | TP_FUNDO correction, monthly categories, AUM indices, same-base performance, CDI excess returns, rolling AUM changes, information ratio, and risk-budget allocation ported | CDA/file ingestion, plotting, and remaining workflows |
 | `data/collectors/market/*`, `data/collectors/macro/*` | Not ported | Not ported | Market/macro ingestion interfaces and fixtures |
@@ -46,7 +46,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 
 ## Current limitations
 
-This ledger is an initial source-tree inventory, not a claim that every file has been fully compared. The latest Java `mvn -q test` run passed all 147 tests. The C++ `make test` suite passed with the current portfolio and Binance contract fixtures.
+This ledger is an initial source-tree inventory, not a claim that every file has been fully compared. Latest Java 21 `mvn -q test` passed all 151 tests, including CVM daily-informe file-workflow fixtures. Latest C++ `make test` passed with the matching daily-informe fixture.
 
 Java and C++ Black-Scholes pricing now accept arbitrary-rank array inputs for
 the four array-capable `gk_price` arguments, including NumPy-style trailing-axis
@@ -134,7 +134,7 @@ persistence shared in shape with C++. Python pickle files still need a
 conversion path; pickle bytes are not a portable Java/C++ interchange format.
 
 Latest full Java acceptance run (2026-12-13): Java 21 `mvn -q test` passed all
-149 tests. The suite exercised the Java API, including the legacy `POST
+151 tests. The suite exercised the Java API, including the legacy `POST
 /api/price` route and its `GET` method response. Live Binance access and
 byte-for-byte pandas CSV/hash parity remain unverified.
 
