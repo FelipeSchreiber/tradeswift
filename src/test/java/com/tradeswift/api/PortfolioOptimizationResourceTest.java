@@ -58,6 +58,9 @@ class PortfolioOptimizationResourceTest {
         assertEquals(400, given().contentType("application/json")
                 .body("{\"metric\":\"invalid\",\"n_assets\":2,\"n\":60}")
                 .post("/api/portfolio-opt/optimize").statusCode());
+        assertEquals(422, given().contentType("application/json")
+                .body("{\"metric\":null,\"n_assets\":2,\"n\":60}")
+                .post("/api/portfolio-opt/optimize").statusCode());
         var defaultDirection = given().contentType("application/json")
                 .body("{\"metric\":\"ann_vol\",\"direction\":null,\"algorithms\":[\"equal_weight\"],\"n_assets\":2,\"n\":60}")
                 .post("/api/portfolio-opt/optimize");

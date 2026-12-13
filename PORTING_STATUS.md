@@ -17,7 +17,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 | `src/local_vol.py` | Dupire surface, decomposition, and seeded MC price present | Dupire surface, decomposition, and seeded MC price present | Python numeric fixtures, edge cases and MC parity |
 | `src/strategy_object.py` | Evaluation contract partially represented | Evaluation contract partially represented | Strict schema, dates, finite simple returns, extra-field rejection |
 | `src/strategy_eval.py` | Evaluation and metrics port in part | Evaluation and metrics port in part | Metric-by-metric parity, histograms, drawdown episodes, seeded simulation |
-| `src/portfolio_opt.py` | Asset simulation, experimental optimizer core, risk-budget weights | Asset simulation, experimental optimizer core, risk-budget weights | Python-parity optimizer behavior, SLSQP/differential evolution, six-algorithm parity, convergence histories, rankings, API |
+| `src/portfolio_opt.py` | Asset simulation, six optimizer IDs, experimental optimizer core, risk-budget weights | Asset simulation, six optimizer IDs, experimental optimizer core, risk-budget weights | SciPy SLSQP and DE initialization/RNG/convergence parity, exact comparison fixtures, full error/history parity, API limits |
 | `backtest_engine/backtest_engine.py` | Backtest core, CSV ingestion and duplicate-index joins | Backtest core, CSV ingestion and duplicate-index joins | Plotly chart/shading output and full malformed-input/date parity |
 | `src/cvm_funds.py` and `api/routers/hedge_funds.py` | CVM routes, AUM, fund table and four performance routes | CVM routes, AUM, fund table and four performance routes | CSV/date edge cases, pandas ordering and rounding parity |
 | `data/collectors/cvm/*` | CDA, class history, consolidated registry, annual FCA, and open-fund archive/aggregation workflows | CDA, class history, consolidated registry, annual FCA, and open-fund archive/aggregation workflows | Remaining CVM collectors, retry/cache, schemas, validation, integration; open-fund gather retains the Python 2020–2025 filename window |
@@ -74,7 +74,7 @@ column selection rather than assuming a single `predicted` field.
 Focused Java tests now cover extra numeric columns, duplicate-date Cartesian
 joins, per-asset index formatting, and date ordering.
 
-The optimizer cores are not verified as Python-equivalent. Java now exposes `/api/portfolio-opt/optimize` with simulated assets and full comparison-shaped responses for the four implemented algorithms; it is still partial parity because default selection omits SLSQP and differential evolution. The existing matrix endpoint remains at `/api/experimental/portfolio-opt/optimize`. Random number generation and analytic methods differ from Python. SVI/SABR slice fits now use bounded damped least squares; SVI fit parameters can differ from SciPy's trust-region reflective solver even when fitted-vol RMSE is comparable. Slice grouping and the options API remain unported. CVM fund ordering is deterministic but differs from pandas for ties; a limit cutting a tie can select different funds.
+The optimizer cores are not verified as Python-equivalent. Java exposes `/api/portfolio-opt/optimize` with all six comparison algorithms and keeps the matrix endpoint at `/api/experimental/portfolio-opt/optimize`. Its SLSQP and differential-evolution routines are approximations; RNG streams, DE initialization, stopping/convergence histories, and numerical results can differ from SciPy. SVI/SABR slice fits now use bounded damped least squares; SVI fit parameters can differ from SciPy's trust-region reflective solver even when fitted-vol RMSE is comparable. Slice grouping and the options API remain unported. CVM fund ordering is deterministic but differs from pandas for ties; a limit cutting a tie can select different funds.
 
 The fund risk-budget allocation objective is now available in Java and C++ with
 long-only simplex constraints and a projected-gradient solve. It covers the
@@ -95,9 +95,9 @@ The simulated portfolio optimization endpoint now applies the Python Pydantic
 dimension bounds (2–100 assets and 60–2,520 observations), treats a null
 direction as the metric default, and distinguishes validation failures (422)
 from optimizer value errors (400). Tests cover the lower-volatility direction,
-negative seeds, unknown metrics/algorithms, and boundary rejection. This only
-aligns the request contract; the optimizer algorithms and generated numerical
-results still differ from Python.
+negative seeds, explicit-null metric rejection, unknown metrics/algorithms, and
+boundary rejection. This only aligns the request contract; the optimizer
+algorithms and generated numerical results still differ from Python.
 
 The data catalog routes load the local CKAN catalog and datapackages, preview
 CSV/JSON/NDJSON resources, and fetch and ingest Binance OHLCV through the
@@ -126,7 +126,7 @@ byte-for-byte pandas CSV/hash parity remain unverified.
 
 - Added `PortfolioOptimizer` with the 12 Python metric identifiers, portfolio metric calculations, long-only simplex projection, equal-weight baseline, seeded Monte Carlo search, and covariance-based minimum-variance / maximum-Sharpe candidates.
 - Added JUnit coverage for simplex constraints, deterministic search, invalid inputs, and `POST /api/experimental/portfolio-opt/optimize` with caller-supplied return matrices.
-- The experimental endpoint returns weights, objective, metrics, evaluation count and convergence history. The public simulated endpoint now returns dates, asset metadata, per-algorithm equity/drawdown, top weights, runtime and ranking for the four supported algorithms.
+- The experimental endpoint returns weights, objective, metrics, evaluation count and convergence history. The public simulated endpoint returns dates, asset metadata, per-algorithm equity/drawdown, top weights, runtime and ranking for all six catalog algorithms.
 - The original catalog includes SLSQP and differential evolution, neither of which is implemented in the experimental optimizer.
 
 ### Portfolio optimizer metric parity update
@@ -135,7 +135,7 @@ byte-for-byte pandas CSV/hash parity remain unverified.
 - Added deterministic tests against a four-observation return vector for the added statistics.
 - The 12-item metric *selection* catalog remains unchanged because it mirrors `src/portfolio_opt.py::METRICS`; the additional seven fields are returned as diagnostics, not selectable optimization objectives.
 - Edge cases with zero downside produce infinite Omega in the mathematical definition; constant-return skew/kurtosis are undefined (NaN), matching SciPy semantics. JSON transport behavior for these non-finite edge cases still needs explicit parity tests.
-- The optimizer still does not implement SLSQP or differential evolution, Python `default_rng` Dirichlet draws, or full six-algorithm dashboard parity.
+- SLSQP and differential evolution are implemented as local approximations. SciPy's SLSQP subproblem/stopping behavior, Sobol DE initialization, NumPy `default_rng` stream, and full numerical/convergence parity remain acceptance work.
 
 
 ### Continuous integration and latest edge-case work

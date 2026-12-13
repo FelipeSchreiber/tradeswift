@@ -24,6 +24,9 @@ public class PortfolioOptimizationResource {
         if (body == null || !body.isObject())
             return Response.status(422).entity(Map.of("detail", "request must be an object")).build();
         try {
+            JsonNode metricNode = body.get("metric");
+            if (metricNode != null && metricNode.isNull())
+                return Response.status(422).entity(Map.of("detail", "metric must be a string")).build();
             for (String field : List.of("metric", "direction")) {
                 JsonNode value = body.get(field);
                 if (value != null && !value.isNull() && !value.isTextual())
