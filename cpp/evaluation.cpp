@@ -331,7 +331,7 @@ J metrics(const std::vector<double>& r) {
           {"sharpe",vol > 0 ? ann/vol : 0},{"sortino",down > 0 ? ann/down : 0},
           {"calmar",mdd < 0 ? ann/std::abs(mdd) : 0},{"max_drawdown",mdd},
           {"mdd_vol",vol > 0 ? std::abs(mdd)/vol : 0},{"var",var},{"cvar",tail_sum/tail_n},
-          {"hit_ratio",static_cast<double>(hits)/n},{"omega",losses > 0 ? gains/losses : nan},
+          {"hit_ratio",static_cast<double>(hits)/n},{"omega",losses > 0 ? gains/losses : std::numeric_limits<double>::infinity()},
           {"skew",n > 2 ? (flat ? nan : m3/std::pow(m2, 1.5)) : 0},
           {"kurtosis",n > 3 ? (flat ? nan : m4/(m2*m2)-3) : 0},
           {"best",sorted.back()},{"worst",sorted.front()},{"mean_daily",mean},{"vol_daily",daily}};
