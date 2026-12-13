@@ -64,3 +64,10 @@ This ledger is an initial source-tree inventory, not a claim that every file has
 - The 12-item metric *selection* catalog remains unchanged because it mirrors `src/portfolio_opt.py::METRICS`; the additional seven fields are returned as diagnostics, not selectable optimization objectives.
 - Edge cases with zero downside produce infinite Omega in the mathematical definition; constant-return skew/kurtosis are undefined (NaN), matching SciPy semantics. JSON transport behavior for these non-finite edge cases still needs explicit parity tests.
 - The optimizer still does not implement SLSQP or differential evolution, NumPy PCG64-compatible seeded draws, or the full dashboard response contract. Builds/tests remain unexecuted here.
+
+
+### Continuous integration and latest edge-case work
+
+- Added a branch-scoped GitHub Actions workflow at `.github/workflows/ci.yml`: Java uses Temurin 21 and runs `mvn verify`; C++ installs the compiler/build tools and runs `make clean test`.
+- C++ strategy evaluation now represents Omega with positive infinity when there are no negative observations, matching the Python mathematical definition and Java's in-memory metric. The public JSON evaluation layer rejects non-finite results, so the transport-level behavior remains an error rather than silently substituting a finite value.
+- GitHub reports no push-triggered workflow runs for the workflow commits at the time of inspection. CI execution is therefore not yet verified.
