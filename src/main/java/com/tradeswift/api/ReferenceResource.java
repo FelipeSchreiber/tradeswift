@@ -123,7 +123,16 @@ public class ReferenceResource {
             }
 
             String path = request.getUriInfo().getRequestUri().getRawPath();
-            if ("/api/health/".equals(path) || "/api/defaults/".equals(path)
+            if (path.matches("^/api/data/(catalog|ingest/binance)/$")
+                    || path.matches("^/api/data/dataset/[^/]+/[^/]+/$")
+                    || path.matches("^/api/data/dataset/[^/]+/[^/]+/resource/[^/]+/preview/$")) {
+                String url = request.getUriInfo().getRequestUri().toASCIIString();
+                int query = url.indexOf('?');
+                int slash = (query < 0 ? url.length() : query) - 1;
+                request.abortWith(Response.status(307)
+                        .location(URI.create(url.substring(0, slash) + url.substring(slash + 1)))
+                        .build());
+            } else if ("/api/health/".equals(path) || "/api/defaults/".equals(path)
                     || "/api/evaluation/evaluate/".equals(path) || "/api/surface/".equals(path)
                     || "/api/observed-vol/".equals(path) || "/api/evaluation/schema/".equals(path)
                     || "/api/evaluation/strategies/".equals(path) || "/api/portfolio-opt/catalog/".equals(path)
