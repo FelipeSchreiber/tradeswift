@@ -31,6 +31,7 @@
 #include "binance_options.hpp"
 #include "binance_surface.hpp"
 #include "binance_fit.hpp"
+#include "binance_localvol.hpp"
 #include "hedge_funds.hpp"
 #include "surface_api.hpp"
 #include "options_api.hpp"
@@ -496,6 +497,9 @@ Response route_request(const Request& request, unsigned short port) {
       path == "/api/binance/options/chain/" || path == "/api/binance/status/" ||
       path == "/api/binance/options/surface/" ||
       path == "/api/binance/options/fit/" ||
+      path == "/api/binance/localvol/surface/" ||
+      path == "/api/binance/localvol/decompose/" ||
+      path == "/api/binance/simulate/" ||
       path == "/api/localvol/price/" ||
       path == "/api/observed-vol/" || path == "/api/evaluation/schema/" ||
       path == "/api/evaluation/strategies/" ||
@@ -629,6 +633,12 @@ Response route_request(const Request& request, unsigned short port) {
     const auto result=tradeswift::binance_surface_response(query);response={result.status,result.status==200?"OK":"Bad Gateway",result.body,"application/json",{}};
   } else if (request.method == "GET" && path == "/api/binance/options/fit") {
     const auto result=tradeswift::binance_fit_response(query);response={result.status,result.status==200?"OK":"Bad Gateway",result.body,"application/json",{}};
+  } else if (request.method == "POST" && path == "/api/binance/localvol/surface") {
+    const auto result=tradeswift::binance_localvol_surface_response(request.body);response={result.status,result.status==200?"OK":"Bad Gateway",result.body,"application/json",{}};
+  } else if (request.method == "POST" && path == "/api/binance/localvol/decompose") {
+    const auto result=tradeswift::binance_localvol_decompose_response(request.body);response={result.status,result.status==200?"OK":"Bad Gateway",result.body,"application/json",{}};
+  } else if (request.method == "POST" && path == "/api/binance/simulate") {
+    const auto result=tradeswift::binance_simulation_response(request.body);response={result.status,result.status==200?"OK":"Bad Gateway",result.body,"application/json",{}};
   } else if (request.method == "POST" && path == "/api/localvol/price") {
     const auto result=tradeswift::local_vol_price_response(request.body);
     response={result.status,result.status==200?"OK":"Unprocessable Entity",result.body,"application/json",{}};
@@ -646,7 +656,8 @@ Response route_request(const Request& request, unsigned short port) {
   } else if (path == "/api/evaluation/evaluate" || path == "/api/surface" ||
              path == "/api/observed-vol" || path == "/api/interpolation" ||
              path == "/api/localvol/surface" || path == "/api/localvol/decompose" || path == "/api/localvol/price" || path == "/api/greeks" || path == "/api/simulate" || path == "/api/price" ||
-             path == "/api/experimental/portfolio-opt/optimize") {
+             path == "/api/experimental/portfolio-opt/optimize" || path == "/api/binance/localvol/surface" ||
+             path == "/api/binance/localvol/decompose" || path == "/api/binance/simulate") {
     response = json_response(405, "Method Not Allowed", kMethodNotAllowed);
     response.headers.emplace_back("Allow", "POST");
   } else if (path == "/api/health" || path == "/api/defaults" ||

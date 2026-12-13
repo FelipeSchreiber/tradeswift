@@ -13,7 +13,7 @@
 namespace tradeswift {
 namespace {
 using J=nlohmann::ordered_json;
-std::string param(std::string_view q,std::string_view key,const std::string& fallback){if(!q.empty()&&q.front()=='?')q.remove_prefix(1);while(!q.empty()){auto amp=q.find('&');auto part=q.substr(0,amp);auto eq=part.find('=');if(eq==part.npos){if(part==key)return "";}else if(part.substr(0,eq)==key)return std::string(part.substr(eq+1));if(amp==q.npos)break;q.remove_prefix(amp+1);}return fallback;}
+std::string param(std::string_view q,std::string_view key,const std::string& fallback){if(!q.empty()&&q.front()=='?')q.remove_prefix(1);while(!q.empty()){std::size_t amp=0;while(amp<q.size()&&q[amp]!='&')++amp;auto part=q.substr(0,amp);std::size_t eq=0;while(eq<part.size()&&part[eq]!='=')++eq;if(eq==key.size()&&std::equal(key.begin(),key.end(),part.begin()))return eq==part.size()?"":std::string(part.begin()+static_cast<std::ptrdiff_t>(eq+1),part.end());if(amp==q.size())break;q.remove_prefix(amp+1);}return fallback;}
 std::vector<double> linspace(double a,double b,int n){std::vector<double>v(static_cast<std::size_t>(n));for(int i=0;i<n;++i)v[static_cast<std::size_t>(i)]=i==n-1?b:a+(b-a)*i/(n-1);return v;}
 double interp(const std::vector<double>&x,const std::vector<double>&y,double q){if(q<=x.front())return y.front();if(q>=x.back())return y.back();auto hi=std::lower_bound(x.begin(),x.end(),q);auto i=static_cast<std::size_t>(hi-x.begin()-1);double w=(q-x[i])/(x[i+1]-x[i]);return y[i]*(1-w)+y[i+1]*w;}
 }
