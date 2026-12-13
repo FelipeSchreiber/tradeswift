@@ -120,6 +120,65 @@ public final class PortfolioOptimizer {
         return out;
     }
 
+    /** Risk-budget allocation from data/processors/funds/_utils.py. */
+    public static double[] calculateRiskBudgetWeights(double[][] covariance, double[] riskBudget) {
+        if (riskBudget == null || riskBudget.length == 0) throw new IllegalArgumentException("risk_budget_weights list cannot be empty");
+        int n = riskBudget.length;
+        if (covariance == null || covariance.length != n) throw new IllegalArgumentException("covariance shape must match risk budgets");
+        for (int i = 0; i < n; i++) {
+            if (covariance[i] == null || covariance[i].length != n) throw new IllegalArgumentException("covariance must be square");
+            if (!(riskBudget[i] > 0) || !Double.isFinite(riskBudget[i])) throw new IllegalArgumentException("risk budgets must be positive");
+            for (double value : covariance[i]) if (!Double.isFinite(value)) throw new IllegalArgumentException("covariance must be finite");
+        }
+        double[] weights = new double[n]; Arrays.fill(weights, 1.0 / n);
+        double objective = riskBudgetObjective(covariance, weights, riskBudget);
+        for (int iteration = 0; iteration < 10_000; iteration++) {
+            double[] gradient = riskBudgetGradient(covariance, weights, riskBudget);
+            double step = 1.0;
+            double[] next = weights;
+            double nextObjective = objective;
+            for (int backtrack = 0; backtrack < 60; backtrack++, step *= 0.5) {
+                double[] trial = new double[n];
+                for (int i = 0; i < n; i++) trial[i] = weights[i] - step * gradient[i];
+                trial = projectSimplex(trial);
+                double trialObjective = riskBudgetObjective(covariance, trial, riskBudget);
+                if (trialObjective < objective) { next = trial; nextObjective = trialObjective; break; }
+            }
+            double movement = 0;
+            for (int i = 0; i < n; i++) movement = Math.max(movement, Math.abs(next[i] - weights[i]));
+            if (next == weights || movement < 1e-12) break;
+            weights = next; objective = nextObjective;
+        }
+        return weights;
+    }
+
+    private static double riskBudgetObjective(double[][] covariance, double[] weights, double[] budget) {
+        double[] sigmaW = new double[weights.length];
+        for (int i = 0; i < weights.length; i++) for (int j = 0; j < weights.length; j++) sigmaW[i] += covariance[i][j] * weights[j];
+        double variance = 0; for (int i = 0; i < weights.length; i++) variance += weights[i] * sigmaW[i];
+        if (!(variance > 0)) return Double.POSITIVE_INFINITY;
+        double objective = 0;
+        for (int i = 0; i < weights.length; i++) { double delta = weights[i] * sigmaW[i] / variance - budget[i]; objective += delta * delta; }
+        return objective;
+    }
+
+    private static double[] riskBudgetGradient(double[][] covariance, double[] weights, double[] budget) {
+        int n = weights.length; double[] sigmaW = new double[n], denominatorGradient = new double[n];
+        for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) {
+            sigmaW[i] += covariance[i][j] * weights[j];
+            denominatorGradient[i] += covariance[i][j] * weights[j] + covariance[j][i] * weights[j];
+        }
+        double variance = 0; for (int i = 0; i < n; i++) variance += weights[i] * sigmaW[i];
+        double[] contribution = new double[n], gradient = new double[n];
+        for (int i = 0; i < n; i++) contribution[i] = weights[i] * sigmaW[i] / variance;
+        for (int k = 0; k < n; k++) for (int i = 0; i < n; i++) {
+            double derivative = ((i == k ? sigmaW[i] : 0) + weights[i] * covariance[i][k]) / variance
+                    - weights[i] * sigmaW[i] * denominatorGradient[k] / (variance * variance);
+            gradient[k] += 2 * (contribution[i] - budget[i]) * derivative;
+        }
+        return gradient;
+    }
+
     private static double[] dirichletOne(Random rng, int n) {
         double[] w = new double[n]; double sum = 0;
         for (int i = 0; i < n; i++) { w[i] = -Math.log(Math.max(rng.nextDouble(), 1e-15)); sum += w[i]; }

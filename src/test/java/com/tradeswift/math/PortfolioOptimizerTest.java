@@ -40,4 +40,11 @@ class PortfolioOptimizerTest {
         assertThrows(IllegalArgumentException.class, () -> PortfolioOptimizer.optimize(new double[][]{{.1}, {.2,.3}}, "sharpe", "higher", "equal_weight", 1, 10));
         assertThrows(IllegalArgumentException.class, () -> PortfolioOptimizer.optimize(new double[][]{{.1}}, "sharpe", "higher", "slsqp", 1, 10));
     }
+    @Test void solvesLongOnlyRiskBudgets() {
+        double[] weights = PortfolioOptimizer.calculateRiskBudgetWeights(new double[][]{{1, 0}, {0, 4}}, new double[]{.5, .5});
+        assertEquals(2.0 / 3, weights[0], 1e-7);
+        assertEquals(1.0 / 3, weights[1], 1e-7);
+        assertThrows(IllegalArgumentException.class, () -> PortfolioOptimizer.calculateRiskBudgetWeights(
+                new double[][]{{1}}, new double[]{}));
+    }
 }
