@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <stdexcept>
 #include <utility>
 
@@ -20,6 +21,73 @@ bool valid_date(const std::string& date) {
   const int max_day = days[month - 1] + (month == 2 && leap ? 1 : 0);
   return day >= 1 && day <= max_day;
 }
+
+double numeric(const nlohmann::json& value) {
+  if (value.is_number()) return value.get<double>();
+  if (value.is_boolean()) return value.get<bool>() ? 1.0 : 0.0;
+  if (value.is_string()) {
+    const auto text = value.get<std::string>();
+    char* end = nullptr;
+    const auto result = std::strtod(text.c_str(), &end);
+    while (end && (*end == ' ' || *end == '\t' || *end == '\n' || *end == '\r')) ++end;
+    if (end == text.c_str() || !end || *end) throw std::invalid_argument("value must be numeric");
+    return result;
+  }
+  throw std::invalid_argument("value must be numeric");
+}
+
+std::string required_text(const nlohmann::json& object, const char* key) {
+  if (!object.contains(key) || !object.at(key).is_string())
+    throw std::invalid_argument(std::string(key) + " must be a string");
+  return object.at(key).get<std::string>();
+}
+
+void reject_extras(const nlohmann::json& object, const std::vector<std::string>& allowed) {
+  for (auto it = object.begin(); it != object.end(); ++it)
+    if (std::find(allowed.begin(), allowed.end(), it.key()) == allowed.end())
+      throw std::invalid_argument("extra field: " + it.key());
+}
+}
+
+StrategyObject StrategyObject::from_json(const nlohmann::json& value) {
+  if (!value.is_object()) throw std::invalid_argument("strategy must be an object");
+  reject_extras(value, {"id", "name", "model", "description", "params", "returns"});
+  StrategyObject result;
+  result.id = required_text(value, "id");
+  result.name = required_text(value, "name");
+  result.model = required_text(value, "model");
+  result.description = value.contains("description") ? required_text(value, "description") : "";
+  if (value.contains("params")) {
+    if (!value["params"].is_object()) throw std::invalid_argument("params must be an object");
+    for (auto it = value["params"].begin(); it != value["params"].end(); ++it)
+      result.params.emplace(it.key(), numeric(it.value()));
+  }
+  if (!value.contains("returns") || !value["returns"].is_array())
+    throw std::invalid_argument("returns must be an array");
+  for (const auto& point : value["returns"]) {
+    if (!point.is_object()) throw std::invalid_argument("return point must be an object");
+    reject_extras(point, {"date", "return", "ret"});
+    if (point.contains("return") && point.contains("ret"))
+      throw std::invalid_argument("return alias provided twice");
+    if (!point.contains("date") || !point["date"].is_string())
+      throw std::invalid_argument("date must be a string");
+    std::string date = point["date"].get<std::string>();
+    if (date.size() > 10 && date.size() >= 19 && date[10] == 'T' && date.substr(11, 8) == "00:00:00")
+      date.resize(10);
+    if (!point.contains("return") && !point.contains("ret"))
+      throw std::invalid_argument("return is required");
+    result.returns.push_back({std::move(date), numeric(point.contains("return") ? point["return"] : point["ret"])});
+  }
+  if (result.returns.size() < 2) throw std::invalid_argument("returns must contain at least two points");
+  for (std::size_t i = 0; i < result.returns.size(); ++i) {
+    const auto& point = result.returns[i];
+    if (!valid_date(point.date)) throw std::invalid_argument("date must be an ISO calendar date");
+    if (!std::isfinite(point.value)) throw std::invalid_argument("retorno deve ser um número finito");
+    if (point.value <= -1.0) throw std::invalid_argument("retorno simples deve ser maior que -1 (-100%)");
+    if (i && point.date <= result.returns[i - 1].date)
+      throw std::invalid_argument("dates in returns must be strictly increasing and unique");
+  }
+  return result;
 }
 
 StrategyObject make_strategy(std::string id, std::string name, std::string model,

@@ -17,6 +17,7 @@ struct StrategyObject {
   std::map<std::string, double> params;
   std::vector<StrategyReturnPoint> returns;
 
+  static StrategyObject from_json(const nlohmann::json& value);
   nlohmann::json to_json() const;
   std::vector<nlohmann::json> to_table() const;
 };

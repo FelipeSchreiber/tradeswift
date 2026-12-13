@@ -24,6 +24,22 @@ int main() {
   assert(schema["properties"]["returns"]["minItems"] == 2);
   assert(schema["additionalProperties"] == false);
 
+  const auto parsed = tradeswift::StrategyObject::from_json(
+      {{"id", "s"}, {"name", "S"}, {"model", "M"},
+       {"params", {{"k", "1.25"}}},
+       {"returns", {{{"date", "2025-01-02"}, {"ret", 0.01}},
+                    {{"date", "2025-01-03T00:00:00"}, {"return", -0.02}}}}});
+  assert(parsed.description.empty() && parsed.params.at("k") == 1.25);
+  assert(parsed.to_json()["returns"][0]["return"] == 0.01);
+  bool extra_rejected = false;
+  try {
+    (void)tradeswift::StrategyObject::from_json(
+        {{"id", "s"}, {"name", "S"}, {"model", "M"}, {"extra", 1},
+         {"returns", {{{"date", "2025-01-02"}, {"return", 0}},
+                      {{"date", "2025-01-03"}, {"return", 0}}}}});
+  } catch (const std::invalid_argument&) { extra_rejected = true; }
+  assert(extra_rejected);
+
   auto rejects = [](const std::vector<std::string>& dates,
                     const std::vector<double>& values) {
     try {
