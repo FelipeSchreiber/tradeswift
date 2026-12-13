@@ -146,10 +146,19 @@ public final class PortfolioOptimizer {
         double mean = sum / n, variance = 0, downside = 0, negativeMean = 0;
         for (double x : r) if (x < 0) negativeMean += x;
         if (negatives > 0) negativeMean /= negatives;
-        for (double x : r) { variance += (x - mean) * (x - mean); if (x < 0) downside += (x - negativeMean) * (x - negativeMean); }
+        double m3 = 0, m4 = 0;
+        for (double x : r) {
+            double delta = x - mean, square = delta * delta;
+            variance += square; m3 += square * delta; m4 += square * square;
+            if (x < 0) downside += (x - negativeMean) * (x - negativeMean);
+        }
         double volDaily = n > 1 ? Math.sqrt(variance / (n - 1)) : 0;
         double vol = volDaily * Math.sqrt(252), dvol = negatives > 1 ? Math.sqrt(downside / (negatives - 1)) * Math.sqrt(252) : 0;
         double ann = Math.pow(capital, 252.0 / n) - 1;
+        double populationVariance = variance / n;
+        double skew = n <= 2 ? 0 : populationVariance == 0 ? Double.NaN : (m3 / n) / Math.pow(populationVariance, 1.5);
+        double kurtosis = n <= 3 ? 0 : populationVariance == 0 ? Double.NaN : (m4 / n) / (populationVariance * populationVariance) - 3;
+        double omega = losses > 0 ? gains / losses : Double.POSITIVE_INFINITY;
         Arrays.sort(sorted); double q = .05 * (n - 1); int lo = (int) q;
         double var = sorted[lo] + (sorted[(int) Math.ceil(q)] - sorted[lo]) * (q - lo);
         double tail = 0; int count = 0; for (double x : r) if (x <= var) { tail += x; count++; }
@@ -159,6 +168,8 @@ public final class PortfolioOptimizer {
         m.put("total_return", capital - 1); m.put("hit_ratio", (double) hits / n); m.put("ann_vol", vol);
         m.put("max_drawdown", mdd); m.put("mdd_vol", vol > 0 ? Math.abs(mdd) / vol : 0);
         m.put("var", var); m.put("cvar", count > 0 ? tail / count : var); m.put("worst", sorted[0]);
+        m.put("n", (double) n); m.put("omega", omega); m.put("skew", skew); m.put("kurtosis", kurtosis);
+        m.put("best", sorted[n - 1]); m.put("mean_daily", mean); m.put("vol_daily", volDaily);
         return m;
     }
 

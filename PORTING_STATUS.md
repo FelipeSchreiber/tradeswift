@@ -45,7 +45,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 
 ## Current limitations
 
-This ledger is an initial source-tree inventory, not a claim that every file has been fully compared. Java Maven package passed 56 tests after integrating the experimental optimizer. C++ `make test` passed after integrating its optimizer and CVM endpoints.
+This ledger is an initial source-tree inventory, not a claim that every file has been fully compared. Java Maven package passed 57 tests after integrating the experimental optimizer. C++ `make test` passed after integrating its optimizer and CVM endpoints.
 
 The optimizer cores are not verified as Python-equivalent. Java exposes the collaborator's matrix-based API only at `/api/experimental/portfolio-opt/optimize`; this is not the Python API contract. Random number generation and analytic methods differ from Python, and SLSQP and differential evolution remain unimplemented. SVI/SABR calibration is not implemented: attempted bounded solvers did not reproduce SciPy reliably. CVM fund ordering is deterministic but differs from pandas for ties; a limit cutting a tie can select different funds.
 
@@ -55,3 +55,11 @@ The optimizer cores are not verified as Python-equivalent. Java exposes the coll
 - Added JUnit coverage for simplex constraints, deterministic search, invalid inputs, and `POST /api/experimental/portfolio-opt/optimize` with caller-supplied return matrices.
 - The endpoint returns weights, the selected objective, metric block, evaluation count and convergence history. Full Python dashboard response parity (simulated asset matrix, equity/drawdown, top weights, runtime and ranking) remains outstanding.
 - The original catalog includes SLSQP and differential evolution, neither of which is implemented in the experimental optimizer.
+
+### Portfolio optimizer metric parity update
+
+- Java and C++ optimizer metric blocks now include the full 19-field output of Python `strategy_eval.compute_metrics`: sample size, omega, skewness, excess kurtosis, best/worst return, arithmetic mean daily return, and sample daily volatility in addition to the existing 12 fields.
+- Added deterministic tests against a four-observation return vector for the added statistics.
+- The 12-item metric *selection* catalog remains unchanged because it mirrors `src/portfolio_opt.py::METRICS`; the additional seven fields are returned as diagnostics, not selectable optimization objectives.
+- Edge cases with zero downside produce infinite Omega in the mathematical definition; constant-return skew/kurtosis are undefined (NaN), matching SciPy semantics. JSON transport behavior for these non-finite edge cases still needs explicit parity tests.
+- The optimizer still does not implement SLSQP or differential evolution, NumPy PCG64-compatible seeded draws, or the full dashboard response contract.
