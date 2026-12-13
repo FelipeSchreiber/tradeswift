@@ -16,7 +16,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 | `src/interpolation.py` | Smile interpolation present | Smile interpolation present | Compare all methods and extrapolation semantics |
 | `src/local_vol.py` | Dupire surface, decomposition, and seeded MC price present | Dupire surface, decomposition, and seeded MC price present | Python numeric fixtures, edge cases and MC parity |
 | `src/strategy_object.py` | Reusable model, builder, aliased JSON/table serialization and schema; simulated producer and evaluator use the model | Reusable model, builder, aliased JSON/table serialization and schema; simulated producer and evaluator use the model | Complete Python coercion/default/error parity for direct model parsing |
-| `src/strategy_eval.py` | Evaluation and metrics port in part | Evaluation and metrics port in part | Metric-by-metric parity, histograms, drawdown episodes, seeded simulation |
+| `src/strategy_eval.py` | HTTP evaluation plus reusable metric, date-range, period-grouping and drawdown-episode helpers | HTTP evaluation plus reusable metric, date-range, period-grouping and drawdown-episode helpers | Numeric edge parity, broader pandas period/date parsing, and complete seeded simulation parity |
 | `src/portfolio_opt.py` | Asset simulation, six optimizer IDs, experimental optimizer core, risk-budget weights | Asset simulation, six optimizer IDs, experimental optimizer core, risk-budget weights | SciPy SLSQP and DE initialization/RNG/convergence parity, exact comparison fixtures, full error/history parity, API limits |
 | `backtest_engine/backtest_engine.py` | Backtest core, CSV ingestion and duplicate-index joins | Backtest core, CSV ingestion and duplicate-index joins | Plotly chart/shading output and full malformed-input/date parity |
 | `src/cvm_funds.py` and `api/routers/hedge_funds.py` | CVM routes, AUM, fund table and four performance routes | CVM routes, AUM, fund table and four performance routes | CSV/date edge cases, pandas ordering and rounding parity |
@@ -46,7 +46,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 
 ## Current limitations
 
-This ledger is an initial source-tree inventory, not a claim that every file has been fully compared. Latest Java 21 `mvn -q test` passed all 156 tests, including reusable strategy-object parsing, the paginated Binance collector, and pandas `adjust=False` EWMA variance-covariance fixtures. Latest C++ `make test` passed with strategy-object parsing, paginated Binance, EWMA, and daily-informe fixtures.
+This ledger is an initial source-tree inventory, not a claim that every file has been fully compared. Latest Java 21 `mvn -q test` passed all 158 tests, including reusable strategy and evaluation metric helpers, the paginated Binance collector, and pandas `adjust=False` EWMA variance-covariance fixtures. Latest C++ `make test` passed with strategy/evaluation helper tests, the complete API contract scripts, paginated Binance, EWMA, and daily-informe fixtures.
 
 Java and C++ Black-Scholes pricing now accept arbitrary-rank array inputs for
 the four array-capable `gk_price` arguments, including NumPy-style trailing-axis
