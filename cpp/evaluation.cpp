@@ -1,4 +1,5 @@
 #include "evaluation.hpp"
+#include "strategy_object.hpp"
 #include "../third_party/nlohmann/json.hpp"
 
 #include <algorithm>
@@ -9,6 +10,7 @@
 #include <iomanip>
 #include <iostream>
 #include <limits>
+#include <map>
 #include <numeric>
 #include <sstream>
 #include <string>
@@ -418,6 +420,29 @@ EvaluationResponse evaluate(const std::string& body, bool json_input) {
     J errors = J::array();
     std::vector<Point> points;
     if (!validate(obj, errors, points)) return {422, J({{"detail",errors}}).dump()};
+    std::map<std::string, double> params;
+    if (obj.contains("params") && obj["params"].is_object()) {
+      for (auto it = obj["params"].begin(); it != obj["params"].end(); ++it) {
+        double value = 0;
+        J ignored = J::array();
+        if (number(it.value(), value, ignored, J::array(), false)) params.emplace(it.key(), value);
+      }
+    }
+    std::vector<std::string> dates;
+    std::vector<double> returns;
+    dates.reserve(points.size());
+    returns.reserve(points.size());
+    for (const auto& point : points) {
+      dates.push_back(point.date);
+      returns.push_back(point.value);
+    }
+    const std::string description = obj.contains("description") ? obj["description"].get<std::string>() : "";
+    const auto strategy = make_strategy(obj["id"].get<std::string>(), obj["name"].get<std::string>(),
+                                        obj["model"].get<std::string>(), description,
+                                        std::move(params), dates, returns);
+    points.clear();
+    points.reserve(strategy.returns.size());
+    for (const auto& point : strategy.returns) points.push_back({point.date, point.value});
     for (const auto& point : points)
       if (point.date < "1677-09-22" || point.date > "2262-04-11") {
         std::cerr << "Strategy evaluation date is outside the supported range\n";
