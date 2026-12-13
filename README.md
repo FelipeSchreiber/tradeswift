@@ -36,6 +36,14 @@ Python runtime or Python application dependency.
 | `GET` | `/api/portfolio-opt/assets` | Seeded synthetic asset metadata and business dates |
 | `POST` | `/api/experimental/portfolio-opt/optimize` | Experimental caller-supplied return-matrix optimizer |
 
+The experimental endpoint accepts `returns` plus optional `metric`, `direction`,
+`algorithm`, `seed`, and `iterations`. It supports equal-weight, minimum-variance,
+maximum-Sharpe, and random-search algorithms and returns weights, metrics,
+objective, evaluation count, and history. This is not yet full parity with the
+Python orchestration: it does not generate the asset return matrix, execute the
+complete six-algorithm suite, or return per-algorithm equity/drawdown, top
+weights, ranks, and runtime metadata.
+
 Other paths are intentionally not implemented in this batch.
 The experimental optimizer is not compatible with the original optimization
 endpoint and has not been validated for numerical parity. The catalog matches
