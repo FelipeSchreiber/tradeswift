@@ -26,7 +26,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 | `data/collectors/market/*`, `data/collectors/macro/*` | Not ported | Not ported | Market/macro ingestion interfaces and fixtures |
 | `etl/*` | Threshold signal, daily close-return (including asset-named CSV wrapper/CLI), policy-signal split, first-difference and daily OHLC transforms ported | Threshold signal, daily close-return (including asset-named CSV wrapper/CLI), policy-signal split, first-difference and daily OHLC transforms ported | Remaining file wrappers, ETL stages, schemas, idempotency and error handling; broad pandas date/non-finite CSV parity |
 | `strategies/indicators/*` | Nine technical-indicator cores, trend strength, carry ratio, rolling mode, EWMA correlation/covariance ported | Nine technical-indicator cores, trend strength, carry ratio, rolling mode, EWMA correlation/covariance ported | Determinant and zero-mean Mahalanobis numerical cores added; CSV/plot wrappers, rolling orchestration and broad missing-data parity remain |
-| `strategies/forecasting_returns/*` | Three-asset forecast consensus aggregation and CSV output ported | Three-asset forecast consensus aggregation and CSV output ported | XGBoost/model-selection workflows, ROC and Plotly output, non-`predicted` numeric-column behavior, and reproducible evaluation |
+| `strategies/forecasting_returns/*` | Three-asset forecast consensus and forecast-vs-return anomaly CSV workflows ported | Three-asset forecast consensus and forecast-vs-return anomaly CSV workflows ported | XGBoost/model-selection workflows, ROC and Plotly output, non-`predicted` numeric-column behavior, duplicate-date pandas merge expansion, and reproducible evaluation |
 | `lib/strategy_and_portfolio_obj.py` | Signal-return calculation, Strategy/Portfolio models and JSON persistence | Signal-return calculation, Strategy/Portfolio models and JSON persistence | Legacy Python pickle conversion and full pandas missing/non-finite parity |
 | `api/routers/options.py` | Surface, interpolation, local-vol surface and price routes present | Surface, interpolation, local-vol surface and price routes present | Full request/response and seeded numerical parity; malformed input parity |
 | `api/routers/data_catalog.py`, `research.py`, `portfolio.py`, `execution.py`, `intelligence.py` | Catalog/dataset/CSV-JSON-NDJSON preview and Binance ingest routes; four domain health stubs | Catalog/dataset/CSV-JSON-NDJSON preview and Binance ingest routes; four domain health stubs | Parquet preview, verified Python CSV/hash parity, and domain services beyond health stubs |
@@ -112,7 +112,7 @@ conversion path; pickle bytes are not a portable Java/C++ interchange format.
 
 Latest acceptance run (2026-12-13): Java `mvn -q test` and C++ `make clean test`
 both passed. C++ rebuilt the API and exercised HTTP hardening, all API contracts,
-the new daily-return CSV and three-asset forecast consensus tests, and the CVM
+the daily-return CSV, forecast consensus, forecast anomaly tests, and the CVM
 collector/processor suite. This verifies the current local branches only; live
 Binance access, Python-generated forecast numeric-column parity, and byte-for-byte
 pandas CSV/hash parity remain unverified.
