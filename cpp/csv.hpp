@@ -5,7 +5,7 @@
 #include <vector>
 
 namespace tradeswift {
-inline std::vector<std::vector<std::string>> parse_csv(const std::string& content) {
+inline std::vector<std::vector<std::string>> parse_delimited(const std::string& content, char delimiter) {
   std::vector<std::vector<std::string>> records;
   std::vector<std::string> record;
   std::string field;
@@ -27,11 +27,11 @@ inline std::vector<std::vector<std::string>> parse_csv(const std::string& conten
         }
       }
     } else {
-      while (i < content.size() && content[i] != ',' &&
+      while (i < content.size() && content[i] != delimiter &&
              content[i] != '\r' && content[i] != '\n')
         field.push_back(content[i++]);
     }
-    if (i < content.size() && content[i] == ',') {
+    if (i < content.size() && content[i] == delimiter) {
       record.push_back(std::move(field));
       field.clear();
       ++i;
@@ -49,5 +49,8 @@ inline std::vector<std::vector<std::string>> parse_csv(const std::string& conten
     records.push_back(std::move(record));
   }
   return records;
+}
+inline std::vector<std::vector<std::string>> parse_csv(const std::string& content) {
+  return parse_delimited(content, ',');
 }
 }
