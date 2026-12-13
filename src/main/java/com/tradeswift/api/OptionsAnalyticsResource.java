@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import com.tradeswift.math.BlackScholes;
 import com.tradeswift.math.LocalVolSurface;
 import com.tradeswift.math.MarketSurface;
+import com.tradeswift.math.SmileInterpolation;
 import com.tradeswift.math.VolatilityModels;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.POST;
