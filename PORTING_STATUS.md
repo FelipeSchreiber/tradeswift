@@ -48,12 +48,13 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 This ledger is an initial source-tree inventory, not a claim that every file has been fully compared. Test files exist in both target branches, but build/test execution has not been verified by this migration assistant.
 
 
-## Portfolio optimization slice (implemented, not yet wired to HTTP)
+## Portfolio optimization slice (HTTP endpoint implemented; parity incomplete)
 
 - Added `cpp/portfolio_optimizer.hpp/.cpp` with 12 Python-compatible metric identifiers, long-only simplex projection, equal-weight baseline, seeded Dirichlet Monte Carlo search, and covariance-based minimum-variance / maximum-Sharpe candidates.
-- Added `tests/portfolio_optimizer_test.cpp` and wired it into `make test`; corrected the test target variable in the Makefile.
-- The C++ portfolio catalog now advertises only the four implemented algorithms; SLSQP and differential evolution remain excluded until implemented.
-- SLSQP and differential evolution are intentionally not advertised as implemented; these require dedicated solver implementations and parity tests.
+- Added `POST /api/portfolio-opt/optimize`, accepting caller-supplied returns and optional metric, direction, algorithm, seed, and iteration count. The response includes weights, metrics, objective, evaluation count, and history.
+- Added `tests/portfolio_optimizer_test.cpp` and wired it into `make test`; the HTTP contract test covers the optimization route.
+- The C++ portfolio catalog advertises only the four implemented algorithms; SLSQP and differential evolution remain excluded until implemented.
+- Full Python orchestration parity remains outstanding: generated return matrix, all-algorithm execution, per-algorithm equity/drawdown, top weights, rankings, and runtime metadata.
 - Build/test execution has not been performed in this environment.
 
 
