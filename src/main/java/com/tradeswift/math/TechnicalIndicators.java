@@ -14,6 +14,10 @@ public final class TechnicalIndicators {
     public record MacdResult(double[] fastEma,double[] slowEma,double[] line,double[] signalLine,double[] histogram) {}
     public record StochasticResult(double[] percentK,double[] percentD,double[] stochasticSignal) {}
     public record CciResult(double[] typicalPrice,double[] cci) {}
+    public record AdxResult(double[] plusDi,double[] minusDi,double[] adx,double[] signal) {}
+    public record PsarResult(double[] psar,int[] trend,double[] signal) {}
+    public record IchimokuResult(double[] tenkan,double[] kijun,double[] senkouA,double[] senkouB,
+                                 double[] chikou,double[] s1,double[] s2,double[] s3,double[] score) {}
 
     /** Rolling-simple-average RSI matching rsi_signal.calculate_rsi. */
     public static double[] rsi(double[] close, int window) {
@@ -130,9 +134,94 @@ public final class TechnicalIndicators {
         for(int i=1;i<cci.length;i++){if(cci[i]>-threshold&&cci[i-1]<=-threshold)signal[i]=1;else if(cci[i]<threshold&&cci[i-1]>=threshold)signal[i]=-1;}return signal;
     }
 
+    /** ADX using rolling sums and means as in average_directional_index.py. */
+    public static AdxResult adx(double[] high,double[] low,double[] close,int window) {
+        if(high==null||low==null||close==null||high.length!=low.length||high.length!=close.length||window<1)
+            throw new IllegalArgumentException("high, low, close and window are required");
+        int n=close.length;double[] plus=new double[n],minus=new double[n],tr=new double[n];Arrays.fill(tr,Double.NaN);
+        for(int i=1;i<n;i++) {
+            double up=high[i]-high[i-1],down=low[i-1]-low[i];
+            if(up>down&&up>0)plus[i]=up;if(down>up&&down>0)minus[i]=down;
+            tr[i]=Math.max(high[i]-low[i],Math.max(Math.abs(high[i]-close[i-1]),Math.abs(low[i]-close[i-1])));
+        }
+        double[] st=rollingSum(tr,window),sp=rollingSum(plus,window),sm=rollingSum(minus,window);
+        double[] plusDi=new double[n],minusDi=new double[n],dx=new double[n];Arrays.fill(dx,Double.NaN);
+        for(int i=0;i<n;i++){plusDi[i]=100*sp[i]/st[i];minusDi[i]=100*sm[i]/st[i];dx[i]=100*Math.abs((plusDi[i]-minusDi[i])/(plusDi[i]+minusDi[i]));}
+        double[] adx=rollingMean(dx,window),signal=new double[n];for(int i=0;i<n;i++)signal[i]=plusDi[i]>minusDi[i]?adx[i]:-adx[i];
+        return new AdxResult(plusDi,minusDi,adx,signal);
+    }
+    public static int[] adxSignals(double[] plusDi,double[] minusDi,double[] adxSignal,double threshold) {
+        if(plusDi==null||minusDi==null||adxSignal==null||plusDi.length!=minusDi.length||plusDi.length!=adxSignal.length)
+            throw new IllegalArgumentException("ADX arrays must have equal lengths");
+        int[] signal=new int[plusDi.length];for(int i=0;i<signal.length;i++)if(adxSignal[i]>threshold)signal[i]=plusDi[i]>minusDi[i]?1:plusDi[i]<minusDi[i]?-1:0;return signal;
+    }
+
+    /** Parabolic SAR and trend using parabolic_sar.calculate_parabolic_sar. */
+    public static PsarResult parabolicSar(double[] high,double[] low,double[] close,double step,double maxStep) {
+        if(high==null||low==null||close==null||high.length!=low.length||high.length!=close.length||close.length<2)
+            throw new IllegalArgumentException("aligned price arrays must contain at least two rows");
+        int n=close.length;double[] psar=new double[n],signal=new double[n];int[] trend=new int[n];double af=step,ep;
+        if(close[1]>close[0]){trend[0]=1;psar[0]=low[0];ep=high[0];}else{trend[0]=-1;psar[0]=high[0];ep=low[0];}
+        for(int i=1;i<n;i++) {
+            double priorSar=psar[i-1],priorAf=af,priorEp=ep;int priorTrend=trend[i-1];psar[i]=priorSar+priorAf*(priorEp-priorSar);
+            if(priorTrend==1) {
+                psar[i]=Math.min(psar[i],Math.min(low[i-1],i>1?low[i-2]:low[i-1]));
+                if(low[i]<psar[i]){trend[i]=-1;psar[i]=priorEp;af=step;ep=low[i];}
+                else{trend[i]=priorTrend;if(high[i]>priorEp){ep=high[i];af=Math.min(priorAf+step,maxStep);}else{ep=priorEp;af=priorAf;}}
+            } else {
+                psar[i]=Math.max(psar[i],Math.max(high[i-1],i>1?high[i-2]:high[i-1]));
+                if(high[i]>psar[i]){trend[i]=1;psar[i]=priorEp;af=step;ep=high[i];}
+                else{trend[i]=priorTrend;if(low[i]<priorEp){ep=low[i];af=Math.min(priorAf+step,maxStep);}else{ep=priorEp;af=priorAf;}}
+            }
+        }
+        for(int i=0;i<n;i++)signal[i]=trend[i]==1?high[i]/psar[i]-1:low[i]/psar[i]-1;
+        return new PsarResult(psar,trend,signal);
+    }
+    public static int[] psarSignals(double[] close,double[] psar) {
+        if(close==null||psar==null||close.length!=psar.length)throw new IllegalArgumentException("price and PSAR arrays must have equal lengths");
+        int[] signal=new int[close.length];for(int i=0;i<signal.length;i++)signal[i]=close[i]>psar[i]?1:close[i]<psar[i]?-1:0;return signal;
+    }
+
+    /** Ichimoku lines and component score with the source's 26-row forward/back shifts. */
+    public static IchimokuResult ichimoku(double[] high,double[] low,double[] close) {
+        if(high==null||low==null||close==null||high.length!=low.length||high.length!=close.length)
+            throw new IllegalArgumentException("high, low and close arrays must have equal lengths");
+        int n=close.length;double[] tenkan=midpoint(high,low,9),kijun=midpoint(high,low,26),rawA=new double[n],rawB=midpoint(high,low,52);
+        for(int i=0;i<n;i++)rawA[i]=(tenkan[i]+kijun[i])/2;
+        double[] spanA=shift(rawA,26),spanB=shift(rawB,26),chikou=shift(close,-26),s1=new double[n],s2=new double[n],s3=new double[n],score=new double[n];
+        Arrays.fill(s2,Double.NaN);Arrays.fill(s3,Double.NaN);
+        double[] laggedClose=shift(close,26);
+        for(int i=0;i<n;i++) {
+            if(close[i]>spanA[i])s1[i]=close[i]/spanA[i]-1;
+            if(close[i]<spanB[i])s1[i]=close[i]/spanB[i]-1;
+            s2[i]=tenkan[i]/kijun[i]-1;s3[i]=chikou[i]/laggedClose[i]-1;score[i]=s1[i]+s2[i]+s3[i];
+        }
+        return new IchimokuResult(tenkan,kijun,spanA,spanB,chikou,s1,s2,s3,score);
+    }
+    public static int[] ichimokuSignals(double[] close,double[] senkouA,double[] senkouB) {
+        if(close==null||senkouA==null||senkouB==null||close.length!=senkouA.length||close.length!=senkouB.length)
+            throw new IllegalArgumentException("close and Ichimoku arrays must have equal lengths");
+        int[] signal=new int[close.length];for(int i=0;i<signal.length;i++)if(close[i]>senkouA[i]&&close[i]>senkouB[i])signal[i]=1;else if(close[i]<senkouA[i]&&close[i]<senkouB[i])signal[i]=-1;return signal;
+    }
+
     private static double[] rollingMean(double[] values,int window) {
         double[] result=new double[values.length];Arrays.fill(result,Double.NaN);
         for(int i=window-1;i<values.length;i++){double sum=0;for(int j=i-window+1;j<=i;j++)sum+=values[j]/window;result[i]=sum;}
+        return result;
+    }
+    private static double[] rollingSum(double[] values,int window) {
+        double[] result=new double[values.length];Arrays.fill(result,Double.NaN);
+        for(int i=0;i<values.length;i++){double sum=0;int count=0;for(int j=Math.max(0,i-window+1);j<=i;j++)if(!Double.isNaN(values[j])){sum+=values[j];count++;}if(count>0)result[i]=sum;}
+        return result;
+    }
+    private static double[] midpoint(double[] high,double[] low,int window) {
+        double[] result=new double[high.length];Arrays.fill(result,Double.NaN);
+        for(int i=window-1;i<high.length;i++){double max=Double.NEGATIVE_INFINITY,min=Double.POSITIVE_INFINITY;for(int j=i-window+1;j<=i;j++){max=Math.max(max,high[j]);min=Math.min(min,low[j]);}result[i]=(max+min)/2;}
+        return result;
+    }
+    private static double[] shift(double[] values,int periods) {
+        double[] result=new double[values.length];Arrays.fill(result,Double.NaN);
+        for(int i=0;i<values.length;i++){int source=i-periods;if(source>=0&&source<values.length)result[i]=values[source];}
         return result;
     }
     private static double[] ewm(double[] values,int span) {

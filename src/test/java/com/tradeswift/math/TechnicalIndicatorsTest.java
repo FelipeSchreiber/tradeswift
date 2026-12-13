@@ -51,4 +51,30 @@ class TechnicalIndicatorsTest {
         assertEquals(-100,cci.cci()[2],1e-10);assertEquals(50,cci.cci()[5],1e-10);
         assertArrayEquals(new int[]{0,0,0,0,0,1,0,0,0,-1,0,0,1,0,0},TechnicalIndicators.cciSignals(cci.cci(),100));
     }
+    @Test void adxAndParabolicSarMatchSourceAlgorithms() {
+        double[] close={10,9,8,7,6,7,8,9,10,9,8,7,8,9,10};
+        double[] high=java.util.Arrays.stream(close).map(x->x+1).toArray();
+        double[] low=java.util.Arrays.stream(close).map(x->x-1).toArray();
+        var adx=TechnicalIndicators.adx(high,low,close,3);
+        assertTrue(Double.isNaN(adx.adx()[0]));
+        assertEquals(50,adx.minusDi()[1],1e-12);assertEquals(77.77777777777779,adx.adx()[5],1e-12);
+        assertEquals(-77.77777777777779,adx.signal()[5],1e-12);
+        assertArrayEquals(new int[]{0,0,0,0,0,0,1,1,1,1,0,0,0,1,1},TechnicalIndicators.adxSignals(adx.plusDi(),adx.minusDi(),adx.signal(),20));
+        var psar=TechnicalIndicators.parabolicSar(high,low,close,.02,.2);
+        assertEquals(11,psar.psar()[0],1e-12);assertEquals(10.76,psar.psar()[3],1e-12);
+        assertEquals(5,psar.psar()[7],1e-12);assertEquals(6.2,psar.psar()[14],1e-12);
+        assertEquals(-1,psar.trend()[6]);assertEquals(1,psar.trend()[7]);
+        assertEquals(1,psar.signal()[7],1e-12);
+        assertArrayEquals(new int[]{-1,-1,-1,-1,-1,-1,-1,1,1,1,1,1,1,1,1},TechnicalIndicators.psarSignals(close,psar.psar()));
+    }
+    @Test void ichimokuLinesShiftsAndSignalsMatchPandas() {
+        double[] close=new double[100],high=new double[100],low=new double[100];
+        for(int i=0;i<close.length;i++){close[i]=i+1;high[i]=close[i]+1;low[i]=close[i]-1;}
+        var result=TechnicalIndicators.ichimoku(high,low,close);
+        assertEquals(5,result.tenkan()[8],1e-12);assertEquals(13.5,result.kijun()[25],1e-12);
+        assertEquals(17.75,result.senkouA()[51],1e-12);assertEquals(26.5,result.senkouB()[77],1e-12);
+        assertEquals(53,result.chikou()[26],1e-12);assertEquals(52.58620689655172,result.score()[26],1e-12);
+        int[] signal=TechnicalIndicators.ichimokuSignals(close,result.senkouA(),result.senkouB());
+        for(int i=0;i<77;i++)assertEquals(0,signal[i]);for(int i=77;i<100;i++)assertEquals(1,signal[i]);
+    }
 }
