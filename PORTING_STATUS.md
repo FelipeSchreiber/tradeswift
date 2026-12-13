@@ -22,7 +22,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 | `src/cvm_funds.py` and `api/routers/hedge_funds.py` | CVM endpoints and AUM time series | CVM endpoints and AUM time series | Full hedge-fund routes, CSV edge cases and tied-order differences |
 | `data/collectors/cvm/*` | CDA, class history, consolidated registry, annual FCA, open-fund archive/aggregation, and DFP/ITR smart collector orchestration/CLI | CDA, class history, consolidated registry, annual FCA, open-fund archive/aggregation, and DFP/ITR smart collector orchestration/CLI | Retry/cache behavior and broader schema/integration parity; open-fund gather retains the Python 2020–2025 filename window |
 | `data/processors/cvm_balancos/*` | Shared utilities, balance-sheet and DRE/DVA YTD/LTM builders, Latin-1 CSV ingestion, output CSVs and CLI summaries ported | Shared utilities, balance-sheet and DRE/DVA YTD/LTM builders, Latin-1 CSV ingestion, output CSVs and CLI summaries ported | Exact pandas CSV float/date formatting parity and data-backed validation remain |
-| `data/processors/funds/*` | TP_FUNDO correction, monthly categories, AUM indices, same-base performance, CDI excess returns, rolling AUM changes, information ratio, and risk-budget allocation ported | TP_FUNDO correction, monthly categories, AUM indices, same-base performance, CDI excess returns, rolling AUM changes, information ratio, and risk-budget allocation ported | CDA/file ingestion, plotting, and remaining workflows |
+| `data/processors/funds/*` | TP_FUNDO correction, monthly categories, AUM indices, same-base performance, CDI excess returns, rolling AUM changes, information ratio, risk-budget allocation, and daily registry active-fund counts ported | TP_FUNDO correction, monthly categories, AUM indices, same-base performance, CDI excess returns, rolling AUM changes, information ratio, risk-budget allocation, and daily registry active-fund counts ported | Remaining data-backed workflows, plotting/Quarto rendering, CDA/file ingestion and broad production-data validation |
 | `data/collectors/market/*`, `data/collectors/macro/*` | Not ported | Not ported | Market/macro ingestion interfaces and fixtures |
 | `etl/*` | Threshold signal, daily close-return, policy-signal split, first-difference and daily OHLC transforms ported | Threshold signal, daily close-return, policy-signal split, first-difference and daily OHLC transforms ported | Remaining file wrappers, ETL stages, schemas, idempotency and error handling |
 | `strategies/indicators/*` | Nine technical-indicator cores, trend strength, carry ratio, rolling mode, EWMA correlation/covariance ported | Nine technical-indicator cores, trend strength, carry ratio, rolling mode, EWMA correlation/covariance ported | Determinant and zero-mean Mahalanobis numerical cores added; CSV/plot wrappers, rolling orchestration and broad missing-data parity remain |
@@ -88,6 +88,12 @@ zero-period removal, and D&A sign normalization. The Java and C++ processor
 CLIs generate the processed datasets and print row/company/period summaries
 (plus income-item LTM coverage). Exact pandas CSV float formatting and
 validation against a broad real CVM sample remain.
+
+The fund-industry daily count transform now matches the registry script's
+inclusive registration date, exclusive cancellation date, date bounds, CSV
+shape, and same-day output cache. Java and C++ tests cover cancellation edges
+and cache behavior. The Python script's Quarto report rendering is still not
+ported.
 
 The DFP/ITR raw-data collectors now have smart/full planning, directory year
 discovery with fallback, HEAD metadata, local-file adoption, selective ZIP

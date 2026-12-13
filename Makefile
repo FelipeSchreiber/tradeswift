@@ -25,6 +25,8 @@ FUND_INDEX_TEST := $(BUILD_DIR)/fund-index-utils-test
 FUND_SERIES_TEST := $(BUILD_DIR)/fund-series-performance-test
 FUND_DATE_TEST := $(BUILD_DIR)/fund-date-utils-test
 FUND_BENCHMARK_TEST := $(BUILD_DIR)/fund-benchmark-utils-test
+FUND_INDUSTRY_TEST := $(BUILD_DIR)/fund-industry-time-series-test
+FUND_INDUSTRY_CLI := $(BUILD_DIR)/fund-industry-time-series
 BALANCE_SHEET_TEST := $(BUILD_DIR)/balance-sheet-processor-test
 INCOME_STATEMENT_TEST := $(BUILD_DIR)/income-statement-processor-test
 CVM_STATEMENT_FILES_TEST := $(BUILD_DIR)/cvm-statement-files-test
@@ -141,6 +143,14 @@ $(FUND_BENCHMARK_TEST): tests/fund_benchmark_utils_test.cpp cpp/fund_benchmark_u
 	mkdir -p $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) tests/fund_benchmark_utils_test.cpp cpp/fund_benchmark_utils.cpp -o $@
 
+$(FUND_INDUSTRY_TEST): tests/fund_industry_time_series_test.cpp cpp/fund_industry_time_series.cpp cpp/fund_industry_time_series.hpp cpp/csv.hpp
+	mkdir -p $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) tests/fund_industry_time_series_test.cpp cpp/fund_industry_time_series.cpp -o $@
+
+$(FUND_INDUSTRY_CLI): cpp/fund_industry_time_series_cli.cpp cpp/fund_industry_time_series.cpp cpp/fund_industry_time_series.hpp cpp/csv.hpp
+	mkdir -p $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) cpp/fund_industry_time_series_cli.cpp cpp/fund_industry_time_series.cpp -o $@
+
 $(BALANCE_SHEET_TEST): tests/balance_sheet_processor_test.cpp cpp/balance_sheet_processor.cpp cpp/balance_sheet_processor.hpp cpp/cvm_financial_utils.cpp cpp/cvm_financial_utils.hpp
 	mkdir -p $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) tests/balance_sheet_processor_test.cpp cpp/balance_sheet_processor.cpp cpp/cvm_financial_utils.cpp -o $@
@@ -193,7 +203,7 @@ $(CVM_BALANCE_COLLECTOR_CLI): cpp/cvm_balance_collector_cli.cpp cpp/cvm_balance_
 	mkdir -p $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) cpp/cvm_balance_collector_cli.cpp cpp/cvm_balance_collector.cpp cpp/cvm_balance_collector_archive.cpp cpp/cvm_balance_collector_plan.cpp -o $@
 
-test: $(PORTFOLIO_OPT_TEST) $(BACKTEST_TEST) $(EWMA_TEST) $(TECH_INDICATORS_TEST) $(STRATEGY_PORTFOLIO_TEST) $(DAILY_RETURNS_TEST) $(FINANCIAL_UTILS_TEST) $(FUND_BACKFILL_TEST) $(FUND_ROLES_TEST) $(FUND_TYPE_SERIES_TEST) $(FUND_AUM_TEST) $(FUND_INDEX_TEST) $(FUND_SERIES_TEST) $(FUND_DATE_TEST) $(FUND_BENCHMARK_TEST) $(BALANCE_SHEET_TEST) $(INCOME_STATEMENT_TEST) $(CVM_STATEMENT_FILES_TEST) $(CVM_STATEMENT_PROCESSOR_CLI) $(CVM_CDA_COLLECTOR_TEST) $(CVM_FUND_REGISTRY_TEST) $(CVM_FCA_COLLECTOR_TEST) $(CVM_OPEN_FUNDS_TEST) $(CVM_OPEN_FUND_FILES_TEST) $(CVM_BALANCE_PLAN_TEST) $(CVM_BALANCE_ARCHIVE_TEST) $(CVM_BALANCE_COLLECTOR_TEST) $(CVM_BALANCE_COLLECTOR_CLI) $(SERVER) $(PRICING_TEST) $(VOLATILITY_TEST) $(LOCAL_VOL_TEST) $(SIMULATION_TEST) $(RANDOM_TEST) $(MARKET_TEST) $(INTERPOLATION_TEST) $(STRATEGY_TEST)
+test: $(PORTFOLIO_OPT_TEST) $(BACKTEST_TEST) $(EWMA_TEST) $(TECH_INDICATORS_TEST) $(STRATEGY_PORTFOLIO_TEST) $(DAILY_RETURNS_TEST) $(FINANCIAL_UTILS_TEST) $(FUND_BACKFILL_TEST) $(FUND_ROLES_TEST) $(FUND_TYPE_SERIES_TEST) $(FUND_AUM_TEST) $(FUND_INDUSTRY_TEST) $(FUND_INDUSTRY_CLI) $(FUND_INDEX_TEST) $(FUND_SERIES_TEST) $(FUND_DATE_TEST) $(FUND_BENCHMARK_TEST) $(BALANCE_SHEET_TEST) $(INCOME_STATEMENT_TEST) $(CVM_STATEMENT_FILES_TEST) $(CVM_STATEMENT_PROCESSOR_CLI) $(CVM_CDA_COLLECTOR_TEST) $(CVM_FUND_REGISTRY_TEST) $(CVM_FCA_COLLECTOR_TEST) $(CVM_OPEN_FUNDS_TEST) $(CVM_OPEN_FUND_FILES_TEST) $(CVM_BALANCE_PLAN_TEST) $(CVM_BALANCE_ARCHIVE_TEST) $(CVM_BALANCE_COLLECTOR_TEST) $(CVM_BALANCE_COLLECTOR_CLI) $(SERVER) $(PRICING_TEST) $(VOLATILITY_TEST) $(LOCAL_VOL_TEST) $(SIMULATION_TEST) $(RANDOM_TEST) $(MARKET_TEST) $(INTERPOLATION_TEST) $(STRATEGY_TEST)
 	bash tests/http_contract.sh "$(abspath $(SERVER))"
 	$(PRICING_TEST)
 	$(VOLATILITY_TEST)
@@ -218,6 +228,7 @@ test: $(PORTFOLIO_OPT_TEST) $(BACKTEST_TEST) $(EWMA_TEST) $(TECH_INDICATORS_TEST
 	$(FUND_SERIES_TEST)
 	$(FUND_DATE_TEST)
 	$(FUND_BENCHMARK_TEST)
+	$(FUND_INDUSTRY_TEST)
 	$(BALANCE_SHEET_TEST)
 	$(INCOME_STATEMENT_TEST)
 	$(CVM_STATEMENT_FILES_TEST)
