@@ -1,6 +1,8 @@
 package com.tradeswift.math;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -9,6 +11,32 @@ import java.io.InputStream;
 import org.junit.jupiter.api.Test;
 
 class BlackScholesTest {
+    @Test
+    void priceBroadcastsOneDimensionalInputsLikePython() {
+        double[] spots = {5.4};
+        double[] strikes = {5.1, 5.4, 5.8};
+        double[] times = {0.25, 0.5, 1.0};
+        double[] volatilities = {0.2};
+        double[] actual = BlackScholes.price(spots, strikes, times, 0.105, 0.05, volatilities);
+        double[] expected = new double[strikes.length];
+        for (int i = 0; i < expected.length; i++) {
+            expected[i] = BlackScholes.price(spots[0], strikes[i], times[i], 0.105, 0.05,
+                    volatilities[0]);
+        }
+        assertArrayEquals(expected, actual, 0.0);
+        assertArrayEquals(new double[0], BlackScholes.price(new double[0], new double[] {5.4},
+                new double[] {1}, 0.105, 0.05, new double[] {0.2}), 0.0);
+    }
+
+    @Test
+    void priceRejectsIncompatibleBroadcastLengthsAndNullInputs() {
+        assertThrows(IllegalArgumentException.class, () -> BlackScholes.price(
+                new double[] {5.4, 5.5}, new double[] {5.4, 5.5, 5.6}, new double[] {1},
+                0.105, 0.05, new double[] {0.2}));
+        assertThrows(IllegalArgumentException.class, () -> BlackScholes.price(
+                null, new double[] {5.4}, new double[] {1}, 0.105, 0.05, new double[] {0.2}));
+    }
+
     @Test
     void deterministicGridAgainstOriginalPython() throws Exception {
         try (InputStream input = getClass().getResourceAsStream("/black-scholes-grid.json")) {

@@ -10,7 +10,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 
 | Python source / domain | Java status | C++ status | Acceptance work |
 |---|---|---|---|
-| `src/black_scholes.py` | Scalar pricing port | Scalar pricing port | Vector/broadcast semantics, boundary parity, implied-vol parity |
+| `quant/models/options/black_scholes.py` | Scalar pricing plus 1-D broadcast overload for `gk_price` | Scalar pricing port | Multi-dimensional NumPy broadcasting, boundary parity, and cross-language implied-vol parity |
 | `src/market_data.py` | Synthetic surface primitives | Synthetic surface primitives | Exact seeded fixtures and complete response parity |
 | `src/svi.py`, `src/sabr.py` | Volatility primitives present | Volatility primitives present | Parameter calibration and edge-case parity |
 | `src/interpolation.py` | Smile interpolation present | Smile interpolation present | Compare all methods and extrapolation semantics |
@@ -46,6 +46,11 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 ## Current limitations
 
 This ledger is an initial source-tree inventory, not a claim that every file has been fully compared. Java Maven package passed 60 tests after adding fund performance routes. C++ `make test` passed after integrating its optimizer and CVM endpoints.
+
+The Java Black-Scholes port now accepts one-dimensional inputs for the four
+array-capable `gk_price` arguments and supports equal-length or singleton
+broadcasting, including empty outputs. NumPy's multi-dimensional broadcasting
+and its full exception semantics are not represented by this Java overload.
 
 The optimizer cores are not verified as Python-equivalent. Java exposes the collaborator's matrix-based API only at `/api/experimental/portfolio-opt/optimize`; this is not the Python API contract. Random number generation and analytic methods differ from Python, and SLSQP and differential evolution remain unimplemented. SVI/SABR calibration is not implemented: attempted bounded solvers did not reproduce SciPy reliably. CVM fund ordering is deterministic but differs from pandas for ties; a limit cutting a tie can select different funds.
 

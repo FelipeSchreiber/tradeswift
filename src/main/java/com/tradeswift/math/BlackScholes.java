@@ -32,6 +32,50 @@ public final class BlackScholes {
                 : discount * (strike * cdf(-t.d2) - t.forward * cdf(-t.d1));
     }
 
+    /**
+     * One-dimensional NumPy-style broadcasting for the array inputs accepted by
+     * {@code quant.models.options.black_scholes.gk_price}. Each input must have
+     * the same length or length one; a length-one input broadcasts across the
+     * result. Rates remain scalar, matching the Python function signature.
+     */
+    public static double[] price(double[] spots, double[] strikes, double[] times,
+                                 double domesticRate, double foreignRate, double[] volatilities) {
+        return price(spots, strikes, times, domesticRate, foreignRate, volatilities, "call");
+    }
+
+    public static double[] price(double[] spots, double[] strikes, double[] times,
+                                 double domesticRate, double foreignRate, double[] volatilities,
+                                 String option) {
+        int length = broadcastLength(spots, strikes, times, volatilities);
+        double[] result = new double[length];
+        for (int i = 0; i < length; i++) {
+            result[i] = price(valueAt(spots, i), valueAt(strikes, i), valueAt(times, i),
+                    domesticRate, foreignRate, valueAt(volatilities, i), option);
+        }
+        return result;
+    }
+
+    private static int broadcastLength(double[]... inputs) {
+        int length = 1;
+        for (double[] input : inputs) {
+            if (input == null) throw new IllegalArgumentException("price inputs must not be null");
+            if (input.length == 0) {
+                if (length > 1) throw new IllegalArgumentException("price inputs cannot be broadcast");
+                length = 0;
+            } else if (input.length != 1) {
+                if (length != 1 && length != input.length) {
+                    throw new IllegalArgumentException("price inputs cannot be broadcast");
+                }
+                length = input.length;
+            }
+        }
+        return length;
+    }
+
+    private static double valueAt(double[] input, int index) {
+        return input[input.length == 1 ? 0 : index];
+    }
+
     public static double delta(double spot, double strike, double time, double domesticRate,
                                double foreignRate, double volatility) {
         return delta(spot, strike, time, domesticRate, foreignRate, volatility, "call");
