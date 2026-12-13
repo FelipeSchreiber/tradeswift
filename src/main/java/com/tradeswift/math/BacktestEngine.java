@@ -14,6 +14,9 @@ public final class BacktestEngine {
 
     public record SignalPoint(LocalDate date, double signal) {}
 
+    /** One row after pandas-style left index join; duplicate dates are retained. */
+    public record JoinedPoint(LocalDate date, double close, Double signal) {}
+
     public record BacktestPoint(LocalDate date, double close, double position,
                                 double marketReturn, double strategyReturn,
                                 double cumulativeReturn) {}
@@ -39,14 +42,36 @@ public final class BacktestEngine {
             Double position = previousSignal;
             Double signal = signalByDate.get(price.date());
 
-            if (marketReturn != null && position != null && Double.isFinite(position)) {
+            if (marketReturn != null && !Double.isNaN(marketReturn) && position != null && Double.isFinite(position)) {
                 double strategyReturn = marketReturn * position;
-                equity *= 1.0 + strategyReturn;
-                result.add(new BacktestPoint(price.date(), price.close(), position,
-                        marketReturn, strategyReturn, equity));
+                if (!Double.isNaN(strategyReturn)) {
+                    equity *= 1.0 + strategyReturn;
+                    result.add(new BacktestPoint(price.date(), price.close(), position,
+                            marketReturn, strategyReturn, equity));
+                }
             }
             previousClose = effectiveClose;
             previousSignal = signal;
+        }
+        return List.copyOf(result);
+    }
+
+    /** Runs an already-expanded left join, preserving duplicate-index Cartesian rows. */
+    public static List<BacktestPoint> runJoined(List<JoinedPoint> joined) {
+        List<BacktestPoint> result = new ArrayList<>();
+        Double previousClose = null, previousSignal = null; double equity = 1;
+        for (JoinedPoint row : joined) {
+            Double close = Double.isFinite(row.close()) ? row.close() : previousClose;
+            Double marketReturn = previousClose == null || close == null ? null : close / previousClose - 1;
+            if (marketReturn != null && !Double.isNaN(marketReturn) && previousSignal != null && Double.isFinite(previousSignal)) {
+                double strategyReturn = marketReturn * previousSignal;
+                if (!Double.isNaN(strategyReturn)) {
+                    equity *= 1 + strategyReturn;
+                    result.add(new BacktestPoint(row.date(), row.close(), previousSignal,
+                            marketReturn, strategyReturn, equity));
+                }
+            }
+            previousClose = close; previousSignal = row.signal();
         }
         return List.copyOf(result);
     }
