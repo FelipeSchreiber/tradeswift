@@ -90,6 +90,22 @@ long long append_files(const std::filesystem::path& dir,const std::filesystem::p
 }
 }
 
+std::optional<std::string> daily_informe_last_date(const std::filesystem::path& combined) {
+  return max_date(combined);
+}
+
+long long append_daily_informe_files(const std::filesystem::path& directory,
+    const std::filesystem::path& combined,const std::optional<std::string>& since) {
+  return append_files(directory,combined,since);
+}
+
+std::pair<long long,long long> truncate_daily_informe_after(const std::filesystem::path& combined,
+    const std::string& cutoff) {
+  long long dropped=0;
+  const auto kept=truncate_file(combined,cutoff,dropped);
+  return {kept,dropped};
+}
+
 DailyInformeResult run_daily_informe_collector(const std::filesystem::path& dir,bool full,const std::optional<std::string>& truncate_after){
   std::filesystem::create_directories(dir);const auto combined=dir/"combined_data.csv";
   if(truncate_after){long long dropped=0,kept=truncate_file(combined,*truncate_after,dropped);return {{},0,0,kept,dropped};}

@@ -55,7 +55,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 
 ## Current limitations
 
-This ledger is an initial source-tree inventory, not a claim that every file has been fully compared. The latest Java 21 `mvn -q test` passed all 147 tests; the latest C++ `make test` passed with the current portfolio and Binance contract fixtures.
+This ledger is an initial source-tree inventory, not a claim that every file has been fully compared. Latest Java 21 `mvn -q test` passed all 151 tests, including CVM daily-informe file-workflow fixtures. Latest C++ `make test` passed with the matching daily-informe fixture.
 
 Java and C++ Black-Scholes pricing now accept arbitrary-rank array inputs for
 the four array-capable `gk_price` arguments, including NumPy-style trailing-axis
@@ -147,7 +147,7 @@ persistence shared in shape with Java. `lib/strategy_pickle_to_json.py` converts
 trusted legacy Strategy pickles to that JSON schema; its Python unit test passes.
 The Java and C++ runtimes do not load pickle bytes.
 
-Latest full acceptance run (2026-12-13): Java 21 `mvn -q test` passed all 149
+Latest full acceptance run (2026-12-13): Java 21 `mvn -q test` passed all 151
 tests and C++ `make test` passed after correcting the legacy `/api/price`
 contract. C++ exercised HTTP hardening, API contracts, allocation, daily-return
 CSV, forecast consensus and anomaly workflows, signal data gatherer, and the CVM
