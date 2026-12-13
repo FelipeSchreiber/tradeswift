@@ -218,7 +218,7 @@ EvaluationResponse portfolio_run_response(std::string_view body) {
     const auto days = input.value("n", std::size_t{756});
     if (count == 0 || count > 500 || days == 0 || days > 10000 || count * days > 30000)
       throw std::invalid_argument("portfolio simulation exceeds limits or has invalid arguments");
-    std::vector<std::string> algorithms = {"equal_weight", "min_variance", "max_sharpe", "random_search"};
+    std::vector<std::string> algorithms = {"equal_weight", "min_variance", "max_sharpe", "slsqp", "differential_evolution", "random_search"};
     if (input.contains("algorithms") && !input["algorithms"].is_null() && !input["algorithms"].empty()) {
       if (!input["algorithms"].is_array()) throw std::invalid_argument("algorithms must be an array");
       algorithms.clear();
@@ -231,7 +231,7 @@ EvaluationResponse portfolio_run_response(std::string_view body) {
     std::vector<std::vector<double>> returns(days, std::vector<double>(count));
     for (std::size_t i=0;i<days;++i) for (std::size_t j=0;j<count;++j) returns[i][j]=generated["R"][i][j].get<double>();
     J results=J::array();
-    const std::map<std::string,std::string> labels={{"equal_weight","Pesos iguais (1/N, baseline)"},{"min_variance","Mín. Variância (analítico)"},{"max_sharpe","Máx. Sharpe / tangência (analítico)"},{"random_search","Busca aleatória (Monte Carlo)"}};
+    const std::map<std::string,std::string> labels={{"equal_weight","Pesos iguais (1/N, baseline)"},{"min_variance","Mín. Variância (analítico)"},{"max_sharpe","Máx. Sharpe / tangência (analítico)"},{"random_search","Busca aleatória (Monte Carlo)"},{"slsqp","SLSQP (SQP, gradiente + restrição)"},{"differential_evolution","Evolução Diferencial (global)"}};
     const std::map<std::string,std::string> metric_labels={{"sharpe","Sharpe"},{"sortino","Sortino"},{"calmar","Calmar"},{"ann_return","Retorno a.a."},{"total_return","Retorno total"},{"hit_ratio","Hit ratio"},{"ann_vol","Vol a.a."},{"max_drawdown","Max Drawdown"},{"mdd_vol","MoV (DD/vol)"},{"var","VaR 95%"},{"cvar","CVaR 95%"},{"worst","Pior retorno"}};
     for(const auto& algorithm:algorithms) {
       const auto started=std::chrono::steady_clock::now();

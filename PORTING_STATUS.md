@@ -17,7 +17,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 | `src/local_vol.py` | Dupire surface, decomposition, and seeded MC price present | Dupire surface, decomposition, and seeded MC price present | Python numeric fixtures, edge cases and MC parity |
 | `src/strategy_object.py` | Evaluation contract partially represented | Evaluation contract partially represented | Strict schema, dates, finite simple returns, extra-field rejection |
 | `src/strategy_eval.py` | Evaluation and metrics port in part | Evaluation and metrics port in part | Metric-by-metric parity, histograms, drawdown episodes, seeded simulation |
-| `src/portfolio_opt.py` | Asset simulation, experimental optimizer core, risk-budget weights | Asset simulation, experimental optimizer core, risk-budget weights | Python-parity optimizer behavior, SLSQP/differential evolution, six-algorithm parity, convergence histories, rankings, API |
+| `src/portfolio_opt.py` | Asset simulation, six optimizer IDs, experimental optimizer core, risk-budget weights | Asset simulation, six optimizer IDs, experimental optimizer core, risk-budget weights | SciPy SLSQP and DE initialization/RNG/convergence parity, exact comparison fixtures, full error/history parity, API limits |
 | `backtest_engine/backtest_engine.py` | Backtest return/equity core | Backtest return/equity core | CSV ingestion, duplicate dates, Plotly output, and full input edge-case parity |
 | `src/cvm_funds.py` and `api/routers/hedge_funds.py` | CVM endpoints and AUM time series | CVM endpoints and AUM time series | Full hedge-fund routes, CSV edge cases and tied-order differences |
 | `data/collectors/cvm/*` | CDA, class history, consolidated registry, annual FCA, open-fund archive/aggregation, and DFP/ITR smart collector orchestration/CLI | CDA, class history, consolidated registry, annual FCA, open-fund archive/aggregation, and DFP/ITR smart collector orchestration/CLI | Retry/cache behavior and broader schema/integration parity; open-fund gather retains the Python 2020–2025 filename window |
@@ -62,7 +62,7 @@ Java and C++ now also implement `calculate_ewma_volatility` using pandas
 adjusted EWMA weights, unbiased variance and missing-return weight aging. The
 Python CSV mutation and output-file wrapper remain unported.
 
-The optimizer cores are not verified as Python-equivalent. C++ now exposes `/api/portfolio-opt/optimize` with simulated assets and full comparison-shaped responses for the four implemented algorithms; default selection still omits SLSQP and differential evolution. The matrix-based experimental API remains at `/api/experimental/portfolio-opt/optimize`. Random number generation and analytic methods differ from Python. SVI/SABR slice fits now use bounded damped least squares; SVI fit parameters can differ from SciPy's trust-region reflective solver even when fitted-vol RMSE is comparable. Slice grouping and the options API remain unported. CVM fund ordering is deterministic but differs from pandas for ties; a limit cutting a tie can select different funds.
+The optimizer cores are not verified as Python-equivalent. Java and C++ now offer all six catalog algorithms in the simulated endpoint. SLSQP is implemented as a finite-difference, BFGS sequential-quadratic search with simplex projection; differential evolution uses seeded deferred generations and SLSQP-style polishing. NumPy/SciPy RNG streams and SciPy's SLSQP/Sobol initialization are not replicated, and numerical fixture parity remains. The matrix-based experimental API remains at `/api/experimental/portfolio-opt/optimize`. Analytic covariance methods can differ from NumPy pseudoinverse behavior. SVI/SABR slice fits now use bounded damped least squares; SVI fit parameters can differ from SciPy's trust-region reflective solver even when fitted-vol RMSE is comparable. Slice grouping and the options API remain unported. CVM fund ordering is deterministic but differs from pandas for ties; a limit cutting a tie can select different funds.
 
 The fund risk-budget allocation objective is now available in Java and C++ with
 long-only simplex constraints and a projected-gradient solve. It covers the
@@ -124,6 +124,13 @@ byte-for-byte pandas CSV/hash parity remain unverified.
 - The 12-item metric *selection* catalog remains unchanged because it mirrors `src/portfolio_opt.py::METRICS`; the additional seven fields are returned as diagnostics, not selectable optimization objectives.
 - Edge cases with zero downside produce infinite Omega in the mathematical definition; constant-return skew/kurtosis are undefined (NaN), matching SciPy semantics. JSON transport behavior for these non-finite edge cases still needs explicit parity tests.
 - The optimizer still does not implement SLSQP or differential evolution, Python `default_rng` Dirichlet draws, or full six-algorithm dashboard parity.
+
+### Six optimizer algorithms available
+
+- Java and C++ now accept the six Python catalog IDs and default simulated comparisons to all six.
+- Added constrained local optimization using finite-difference gradients, BFGS Hessian updates and simplex projection, plus deferred-generation differential evolution with a local polish stage.
+- Added deterministic long-only/result-shape tests and API coverage confirming the six default algorithm IDs.
+- These are not SciPy numerical reproductions: the SLSQP constrained subproblem and stopping criteria differ, DE uses a seeded pseudorandom population instead of SciPy's Sobol initialization, and RNG streams differ. Python-generated objective/weight fixtures and convergence parity remain acceptance work.
 
 
 ### Continuous integration and latest edge-case work

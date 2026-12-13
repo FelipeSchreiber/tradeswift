@@ -10,7 +10,7 @@
 namespace tradeswift {
 namespace {
 const std::vector<std::string> metric_ids={"sharpe","sortino","calmar","ann_return","total_return","hit_ratio","ann_vol","max_drawdown","mdd_vol","var","cvar","worst"};
-bool better(double a,double b,const std::string& d){return std::isfinite(a)&&(d=="higher"?a>b:a<b);}
+bool better(double a,double b,const std::string& d){return d=="higher"?a>b:a<b;}
 std::vector<double> combine(const std::vector<std::vector<double>>& r,const std::vector<double>& w){
  std::vector<double> p(r.size(),0);
  for(std::size_t i=0;i<r.size();++i)for(std::size_t j=0;j<w.size();++j)p[i]+=r[i][j]*w[j];
@@ -20,6 +20,7 @@ std::vector<double> random_weights(std::mt19937_64& gen,std::size_t n){
  std::gamma_distribution<double> gamma(1.0,1.0);std::vector<double>w(n);double s=0;
  for(auto&x:w){x=gamma(gen);s+=x;}for(auto&x:w)x/=s;return w;
 }
+std::vector<double> softmax(const std::vector<double>& logits){const auto maximum=*std::max_element(logits.begin(),logits.end());std::vector<double>w(logits.size());double sum=0;for(std::size_t i=0;i<w.size();++i){w[i]=std::exp(logits[i]-maximum);sum+=w[i];}for(auto&x:w)x/=sum;return w;}
 std::vector<double> solve(std::vector<std::vector<double>> a){
  const auto n=a.size();
  for(std::size_t p=0;p<n;++p){std::size_t pivot=p;for(std::size_t i=p+1;i<n;++i)if(std::abs(a[i][p])>std::abs(a[pivot][p]))pivot=i;
@@ -50,6 +51,24 @@ std::vector<double> risk_budget_gradient(const std::vector<std::vector<double>>&
  for(std::size_t i=0;i<n;++i)contribution[i]=w[i]*sigma_w[i]/variance;
  for(std::size_t k=0;k<n;++k)for(std::size_t i=0;i<n;++i){const double derivative=((i==k?sigma_w[i]:0)+w[i]*cov[i][k])/variance-w[i]*sigma_w[i]*denominator_gradient[k]/(variance*variance);gradient[k]+=2*(contribution[i]-budget[i])*derivative;}
  return gradient;
+}
+std::vector<double> solve_system(const std::vector<std::vector<double>>& matrix,const std::vector<double>& rhs){const auto n=rhs.size();std::vector<std::vector<double>> augmented(n,std::vector<double>(n+1));for(std::size_t i=0;i<n;++i){std::copy(matrix[i].begin(),matrix[i].end(),augmented[i].begin());augmented[i][n]=rhs[i];}return solve(std::move(augmented));}
+template<class Evaluate>void sqp_search(std::vector<double> w,Evaluate evaluate,std::size_t max_iterations){
+ const auto n=w.size();std::vector<std::vector<double>> hessian(n,std::vector<double>(n));for(std::size_t i=0;i<n;++i)hessian[i][i]=1;
+ double value=evaluate(w);
+ for(std::size_t iteration=0;iteration<max_iterations;++iteration){
+   std::vector<double> gradient(n);for(std::size_t j=0;j<n;++j){auto shifted=w;shifted[j]+=1e-6;gradient[j]=(evaluate(project_portfolio_simplex(shifted))-value)/1e-6;}
+   std::vector<double> inverse_gradient,inverse_ones;try{inverse_gradient=solve_system(hessian,gradient);inverse_ones=solve_system(hessian,std::vector<double>(n,1));}catch(...){break;}
+   double numerator=0,denominator=0;for(std::size_t i=0;i<n;++i){numerator+=inverse_gradient[i];denominator+=inverse_ones[i];}if(std::abs(denominator)<1e-14)break;
+   const double multiplier=-numerator/denominator;std::vector<double> direction(n);double norm=0;for(std::size_t i=0;i<n;++i){direction[i]=-inverse_gradient[i]-multiplier*inverse_ones[i];norm=std::max(norm,std::abs(direction[i]));}if(norm<1e-10)break;
+   bool accepted=false;double step=1;std::vector<double> next;double next_value=value;
+   for(int backtrack=0;backtrack<32;++backtrack,step*=.5){std::vector<double> trial(n);for(std::size_t i=0;i<n;++i)trial[i]=w[i]+step*direction[i];trial=project_portfolio_simplex(trial);const double candidate=evaluate(trial);if(candidate<value-1e-12){next=std::move(trial);next_value=candidate;accepted=true;break;}}
+   if(!accepted)break;
+   std::vector<double> next_gradient(n);for(std::size_t j=0;j<n;++j){auto shifted=next;shifted[j]+=1e-6;next_gradient[j]=(evaluate(project_portfolio_simplex(shifted))-next_value)/1e-6;}
+   std::vector<double> s(n),y(n),bs(n);double sy=0,sbs=0;for(std::size_t i=0;i<n;++i){s[i]=next[i]-w[i];y[i]=next_gradient[i]-gradient[i];for(std::size_t j=0;j<n;++j)bs[i]+=hessian[i][j]*s[j];sy+=s[i]*y[i];sbs+=s[i]*bs[i];}
+   if(sy>1e-12&&sbs>1e-12)for(std::size_t i=0;i<n;++i)for(std::size_t j=0;j<n;++j)hessian[i][j]+=y[i]*y[j]/sy-bs[i]*bs[j]/sbs;
+   w=std::move(next);value=next_value;
+ }
 }
 }
 std::vector<double> project_portfolio_simplex(const std::vector<double>&v){
@@ -93,12 +112,28 @@ PortfolioOptimizationResult optimize_portfolio(const std::vector<std::vector<dou
  for(const auto&row:r){if(row.size()!=n)throw std::invalid_argument("returns matrix must be rectangular");for(double x:row)if(!std::isfinite(x)||x<=-1)throw std::invalid_argument("invalid return");}
  if(std::find(metric_ids.begin(),metric_ids.end(),metric)==metric_ids.end())throw std::invalid_argument("unknown metric");
  if(direction!="higher"&&direction!="lower")throw std::invalid_argument("invalid direction");
- if(algorithm!="equal_weight"&&algorithm!="random_search"&&algorithm!="min_variance"&&algorithm!="max_sharpe")throw std::invalid_argument("unsupported algorithm");
+ if(algorithm!="equal_weight"&&algorithm!="random_search"&&algorithm!="min_variance"&&algorithm!="max_sharpe"&&algorithm!="slsqp"&&algorithm!="differential_evolution")throw std::invalid_argument("unsupported algorithm");
  if(iterations>1000000)throw std::invalid_argument("iteration limit exceeded");
- PortfolioOptimizationResult out;out.weights.assign(n,1.0/n);out.metrics=portfolio_metrics(combine(r,out.weights));out.evaluations=1;double best=out.metrics.at(metric);out.history.push_back({1,best});
- auto consider=[&](std::vector<double>w){auto m=portfolio_metrics(combine(r,w));++out.evaluations;double v=m.at(metric);if(better(v,best,direction)){best=v;out.weights=std::move(w);out.metrics=std::move(m);out.history.push_back({out.evaluations,v});}};
- if(algorithm=="random_search"){std::mt19937_64 gen(seed);for(std::size_t i=0;i<iterations;++i)consider(random_weights(gen,n));}
- else if(algorithm=="min_variance"||algorithm=="max_sharpe")consider(project_portfolio_simplex(analytic(r,algorithm)));
+ PortfolioOptimizationResult out;out.weights.assign(n,1.0/n);out.evaluations=0;double best=0;bool has_best=false;
+ auto evaluate=[&](const std::vector<double>&w){auto m=portfolio_metrics(combine(r,w));++out.evaluations;const double v=m.at(metric);if(!has_best||better(v,best,direction)){has_best=true;best=v;out.weights=w;out.metrics=std::move(m);out.history.push_back({out.evaluations,v});}return direction=="higher"?-v:v;};
+ std::mt19937_64 gen(seed);
+ if(algorithm=="equal_weight"){evaluate(out.weights);}
+ else if(algorithm=="random_search"){for(std::size_t i=0;i<iterations;++i)evaluate(random_weights(gen,n));}
+ else if(algorithm=="min_variance"||algorithm=="max_sharpe")evaluate(project_portfolio_simplex(analytic(r,algorithm)));
+ else if(algorithm=="slsqp"){
+   const std::size_t restarts=6,maxiter=200;
+   for(std::size_t restart=0;restart<restarts;++restart)sqp_search(random_weights(gen,n),evaluate,maxiter);
+ }
+ else {
+   const std::size_t population_size=std::max<std::size_t>(5,15*n);
+   const std::size_t generations=80;
+   std::uniform_real_distribution<double> uniform(-4.0,4.0),unit(0.0,1.0);
+   std::vector<std::vector<double>> population(population_size,std::vector<double>(n));std::vector<double> fitness(population_size);
+   for(std::size_t p=0;p<population_size;++p){for(auto&x:population[p])x=uniform(gen);fitness[p]=evaluate(softmax(population[p]));}
+   for(std::size_t generation=0;generation<generations;++generation){auto next_population=population;auto next_fitness=fitness;for(std::size_t p=0;p<population_size;++p){std::size_t a,b,c;do{a=gen()%population_size;}while(a==p);do{b=gen()%population_size;}while(b==p||b==a);do{c=gen()%population_size;}while(c==p||c==a||c==b);const auto forced=static_cast<std::size_t>(gen()%n);auto trial=population[p];for(std::size_t j=0;j<n;++j)if(j==forced||unit(gen)<.7)trial[j]=std::clamp(population[a][j]+.8*(population[b][j]-population[c][j]),-4.0,4.0);const double candidate=evaluate(softmax(trial));if(candidate<fitness[p]){next_population[p]=std::move(trial);next_fitness[p]=candidate;}}population=std::move(next_population);fitness=std::move(next_fitness);}
+   const auto best_it=std::min_element(fitness.begin(),fitness.end());const auto best_idx=static_cast<std::size_t>(best_it-fitness.begin());auto polish=softmax(population[best_idx]);
+   sqp_search(std::move(polish),evaluate,std::min<std::size_t>(20,iterations));
+ }
  return out;
 }
 }

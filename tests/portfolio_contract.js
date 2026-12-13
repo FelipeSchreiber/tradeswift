@@ -85,7 +85,7 @@ async function main() {
       metric:'ann_return',direction:'higher',algorithm:'random_search',seed:42,iterations:50})
   });
   assert.equal(optimization.status, 200);
-  assert.equal(optimization.body.n_eval, 51);
+  assert.equal(optimization.body.n_eval, 50);
   assert.equal(optimization.body.weights.length, 2);
   assert.ok(Math.abs(optimization.body.weights.reduce((a,b)=>a+b,0)-1) < 1e-12);
   const invalidOptimization = await request(target, '/api/experimental/portfolio-opt/optimize', {
@@ -100,6 +100,13 @@ async function main() {
   assert.equal(simulatedOptimization.body.dates.length, 20);
   assert.equal(simulatedOptimization.body.results[0].rank, 1);
   assert.equal(simulatedOptimization.body.results[0].equity.length, 20);
+  const sixAlgorithmRun = await request(target, '/api/portfolio-opt/optimize', {
+    method:'POST', headers:{'content-type':'application/json'},
+    body:JSON.stringify({metric:'sharpe',seed:7,n_assets:2,n:10})
+  });
+  assert.equal(sixAlgorithmRun.status, 200);
+  assert.deepEqual(sixAlgorithmRun.body.results.map(x=>x.id),
+    ['equal_weight','min_variance','max_sharpe','slsqp','differential_evolution','random_search']);
   const experimental = '/api/experimental/portfolio-opt/optimize';
   const optimizationRedirect = await request(target, experimental + '/?x=1', {method:'POST'});
   assert.equal(optimizationRedirect.status, 307);
