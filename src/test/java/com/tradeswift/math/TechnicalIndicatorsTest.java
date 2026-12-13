@@ -86,4 +86,18 @@ class TechnicalIndicatorsTest {
         assertArrayEquals(new double[]{2,2,3,3,1},java.util.Arrays.copyOfRange(mode,2,7),1e-12);
         assertEquals(2,TechnicalIndicators.movingMode(new double[]{4,2,4,2},4)[3],1e-12);
     }
+    @Test void ewmaCorrelationMatchesPythonReference() {
+        double[] c1={100,101,99,103,102,105},c2={50,49,51,52,51,54};
+        double[] actual=TechnicalIndicators.ewmaCorrelation(c1,c2,3);
+        double[] expected={0,0,-.499445301140294,.18680734528666568,.20508805779710698,.8700078034130739};
+        assertArrayEquals(expected,actual,1e-12);
+    }
+    @Test void ewmaCovarianceAndCorrelationMatricesMatchPython() {
+        double[][] returns={{.1,.2},{-.05,.03},{.02,-.04}};
+        double[][][] states=TechnicalIndicators.ewmaCovarianceSequence(returns,.5);
+        assertEquals(.005,states[0][0][0],1e-15);assertEquals(.00425,states[1][0][1],1e-15);
+        assertEquals(.002075,states[2][0][0],1e-15);assertEquals(.001725,states[2][0][1],1e-15);
+        double[][] corr=TechnicalIndicators.covarianceToCorrelation(states[2]);
+        assertEquals(1,corr[0][0],0);assertEquals(.4878670903589642,corr[0][1],1e-12);
+    }
 }

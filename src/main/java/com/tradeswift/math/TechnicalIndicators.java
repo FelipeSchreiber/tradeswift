@@ -227,6 +227,48 @@ public final class TechnicalIndicators {
         return result;
     }
 
+    /** EWMA price correlation from correlation.calculate_ewma_correlation. */
+    public static double[] ewmaCorrelation(double[] close1,double[] close2,int span) {
+        if(close1==null||close2==null||close1.length!=close2.length||span<1)
+            throw new IllegalArgumentException("aligned close arrays and positive span are required");
+        double[] volatility1=EwmaVolatility.calculate(close1,span),volatility2=EwmaVolatility.calculate(close2,span);
+        double alpha=2.0/(span+1),decay=1-alpha;double[] covariance=new double[close1.length],correlation=new double[close1.length];
+        for(int i=1;i<close1.length;i++) {
+            double r1=Math.log(close1[i]/close1[i-1]),r2=Math.log(close2[i]/close2[i-1]);
+            covariance[i]=decay*covariance[i-1]+alpha*r1*r2;
+        }
+        for(int i=0;i<correlation.length;i++) {
+            double denominator=volatility1[i]*volatility2[i];double value=covariance[i]/denominator;
+            correlation[i]=Double.isNaN(value)?0:value;
+        }
+        return correlation;
+    }
+
+    /** Daily outer-product EWMA covariance states from correlation.ewma_cov_matrix. */
+    public static double[][][] ewmaCovarianceSequence(double[][] returns,double lambda) {
+        if(returns==null)throw new IllegalArgumentException("returns must not be null");
+        int assets=returns.length==0?0:returns[0].length;
+        for(double[] row:returns)if(row==null||row.length!=assets)throw new IllegalArgumentException("returns must be rectangular");
+        double[][] covariance=new double[assets][assets];double[][][] states=new double[returns.length][assets][assets];
+        for(int t=0;t<returns.length;t++) {
+            double[] row=returns[t].clone();for(int i=0;i<row.length;i++)if(Double.isNaN(row[i]))row[i]=0;
+            for(int i=0;i<assets;i++)for(int j=0;j<assets;j++)covariance[i][j]=lambda*covariance[i][j]+(1-lambda)*row[i]*row[j];
+            for(int i=0;i<assets;i++)states[t][i]=covariance[i].clone();
+        }
+        return states;
+    }
+
+    /** Convert covariance matrix to correlation and force diagonal values to one. */
+    public static double[][] covarianceToCorrelation(double[][] covariance) {
+        if(covariance==null)throw new IllegalArgumentException("covariance must not be null");
+        int n=covariance.length;for(double[] row:covariance)if(row==null||row.length!=n)throw new IllegalArgumentException("covariance must be square");
+        double[] std=new double[n];for(int i=0;i<n;i++)std[i]=Math.sqrt(covariance[i][i]);
+        double[][] correlation=new double[n][n];
+        for(int i=0;i<n;i++)for(int j=0;j<n;j++)correlation[i][j]=covariance[i][j]/(std[i]*std[j]);
+        for(int i=0;i<n;i++)correlation[i][i]=1;
+        return correlation;
+    }
+
     private static double[] rollingMean(double[] values,int window) {
         double[] result=new double[values.length];Arrays.fill(result,Double.NaN);
         for(int i=window-1;i<values.length;i++){double sum=0;for(int j=i-window+1;j<=i;j++)sum+=values[j]/window;result[i]=sum;}
