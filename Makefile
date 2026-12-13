@@ -25,6 +25,7 @@ FUND_INDEX_TEST := $(BUILD_DIR)/fund-index-utils-test
 FUND_SERIES_TEST := $(BUILD_DIR)/fund-series-performance-test
 FUND_DATE_TEST := $(BUILD_DIR)/fund-date-utils-test
 FUND_BENCHMARK_TEST := $(BUILD_DIR)/fund-benchmark-utils-test
+BALANCE_SHEET_TEST := $(BUILD_DIR)/balance-sheet-processor-test
 MATH_SOURCES := cpp/black_scholes.cpp cpp/volatility_models.cpp cpp/local_vol_surface.cpp cpp/log_spot_simulation.cpp cpp/numpy_random.cpp cpp/market_surface.cpp cpp/smile_interpolation.cpp cpp/backtest_engine.cpp cpp/ewma_volatility.cpp
 MATH_HEADERS := cpp/black_scholes.hpp cpp/volatility_models.hpp cpp/local_vol_surface.hpp cpp/log_spot_simulation.hpp cpp/numpy_random.hpp cpp/market_surface.hpp cpp/smile_interpolation.hpp cpp/backtest_engine.hpp cpp/ewma_volatility.hpp
 
@@ -128,7 +129,11 @@ $(FUND_BENCHMARK_TEST): tests/fund_benchmark_utils_test.cpp cpp/fund_benchmark_u
 	mkdir -p $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) tests/fund_benchmark_utils_test.cpp cpp/fund_benchmark_utils.cpp -o $@
 
-test: $(PORTFOLIO_OPT_TEST) $(BACKTEST_TEST) $(EWMA_TEST) $(TECH_INDICATORS_TEST) $(STRATEGY_PORTFOLIO_TEST) $(DAILY_RETURNS_TEST) $(FINANCIAL_UTILS_TEST) $(FUND_BACKFILL_TEST) $(FUND_ROLES_TEST) $(FUND_TYPE_SERIES_TEST) $(FUND_AUM_TEST) $(FUND_INDEX_TEST) $(FUND_SERIES_TEST) $(FUND_DATE_TEST) $(FUND_BENCHMARK_TEST) $(SERVER) $(PRICING_TEST) $(VOLATILITY_TEST) $(LOCAL_VOL_TEST) $(SIMULATION_TEST) $(RANDOM_TEST) $(MARKET_TEST) $(INTERPOLATION_TEST) $(STRATEGY_TEST)
+$(BALANCE_SHEET_TEST): tests/balance_sheet_processor_test.cpp cpp/balance_sheet_processor.cpp cpp/balance_sheet_processor.hpp cpp/cvm_financial_utils.cpp cpp/cvm_financial_utils.hpp
+	mkdir -p $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) tests/balance_sheet_processor_test.cpp cpp/balance_sheet_processor.cpp cpp/cvm_financial_utils.cpp -o $@
+
+test: $(PORTFOLIO_OPT_TEST) $(BACKTEST_TEST) $(EWMA_TEST) $(TECH_INDICATORS_TEST) $(STRATEGY_PORTFOLIO_TEST) $(DAILY_RETURNS_TEST) $(FINANCIAL_UTILS_TEST) $(FUND_BACKFILL_TEST) $(FUND_ROLES_TEST) $(FUND_TYPE_SERIES_TEST) $(FUND_AUM_TEST) $(FUND_INDEX_TEST) $(FUND_SERIES_TEST) $(FUND_DATE_TEST) $(FUND_BENCHMARK_TEST) $(BALANCE_SHEET_TEST) $(SERVER) $(PRICING_TEST) $(VOLATILITY_TEST) $(LOCAL_VOL_TEST) $(SIMULATION_TEST) $(RANDOM_TEST) $(MARKET_TEST) $(INTERPOLATION_TEST) $(STRATEGY_TEST)
 	bash tests/http_contract.sh "$(abspath $(SERVER))"
 	$(PRICING_TEST)
 	$(VOLATILITY_TEST)
@@ -153,6 +158,7 @@ test: $(PORTFOLIO_OPT_TEST) $(BACKTEST_TEST) $(EWMA_TEST) $(TECH_INDICATORS_TEST
 	$(FUND_SERIES_TEST)
 	$(FUND_DATE_TEST)
 	$(FUND_BENCHMARK_TEST)
+	$(BALANCE_SHEET_TEST)
 	node tests/evaluation_contract.js "$(abspath $(SERVER))"
 	node tests/surface_contract.js "$(abspath $(SERVER))"
 	node tests/strategies_contract.js "$(abspath $(SERVER))"
