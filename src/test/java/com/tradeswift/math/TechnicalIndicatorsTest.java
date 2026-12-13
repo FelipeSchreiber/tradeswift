@@ -77,4 +77,13 @@ class TechnicalIndicatorsTest {
         int[] signal=TechnicalIndicators.ichimokuSignals(close,result.senkouA(),result.senkouB());
         for(int i=0;i<77;i++)assertEquals(0,signal[i]);for(int i=77;i<100;i++)assertEquals(1,signal[i]);
     }
+    @Test void carryRatioAndMovingModeMatchSourceFormulas() {
+        var carry=TechnicalIndicators.carrySignal(new double[]{.04,.02},new double[]{.02,0});
+        assertEquals(2,carry.indicator()[0],1e-12);assertEquals(.5,carry.signal()[0],1e-12);
+        assertTrue(Double.isInfinite(carry.signal()[1]));
+        double[] mode=TechnicalIndicators.movingMode(new double[]{1,2,2,3,3,2,1},3);
+        assertTrue(Double.isNaN(mode[0])&&Double.isNaN(mode[1]));
+        assertArrayEquals(new double[]{2,2,3,3,1},java.util.Arrays.copyOfRange(mode,2,7),1e-12);
+        assertEquals(2,TechnicalIndicators.movingMode(new double[]{4,2,4,2},4)[3],1e-12);
+    }
 }

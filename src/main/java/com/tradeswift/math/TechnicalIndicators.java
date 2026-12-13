@@ -18,6 +18,7 @@ public final class TechnicalIndicators {
     public record PsarResult(double[] psar,int[] trend,double[] signal) {}
     public record IchimokuResult(double[] tenkan,double[] kijun,double[] senkouA,double[] senkouB,
                                  double[] chikou,double[] s1,double[] s2,double[] s3,double[] score) {}
+    public record CarryResult(double[] indicator,double[] signal) {}
 
     /** Rolling-simple-average RSI matching rsi_signal.calculate_rsi. */
     public static double[] rsi(double[] close, int window) {
@@ -202,6 +203,28 @@ public final class TechnicalIndicators {
         if(close==null||senkouA==null||senkouB==null||close.length!=senkouA.length||close.length!=senkouB.length)
             throw new IllegalArgumentException("close and Ichimoku arrays must have equal lengths");
         int[] signal=new int[close.length];for(int i=0;i<signal.length;i++)if(close[i]>senkouA[i]&&close[i]>senkouB[i])signal[i]=1;else if(close[i]<senkouA[i]&&close[i]<senkouB[i])signal[i]=-1;return signal;
+    }
+
+    /** Carry signal: CDI divided by EWMA volatility, then scaled by one quarter. */
+    public static CarryResult carrySignal(double[] cdi,double[] volatility) {
+        if(cdi==null||volatility==null||cdi.length!=volatility.length)throw new IllegalArgumentException("carry arrays must have equal lengths");
+        double[] indicator=new double[cdi.length],signal=new double[cdi.length];
+        for(int i=0;i<cdi.length;i++){indicator[i]=cdi[i]/volatility[i];signal[i]=indicator[i]/4;}
+        return new CarryResult(indicator,signal);
+    }
+
+    /** Full-window rolling mode; ties choose the smallest value as scipy.stats.mode does. */
+    public static double[] movingMode(double[] values,int window) {
+        if(values==null||window<1)throw new IllegalArgumentException("values and window are required");
+        double[] result=new double[values.length];Arrays.fill(result,Double.NaN);
+        for(int i=window-1;i<values.length;i++) {
+            double[] sample=Arrays.copyOfRange(values,i-window+1,i+1);Arrays.sort(sample);
+            if(Arrays.stream(sample).anyMatch(Double::isNaN))continue;
+            double best=sample[0];int bestCount=0;
+            for(int j=0;j<sample.length;){int next=j+1;while(next<sample.length&&Double.compare(sample[j],sample[next])==0)next++;int count=next-j;if(count>bestCount){bestCount=count;best=sample[j];}j=next;}
+            result[i]=best;
+        }
+        return result;
     }
 
     private static double[] rollingMean(double[] values,int window) {
