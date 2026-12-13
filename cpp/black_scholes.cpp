@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <stdexcept>
+#include <vector>
 
 namespace tradeswift::black_scholes {
 namespace {
@@ -34,6 +36,88 @@ Terms terms(double spot, double strike, double time, double domestic_rate,
 
 double forward(double spot, double domestic_rate, double foreign_rate, double time) {
   return spot * std::exp((domestic_rate - foreign_rate) * time);
+}
+
+namespace {
+std::size_t array_size(const Array& input) {
+  std::size_t size = 1;
+  for (const auto dimension : input.shape) {
+    if (dimension != 0 && size > std::numeric_limits<std::size_t>::max() / dimension)
+      throw std::invalid_argument("array shape is too large");
+    size *= dimension;
+  }
+  if (size != input.values.size()) throw std::invalid_argument("shape does not match values length");
+  return size;
+}
+
+std::vector<std::size_t> broadcast_shape(const std::vector<const Array*>& inputs) {
+  std::size_t rank = 0;
+  for (const auto* input : inputs) {
+    if (input == nullptr) throw std::invalid_argument("price inputs must not be null");
+    (void)array_size(*input);
+    rank = std::max(rank, input->shape.size());
+  }
+  std::vector<std::size_t> result(rank, 1);
+  for (const auto* input : inputs) {
+    const auto leading = rank - input->shape.size();
+    for (std::size_t axis = 0; axis < input->shape.size(); ++axis) {
+      const auto dimension = input->shape[axis];
+      auto& current = result[leading + axis];
+      if (current != dimension && current != 1 && dimension != 1)
+        throw std::invalid_argument("price inputs cannot be broadcast");
+      if (current == 1) current = dimension;
+    }
+  }
+  return result;
+}
+
+std::vector<std::size_t> strides(const std::vector<std::size_t>& shape) {
+  std::vector<std::size_t> result(shape.size());
+  std::size_t stride = 1;
+  for (std::size_t axis = shape.size(); axis > 0; --axis) {
+    result[axis - 1] = stride;
+    stride *= shape[axis - 1];
+  }
+  return result;
+}
+}  // namespace
+
+Array gk_price(const Array& spot, const Array& strike, const Array& time,
+               double domestic_rate, double foreign_rate, const Array& volatility,
+               std::string_view option) {
+  const std::vector<const Array*> inputs{&spot, &strike, &time, &volatility};
+  const auto shape = broadcast_shape(inputs);
+  std::size_t output_size = 1;
+  for (const auto dimension : shape) {
+    if (dimension != 0 && output_size > std::numeric_limits<std::size_t>::max() / dimension)
+      throw std::invalid_argument("broadcast shape is too large");
+    output_size *= dimension;
+  }
+  Array result{shape, std::vector<double>(output_size)};
+  std::vector<std::vector<std::size_t>> input_strides;
+  for (const auto* input : inputs) input_strides.push_back(strides(input->shape));
+  std::vector<std::size_t> coordinates(shape.size());
+  for (std::size_t flat = 0; flat < output_size; ++flat) {
+    auto rest = flat;
+    for (std::size_t axis = shape.size(); axis > 0; --axis) {
+      const auto dim = shape[axis - 1];
+      coordinates[axis - 1] = rest % dim;
+      rest /= dim;
+    }
+    std::size_t offsets[4]{};
+    for (std::size_t input_index = 0; input_index < inputs.size(); ++input_index) {
+      const auto& input = *inputs[input_index];
+      const auto leading = shape.size() - input.shape.size();
+      for (std::size_t axis = 0; axis < input.shape.size(); ++axis) {
+        const auto coordinate = input.shape[axis] == 1 ? 0 : coordinates[leading + axis];
+        offsets[input_index] += coordinate * input_strides[input_index][axis];
+      }
+    }
+    result.values[flat] = gk_price(spot.values[offsets[0]], strike.values[offsets[1]],
+                                   time.values[offsets[2]], domestic_rate, foreign_rate,
+                                   volatility.values[offsets[3]], option);
+  }
+  return result;
 }
 
 double gk_price(double spot, double strike, double time, double domestic_rate,

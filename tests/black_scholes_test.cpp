@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <iostream>
+#include <stdexcept>
 
 namespace {
 
@@ -91,5 +92,21 @@ int main() {
     std::cerr << "unbracketed price should produce NaN\n";
     return 1;
   }
+  const auto broadcast = gk_price(
+      Array{{2, 1}, {5.4, 5.5}}, Array{{1, 3}, {5.1, 5.4, 5.8}},
+      Array{{}, {.5}}, .105, .05, Array{{2, 1}, {.2, .25}});
+  if (broadcast.shape != std::vector<std::size_t>{2, 3} || broadcast.values.size() != 6)
+    throw std::runtime_error("multidimensional broadcast shape differs");
+  const double spots[] = {5.4, 5.5}, strikes[] = {5.1, 5.4, 5.8}, vols[] = {.2, .25};
+  for (std::size_t i = 0; i < 2; ++i) for (std::size_t j = 0; j < 3; ++j) {
+    check("multidimensional broadcast",
+          broadcast.values[i * 3 + j], gk_price(spots[i], strikes[j], .5, .105, .05, vols[i]), 1e-13);
+  }
+  bool incompatible = false;
+  try {
+    (void)gk_price(Array{{2}, {5.4, 5.5}}, Array{{3}, {5.1, 5.4, 5.8}},
+                   Array{{}, {.5}}, .105, .05, Array{{}, {.2}});
+  } catch (const std::invalid_argument&) { incompatible = true; }
+  if (!incompatible) throw std::runtime_error("incompatible broadcast shapes were accepted");
   std::cout << "Black-Scholes reference tests passed\n";
 }
