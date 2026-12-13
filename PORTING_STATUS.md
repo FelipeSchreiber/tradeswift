@@ -10,7 +10,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 
 | Python source / domain | Java status | C++ status | Acceptance work |
 |---|---|---|---|
-| `src/black_scholes.py` | Scalar pricing port | Scalar pricing port | Vector/broadcast semantics, boundary parity, implied-vol parity |
+| `src/black_scholes.py` and `quant/models/options/black_scholes.py` | Scalar pricing and arbitrary-rank `gk_price` broadcasting | Scalar pricing and arbitrary-rank `gk_price` broadcasting | Full boundary/error parity and scalar implied-vol cross-language fixtures |
 | `src/market_data.py` | Synthetic surface primitives | Synthetic surface primitives | Exact seeded fixtures and complete response parity |
 | `src/svi.py`, `src/sabr.py` | Volatility primitives present | Volatility primitives present | Parameter calibration and edge-case parity |
 | `src/interpolation.py` | Smile interpolation present | Smile interpolation present | Compare all methods and extrapolation semantics |
@@ -47,6 +47,11 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 ## Current limitations
 
 This ledger is an initial source-tree inventory, not a claim that every file has been fully compared. Java Maven package passed 53 tests after integrating the optimizer core. C++ `make test` passed after integrating its optimizer and CVM endpoints.
+
+Java and C++ Black-Scholes pricing now accept arbitrary-rank array inputs for
+the four array-capable `gk_price` arguments, including NumPy-style trailing-axis
+broadcasting and empty outputs. Full NumPy exception semantics and cross-language
+implied-vol fixtures remain acceptance work.
 
 Java and C++ now implement the backtest's close-to-close return core with a
 one-row signal lag, left-joined signal dates, forward-filled missing closes,
