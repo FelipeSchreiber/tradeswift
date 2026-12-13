@@ -26,7 +26,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 | `data/lake.py` | `DataLake` root/category creation, `.parquet` asset paths, clear, and representation | `DataLake` root/category creation, `.parquet` asset paths, clear, and representation | Default root/configuration convention differences; data formats are handled by callers |
 | `data/ckan/schema.py`, `data/ckan/pipe.py`, `data/collectors/market/*`, `data/collectors/macro/*` | Frictionless metadata model plus CKAN file materialization, SHA-256/statistics, datapackage/catalog upserts and readback of resource bytes; Binance Spot collector and route ingestion | Same CKAN metadata/persistence functions; Binance Spot collector and route ingestion | Python DataFrame serialization/readback, exact JSON/NDJSON/CSV byte parity, parquet engine, and future macro collectors |
 | `etl/*` | Threshold signal, daily close-return, policy-signal split, first-difference and daily OHLC transforms ported | Threshold signal, daily close-return, policy-signal split, first-difference and daily OHLC transforms ported | Remaining file wrappers, ETL stages, schemas, idempotency and error handling |
-| `strategies/indicators/*` | Nine technical-indicator cores, trend strength, carry ratio, rolling mode, EWMA correlation/covariance and pandas `adjust=False` terminal variance-covariance matrix ported | Nine technical-indicator cores, trend strength, carry ratio, rolling mode, EWMA correlation/covariance and pandas `adjust=False` terminal variance-covariance matrix ported | Determinant and zero-mean Mahalanobis numeric cores added; CSV/plot wrappers and broad missing-data parity remain |
+| `strategies/indicators/*` | Nine technical-indicator cores, trend strength, carry ratio, rolling mode, EWMA correlation/covariance, pandas `adjust=False` terminal variance-covariance, and three-file rolling determinant CSV workflow ported | Same numerical cores and determinant CSV workflow ported | Determinant chart rendering, other CSV/plot wrappers and broad missing-data parity remain |
 | `strategies/forecasting_returns/*` | Three-asset forecast consensus and forecast-vs-return anomaly CSV workflows ported | Three-asset forecast consensus and forecast-vs-return anomaly CSV workflows ported | XGBoost/model-selection workflows, ROC and Plotly output, date parsing and reproducible evaluation |
 | `lib/strategy_and_portfolio_obj.py` | Signal-return calculation, Strategy/Portfolio models and JSON persistence | Signal-return calculation, Strategy/Portfolio models and JSON persistence | Legacy Python pickle conversion and full pandas missing/non-finite parity |
 | `api/routers/options.py` | Surface, interpolation, local-vol surface and price routes present | Surface, interpolation, local-vol surface and price routes present | Full request/response and seeded numerical parity; malformed input parity |
@@ -189,4 +189,10 @@ Pipe tests verify resource bytes, SHA-256/statistics, readback, and idempotent
 resource/catalog upserts. The pipe accepts already serialized bytes; Python
 DataFrame encoding/decoding, exact CSV/JSON/NDJSON byte parity, and parquet
 support remain open. The standalone DataLake path manager is ported and tested.
-Java 21 `mvn -q test` passed all 165 tests after these additions.
+Java 21 `mvn -q test` passed all 167 tests after these additions.
+
+The deprecated rolling correlation-determinant script now has Java and C++
+file adapters. They inner-join all three `date,Correlation` CSVs with pandas'
+duplicate-key Cartesian expansion, apply the initial missing window, write the
+renamed correlation columns and determinant, and match a pandas-generated
+fixture. Plotly rendering for this workflow remains open.
