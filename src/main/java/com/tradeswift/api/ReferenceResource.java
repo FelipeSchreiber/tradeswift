@@ -142,6 +142,14 @@ public class ReferenceResource {
                     || "/api/hedge-funds/selected-quant-funds/".equals(path)
                     || "/api/hedge-funds/all-quant-funds/".equals(path)
                     || "/api/hedge-funds/industry-funds/".equals(path)
+                    || "/api/valuation-credito/companies/".equals(path)
+                    || "/api/valuation-credito/balance-sheet/".equals(path)
+                    || "/api/setores/industria-fundos/aum-por-categoria/".equals(path)
+                    || "/api/ibov/composition/".equals(path) || "/api/ibov/analytics/".equals(path)
+                    || "/api/other-data/cvm-balancos/status/".equals(path)
+                    || "/api/other-data/cvm-balancos/plan/".equals(path)
+                    || "/api/other-data/cvm-balancos/pull/".equals(path)
+                    || "/api/localvol/decompose/".equals(path) || "/api/greeks/".equals(path)
                     || "/api/experimental/portfolio-opt/optimize/".equals(path)) {
                 String url = request.getUriInfo().getRequestUri().toASCIIString();
                 int query = url.indexOf('?');
@@ -149,24 +157,22 @@ public class ReferenceResource {
                 request.abortWith(Response.status(307)
                         .location(URI.create(url.substring(0, slash) + url.substring(slash + 1)))
                         .build());
-            } else if ((("/api/health".equals(path) || "/api/defaults".equals(path)
-                    || "/api/evaluation/schema".equals(path) || "/api/evaluation/strategies".equals(path)
-                    || "/api/evaluation/cvm-funds".equals(path) || "/api/evaluation/cvm-fund".equals(path)
-                    || "/api/hedge-funds/aum-time-series".equals(path)
-                    || "/api/hedge-funds/fund-table".equals(path)
-                    || "/api/hedge-funds/top-quant-funds".equals(path)
-                    || "/api/hedge-funds/selected-quant-funds".equals(path)
-                    || "/api/hedge-funds/all-quant-funds".equals(path)
-                    || "/api/hedge-funds/industry-funds".equals(path)
-                    || "/api/portfolio-opt/catalog".equals(path) || "/api/portfolio-opt/assets".equals(path))
+            } else if ((Set.of("/api/health", "/api/defaults", "/api/evaluation/schema", "/api/evaluation/strategies",
+                    "/api/evaluation/cvm-funds", "/api/evaluation/cvm-fund", "/api/hedge-funds/aum-time-series",
+                    "/api/hedge-funds/fund-table", "/api/hedge-funds/top-quant-funds", "/api/hedge-funds/selected-quant-funds",
+                    "/api/hedge-funds/all-quant-funds", "/api/hedge-funds/industry-funds", "/api/portfolio-opt/catalog",
+                    "/api/portfolio-opt/assets", "/api/valuation-credito/companies", "/api/valuation-credito/balance-sheet",
+                    "/api/setores/industria-fundos/aum-por-categoria", "/api/ibov/composition", "/api/ibov/analytics",
+                    "/api/other-data/cvm-balancos/status", "/api/other-data/cvm-balancos/plan").contains(path)
                     && !"GET".equals(request.getMethod()))
-                    || ("/api/experimental/portfolio-opt/optimize".equals(path) && !"POST".equals(request.getMethod()))
-                    || (("/api/evaluation/evaluate".equals(path) || "/api/surface".equals(path)
-                            || "/api/observed-vol".equals(path))
-                        && !"POST".equals(request.getMethod()))) {
+                    || (Set.of("/api/experimental/portfolio-opt/optimize", "/api/evaluation/evaluate", "/api/surface",
+                    "/api/observed-vol", "/api/interpolation", "/api/localvol/surface", "/api/localvol/decompose",
+                    "/api/localvol/price", "/api/greeks", "/api/other-data/cvm-balancos/pull").contains(path)
+                    && !"POST".equals(request.getMethod())) {
                 request.abortWith(Response.status(405).header("Allow",
-                        "/api/evaluation/evaluate".equals(path) || "/api/surface".equals(path)
-                                || "/api/observed-vol".equals(path) || "/api/experimental/portfolio-opt/optimize".equals(path) ? "POST" : "GET")
+                        Set.of("/api/experimental/portfolio-opt/optimize", "/api/evaluation/evaluate", "/api/surface",
+                                "/api/observed-vol", "/api/interpolation", "/api/localvol/surface", "/api/localvol/decompose",
+                                "/api/localvol/price", "/api/greeks", "/api/other-data/cvm-balancos/pull").contains(path) ? "POST" : "GET")
                         .type(MediaType.APPLICATION_JSON_TYPE)
                         .entity(Map.of("detail", "Method Not Allowed")).build());
             }
