@@ -14,8 +14,8 @@ class StrategyObjectTest {
     @Test void jsonParserAppliesDefaultsAliasesAndRejectsExtraFields() {
         var parsed = StrategyObject.fromJson("""
                 {"id":"s","name":"S","model":"M","params":{"k":"1.25"},
-                 "returns":[{"date":"2025-01-02","ret":0.01},
-                            {"date":"2025-01-03T00:00:00","return":-0.02}]}
+                 "returns":[{"date":1735776000,"ret":0.01},
+                            {"date":"2025-01-03T00:00:00+23:00","return":-0.02}]}
                 """);
         assertEquals("", parsed.description());
         assertEquals(Map.of("k", 1.25), parsed.params());
@@ -24,6 +24,10 @@ class StrategyObjectTest {
         assertThrows(IllegalArgumentException.class, () -> StrategyObject.fromJson("""
                 {"id":"s","name":"S","model":"M","returns":[
                   {"date":"2025-01-02","return":0},{"date":"2025-01-03","return":0}],"extra":1}
+                """));
+        assertThrows(IllegalArgumentException.class, () -> StrategyObject.fromJson("""
+                {"id":"s","name":"S","model":"M","returns":[
+                  {"date":"2025-01-02T08:00:00Z","return":0},{"date":"2025-01-03","return":0}]}
                 """));
     }
 

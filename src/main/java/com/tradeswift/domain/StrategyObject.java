@@ -8,6 +8,8 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
+import java.time.LocalTime;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -80,13 +82,8 @@ public record StrategyObject(String id, String name, String model, String descri
                 rejectExtras(point, List.of("date", "return", "ret"));
                 if (point.has("return") && point.has("ret")) throw new IllegalArgumentException("return alias provided twice");
                 JsonNode rawDate = point.get("date");
-                if (rawDate == null || !rawDate.isTextual()) throw new IllegalArgumentException("date must be a string");
-                String dateText = rawDate.textValue();
-                LocalDate date;
-                try { date = LocalDate.parse(dateText); }
-                catch (RuntimeException dateError) {
-                    date = LocalDateTime.parse(dateText).toLocalDate();
-                }
+                if (rawDate == null) throw new IllegalArgumentException("date is required");
+                LocalDate date = contractDate(rawDate);
                 JsonNode rawValue = point.has("return") ? point.get("return") : point.get("ret");
                 if (rawValue == null) throw new IllegalArgumentException("return is required");
                 points.add(new ReturnPoint(date, numeric(rawValue)));
@@ -119,6 +116,36 @@ public record StrategyObject(String id, String name, String model, String descri
         if (value.isBoolean()) return value.booleanValue() ? 1.0 : 0.0;
         if (value.isTextual()) return Double.parseDouble(value.textValue().trim().replaceAll("(?<=\\d)_(?=\\d)", ""));
         throw new IllegalArgumentException("value must be numeric");
+    }
+
+    private static LocalDate contractDate(JsonNode value) {
+        String text = value.isTextual() ? value.textValue().trim() : value.isNumber() ? value.asText() : null;
+        if (text == null) throw new IllegalArgumentException("date must be a valid date or datetime");
+        if (text.matches("[+-]?\\d+(?:\\.\\d+)?")) {
+            double raw = Double.parseDouble(text);
+            double seconds = Math.abs(raw) > 20_000_000_000.0 ? raw / 1000.0 : raw;
+            long whole = (long) seconds;
+            if (seconds != whole || Math.floorMod(whole, 86_400) != 0)
+                throw new IllegalArgumentException("datetime must be an exact UTC date");
+            return Instant.ofEpochSecond(whole).atOffset(java.time.ZoneOffset.UTC).toLocalDate();
+        }
+        if (text.length() == 10) return LocalDate.parse(text);
+        String normalized = text.replace(' ', 'T');
+        if (normalized.endsWith("Z") || normalized.endsWith("z")) normalized = normalized.substring(0, normalized.length() - 1);
+        else {
+            java.util.regex.Matcher zone = java.util.regex.Pattern
+                    .compile("([+-])(\\d{2})(?::?(\\d{2}))?$").matcher(normalized.substring(10));
+            if (zone.find()) {
+                int hours = Integer.parseInt(zone.group(2));
+                int minutes = zone.group(3) == null ? 0 : Integer.parseInt(zone.group(3));
+                if (hours >= 24 || minutes >= 60) throw new IllegalArgumentException("invalid datetime timezone");
+                normalized = normalized.substring(0, 10) + normalized.substring(10, 10 + zone.start());
+            }
+        }
+        LocalDateTime local = LocalDateTime.parse(normalized);
+        if (!LocalTime.MIDNIGHT.equals(local.toLocalTime()))
+            throw new IllegalArgumentException("datetime must be at midnight to convert to a date");
+        return local.toLocalDate();
     }
 
     /** JSON-mode serialization uses the public alias {@code return}, never the Java field name. */
