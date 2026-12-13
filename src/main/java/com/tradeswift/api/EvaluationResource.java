@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.databind.node.TextNode;
+import com.tradeswift.domain.StrategyObject;
 import com.tradeswift.math.StrategyEvaluation;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
@@ -144,8 +145,20 @@ public class EvaluationResource {
                 }
                 if (errors.isEmpty()) {
                     try {
-                        return Response.ok(StrategyEvaluation.evaluate(dates, values, body.get("id").asText(),
-                                body.get("name").asText(), body.get("model").asText())).build();
+                        Map<String, Double> numericParams = new LinkedHashMap<>();
+                        if (params != null && params.isObject()) params.fields().forEachRemaining(entry ->
+                                numericParams.put(entry.getKey(), number(entry.getValue(),
+                                        List.of("body", "params", entry.getKey()), errors, false)));
+                        String description = body.hasNonNull("description") ? body.get("description").asText() : "";
+                        StrategyObject strategy = StrategyObject.makeStrategy(body.get("id").asText(),
+                                body.get("name").asText(), body.get("model").asText(), description,
+                                numericParams, dates, values);
+                        List<LocalDate> validatedDates = strategy.returns().stream()
+                                .map(StrategyObject.ReturnPoint::date).toList();
+                        List<Double> validatedReturns = strategy.returns().stream()
+                                .map(StrategyObject.ReturnPoint::value).toList();
+                        return Response.ok(StrategyEvaluation.evaluate(validatedDates, validatedReturns,
+                                strategy.id(), strategy.name(), strategy.model())).build();
                     } catch (RuntimeException e) {
                         LOG.error("Strategy evaluation failed", e);
                         return Response.serverError().type(MediaType.TEXT_PLAIN_TYPE).entity("Internal Server Error").build();
