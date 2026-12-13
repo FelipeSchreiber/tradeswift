@@ -41,6 +41,11 @@ public class OptionsAnalyticsResource {
         public String method = "svi";
         public double k = 0, T = .5;
     }
+    public static class LocalVolSurfaceInput extends MarketInput {
+        public MarketInput market;
+        public String method = "svi";
+        MarketInput selectedMarket(){return market==null?this:market;}
+    }
     public static class GreeksInput {
         public MarketInput market = new MarketInput();
         public String option = "call", style = "european", method = "svi";
@@ -105,8 +110,9 @@ public class OptionsAnalyticsResource {
     }
 
     @POST @Path("/localvol/surface")
-    public Map<String,Object> localVolSurface(MarketInput input) {
-        var lv = buildLocalVol(input);
+    public Map<String,Object> localVolSurface(LocalVolSurfaceInput input) {
+        if(input==null)throw new IllegalArgumentException("market is required");
+        String method=normalizeMethod(input.method);var lv = buildLocalVol(input.selectedMarket(),method);
         double[] ks = linspace(-.22, .22, 45);
         double[] ts = linspace(MarketSurface.tenors().getFirst().time(),
                 MarketSurface.tenors().get(7).time(), 35);
@@ -122,8 +128,8 @@ public class OptionsAnalyticsResource {
     @POST @Path("/localvol/decompose")
     public Map<String,Object> localVolDecompose(DecomposeInput input) {
         if (input == null || input.market == null) throw new IllegalArgumentException("market is required");
-        String method = List.of("svi", "sabr", "poly", "spline", "linear").contains(input.method) ? input.method : "svi";
-        var lv = buildLocalVol(input.market);
+        String method = normalizeMethod(input.method);
+        var lv = buildLocalVol(input.market,method);
         double min = MarketSurface.tenors().getFirst().time(), max = MarketSurface.tenors().getLast().time();
         double time = Math.max(min, Math.min(max, input.T));
         var d = lv.decompose(input.k, time);
@@ -143,14 +149,13 @@ public class OptionsAnalyticsResource {
         var p = input.market.parameters();
         if (!(input.time > 0) || !(input.strike > 0) || input.n_paths < 2)
             throw new IllegalArgumentException("time and strike must be positive and n_paths at least two");
-        var lv = buildLocalVol(input.market);
+        String method=normalizeMethod(input.method);var lv = buildLocalVol(input.market,method);
         double forward = BlackScholes.forward(p.spot(), p.domesticRate(), p.foreignRate(), input.time);
         double k = Math.log(input.strike / forward), iv = lv.impliedVol(k, input.time);
         double bs = BlackScholes.price(p.spot(), input.strike, input.time, p.domesticRate(), p.foreignRate(), iv, input.option);
         double[] mc = lv.monteCarloPrice(input.strike, input.time, input.option, input.n_paths, 60, 7);
         double price=mc[0],stderr=mc[1],early=0;
         if("american".equals(input.style)){var amer=lv.leastSquaresPrice(input.strike,input.time,input.option,input.n_paths,7);price=amer.price();stderr=amer.standardError();early=price-mc[0];}
-        String method=List.of("svi","sabr","poly","spline","linear").contains(input.method)?input.method:"svi";
         Map<String,Object> result=new LinkedHashMap<>();result.put("style",input.style);result.put("method",method);result.put("price",price);result.put("stderr",stderr);
         result.put("european_mc",mc[0]);result.put("early_exercise",early);result.put("bs",bs);result.put("iv",iv);result.put("F",forward);
         result.put("k",k);result.put("local_vol",lv.localVol(k,input.time));result.put("diff",price-bs);return result;
@@ -160,13 +165,12 @@ public class OptionsAnalyticsResource {
     public Map<String,Object> price(PriceInput input) {
         if(input==null||input.market==null)throw new IllegalArgumentException("market is required");
         if(!(input.time>0)||!(input.strike>0)||input.n_paths<2)throw new IllegalArgumentException("time and strike must be positive and n_paths at least two");
-        var p=input.market.parameters();var lv=buildLocalVol(input.market);
+        var p=input.market.parameters();String method=normalizeMethod(input.method);var lv=buildLocalVol(input.market,method);
         double forward=BlackScholes.forward(p.spot(),p.domesticRate(),p.foreignRate(),input.time),k=Math.log(input.strike/forward),iv=lv.impliedVol(k,input.time);
         double bs=BlackScholes.price(p.spot(),input.strike,input.time,p.domesticRate(),p.foreignRate(),iv,input.option);
         double[] euro=lv.monteCarloPrice(input.strike,input.time,input.option,input.n_paths,60,7);
         double price=euro[0],stderr=euro[1],early=0;
         if("american".equals(input.style)){var amer=lv.leastSquaresPrice(input.strike,input.time,input.option,input.n_paths,7);price=amer.price();stderr=amer.standardError();early=price-euro[0];}
-        String method=List.of("svi","sabr","poly","spline","linear").contains(input.method)?input.method:"svi";
         Map<String,Object> result=new LinkedHashMap<>();result.put("style",input.style);result.put("method",method);result.put("price",price);result.put("stderr",stderr);
         result.put("european_mc",euro[0]);result.put("early_exercise",early);result.put("bs",bs);result.put("iv",iv);result.put("F",forward);
         result.put("k",k);result.put("local_vol",lv.localVol(k,input.time));result.put("diff",price-bs);return result;
@@ -176,7 +180,7 @@ public class OptionsAnalyticsResource {
     public Map<String,Object> greeks(GreeksInput input) {
         if (input == null || input.market == null) throw new IllegalArgumentException("market is required");
         if (!(input.time > 0) || !(input.strike > 0)) throw new IllegalArgumentException("time and strike must be positive");
-        var p = input.market.parameters(); var lv = buildLocalVol(input.market);
+        var p = input.market.parameters();String method=normalizeMethod(input.method); var lv = buildLocalVol(input.market,method);
         List<Double> spots = new ArrayList<>(), ivs = new ArrayList<>(), delta = new ArrayList<>(), gamma = new ArrayList<>();
         List<Double> vega = new ArrayList<>(), theta = new ArrayList<>(), rho = new ArrayList<>();
         for (int i=0;i<60;i++) {
@@ -190,7 +194,6 @@ public class OptionsAnalyticsResource {
             theta.add(BlackScholes.theta(spot,input.strike,input.time,p.domesticRate(),p.foreignRate(),vol,input.option)/365.0);
             rho.add(BlackScholes.rho(spot,input.strike,input.time,p.domesticRate(),p.foreignRate(),vol,input.option)/100.0);
         }
-        String method=List.of("svi","sabr","poly","spline","linear").contains(input.method)?input.method:"svi";
         Map<String,Object> result=new LinkedHashMap<>();
         result.put("spots",spots);result.put("iv",ivs);result.put("delta",delta);result.put("gamma",gamma);
         result.put("vega",vega);result.put("theta",theta);result.put("rho",rho);result.put("method",method);
@@ -201,14 +204,13 @@ public class OptionsAnalyticsResource {
     @POST @Path("/simulate")
     public Map<String,Object> simulate(SimulationInput input) {
         if(input==null||input.market==null)throw new IllegalArgumentException("market is required");
-        var lv=buildLocalVol(input.market);
+        String method=normalizeMethod(input.method);var lv=buildLocalVol(input.market,method);
         String requestedModel=input.model;
         String model=List.of("local_vol","gbm","slv").contains(requestedModel)?requestedModel:"local_vol";
         var summary=lv.simulatePaths(model,input.time,input.sigma,input.v0,input.kappa,input.theta,input.xi,input.rho,input.n_paths,input.n_keep,60,7);
         Map<String,Object> st=new LinkedHashMap<>();st.put("x",summary.terminalX());st.put("density",summary.terminalDensity());
         Map<String,Object> result=new LinkedHashMap<>();result.put("t",summary.times());result.put("paths",summary.paths());result.put("ST",st);
         result.put("mean",summary.mean());result.put("std",summary.standardDeviation());result.put("F",summary.forward());
-        String method=List.of("svi","sabr","poly","spline","linear").contains(input.method)?input.method:"svi";
         result.put("model",requestedModel);result.put("method",method);result.put("T",input.time);return result;
     }
 
@@ -228,13 +230,19 @@ public class OptionsAnalyticsResource {
         }
         return result;
     }
-    private static LocalVolSurface buildLocalVol(MarketInput input) {
+    private static String normalizeMethod(String method){return List.of("svi","sabr","poly","spline","linear").contains(method)?method:"svi";}
+    private static LocalVolSurface buildLocalVol(MarketInput input,String method) {
         if (input == null) throw new IllegalArgumentException("market is required");
-        var p=input.parameters(); var groups=group(MarketSurface.generateOptionsSurface(p)); var fitted=fitSurface(groups);
+        var p=input.parameters(); var groups=group(MarketSurface.generateOptionsSurface(p));
         List<LocalVolSurface.Slice> slices=new ArrayList<>();
         for(var e:groups.entrySet()) {
-            var params=fitted.get(e.getKey()); double t=e.getValue().getFirst().time();
-            slices.add(new LocalVolSurface.Slice(t, k -> VolatilityModels.sviTotalVariance(k, params)));
+            var g=e.getValue();double t=g.getFirst().time(),forward=g.getFirst().forward();
+            double[] k=g.stream().mapToDouble(MarketSurface.Point::logMoneyness).toArray(),iv=g.stream().mapToDouble(MarketSurface.Point::impliedVolatility).toArray();
+            java.util.function.DoubleUnaryOperator vol;
+            if("svi".equals(method)){var fit=VolatilityModels.fitSviSlice(k,iv,t);var params=fit.params();vol=x->VolatilityModels.sviImpliedVol(x,t,params);}
+            else if("sabr".equals(method)){double[] strikes=g.stream().mapToDouble(MarketSurface.Point::strike).toArray();var fit=VolatilityModels.fitSabrSlice(forward,strikes,iv,t,.5);var params=fit.params();vol=x->VolatilityModels.sabrVol(forward,forward*Math.exp(x),t,params);}
+            else vol=SmileInterpolation.fit(k,iv,method).volatility();
+            var fitVol=vol;slices.add(new LocalVolSurface.Slice(t,x->{double v=Math.max(fitVol.applyAsDouble(x),1e-8);return v*v*t;}));
         }
         return new LocalVolSurface(slices,p.spot(),p.domesticRate(),p.foreignRate());
     }
