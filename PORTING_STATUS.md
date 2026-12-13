@@ -22,7 +22,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 | `backtest_engine/backtest_engine.py` | Backtest core, CSV ingestion and duplicate-index joins | Backtest core, CSV ingestion and duplicate-index joins | Plotly chart/shading output and full malformed-input/date parity |
 | `backend/main.py` legacy options and Binance routes | Shared surface/evaluation/interpolation/local-vol subset | Shared surface/evaluation/interpolation/local-vol subset | Missing `/api/simulate`, `/api/price`, and legacy `/api/binance/*` route parity; verify route-by-route against FastAPI |
 | `backend/other_data.py` | Not ported as API routes; collector and processors exist as libraries | Not ported as API routes; collector and processors exist as libraries | `/status`, `/plan`, background `/pull`, job/log state, pipeline orchestration and cache invalidation |
-| `backend/ibov.py` | IBOV composition endpoint | IBOV composition endpoint | Analytics route (company fundamentals, concentration and weighted look-through), pandas merge/NaN behavior and data-backed fixtures |
+| `backend/ibov.py` | IBOV composition and analytics routes | IBOV composition and analytics routes | pandas merge/NaN behavior, financial snapshot selection, weighted-median edge cases and data-backed fixtures |
 | `backend/setores.py` | Fund-industry AUM by category and unknown-category totals | Fund-industry AUM by category and unknown-category totals | CSV compatibility, decimal rounding and fixtures against processed fund data |
 | `backend/valuation_credito.py` | Company search and CVM balance-sheet routes | Company search and CVM balance-sheet routes | CSV edge cases, query decoding/validation parity, exact scope/date fallback, financial-value rounding and data-backed fixtures |
 | `src/cvm_funds.py` and `api/routers/hedge_funds.py` | CVM endpoints and AUM time series | CVM endpoints and AUM time series | Full hedge-fund routes, CSV edge cases and tied-order differences |
@@ -169,3 +169,5 @@ pandas CSV/hash parity remain unverified.
 - Ported `POST /api/localvol/decompose` in both rewrites, including the time clamp and Gatheral diagnostic fields. Method-specific SABR/poly/linear local-vol fitting and numerical fixture parity remain open.
 
 - Ported `POST /api/greeks` in both rewrites, using the implied-volatility surface to compute the same 60-spot Greek curves and unit scaling. Method-specific local-vol fits and numerical fixture parity remain open.
+
+- Ported `GET /api/ibov/analytics` in both rewrites. The implementations join the composition/ticker map to processed BP and DRE CSVs and expose concentration, company metrics, staleness, and weighted look-through. Both compile; parity against CVM/IBOV data and edge-case fixtures remains unverified.

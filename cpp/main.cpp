@@ -26,6 +26,7 @@
 #include "valuation_credit.hpp"
 #include "sector_aum.hpp"
 #include "ibov_composition.hpp"
+#include "ibov_analytics.hpp"
 #include "hedge_funds.hpp"
 #include "surface_api.hpp"
 #include "options_api.hpp"
@@ -497,7 +498,7 @@ Response route_request(const Request& request, unsigned short port) {
       path == "/api/hedge-funds/industry-funds/" ||
       path == "/api/valuation-credito/companies/" || path == "/api/valuation-credito/balance-sheet/" ||
       path == "/api/setores/industria-fundos/aum-por-categoria/" ||
-      path == "/api/ibov/composition/" ||
+      path == "/api/ibov/composition/" || path == "/api/ibov/analytics/" ||
       path == "/api/portfolio-opt/catalog/" || path == "/api/portfolio-opt/assets/" ||
       path == "/api/experimental/portfolio-opt/optimize/" ||
       (path.size() > 1 && path.back() == '/' && tradeswift::is_data_catalog_path(path))) {
@@ -531,6 +532,9 @@ Response route_request(const Request& request, unsigned short port) {
         "Internal Server Error", result.body, "application/json", {}};
   } else if (request.method == "GET" && path == "/api/ibov/composition") {
     const auto result = tradeswift::ibov_composition_response();
+    response = {result.status, result.status == 200 ? "OK" : result.status == 503 ? "Service Unavailable" : "Internal Server Error", result.body, "application/json", {}};
+  } else if (request.method == "GET" && path == "/api/ibov/analytics") {
+    const auto result = tradeswift::ibov_analytics_response();
     response = {result.status, result.status == 200 ? "OK" : result.status == 503 ? "Service Unavailable" : "Internal Server Error", result.body, "application/json", {}};
   } else if (request.method == "GET" && path == "/api/setores/industria-fundos/aum-por-categoria") {
     const auto result = tradeswift::sector_aum_response();
@@ -625,7 +629,7 @@ Response route_request(const Request& request, unsigned short port) {
              path == "/api/hedge-funds/selected-quant-funds" || path == "/api/hedge-funds/all-quant-funds" ||
              path == "/api/hedge-funds/industry-funds" ||
              path == "/api/valuation-credito/companies" || path == "/api/valuation-credito/balance-sheet" ||
-             path == "/api/setores/industria-fundos/aum-por-categoria" || path == "/api/ibov/composition" ||
+             path == "/api/setores/industria-fundos/aum-por-categoria" || path == "/api/ibov/composition" || path == "/api/ibov/analytics" ||
              path == "/api/portfolio-opt/catalog" || path == "/api/portfolio-opt/assets") {
     response = json_response(405, "Method Not Allowed", kMethodNotAllowed);
     response.headers.emplace_back("Allow", "GET");
