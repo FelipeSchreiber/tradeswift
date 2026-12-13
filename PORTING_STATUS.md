@@ -18,7 +18,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 | `src/strategy_object.py` | Evaluation contract partially represented | Evaluation contract partially represented | Strict schema, dates, finite simple returns, extra-field rejection |
 | `src/strategy_eval.py` | Evaluation and metrics port in part | Evaluation and metrics port in part | Metric-by-metric parity, histograms, drawdown episodes, seeded simulation |
 | `src/portfolio_opt.py` | Asset simulation, six optimizer IDs, experimental optimizer core, risk-budget weights | Asset simulation, six optimizer IDs, experimental optimizer core, risk-budget weights | SciPy SLSQP and DE initialization/RNG/convergence parity, exact comparison fixtures, full error/history parity, API limits |
-| `backtest_engine/backtest_engine.py` | Backtest return/equity core | Backtest return/equity core | CSV ingestion, duplicate dates, Plotly output, and full input edge-case parity |
+| `backtest_engine/backtest_engine.py` | Backtest core, CSV ingestion and duplicate-index joins | Backtest core, CSV ingestion and duplicate-index joins | Plotly chart/shading output and full malformed-input/date parity |
 | `src/cvm_funds.py` and `api/routers/hedge_funds.py` | CVM endpoints and AUM time series | CVM endpoints and AUM time series | Full hedge-fund routes, CSV edge cases and tied-order differences |
 | `data/collectors/cvm/*` | CDA, class history, consolidated registry, annual FCA, open-fund archive/aggregation, and DFP/ITR smart collector orchestration/CLI | CDA, class history, consolidated registry, annual FCA, open-fund archive/aggregation, and DFP/ITR smart collector orchestration/CLI | Retry/cache behavior and broader schema/integration parity; open-fund gather retains the Python 2020–2025 filename window |
 | `data/processors/cvm_balancos/*` | Shared utilities, balance-sheet and DRE/DVA YTD/LTM builders, Latin-1 CSV ingestion, output CSVs and CLI summaries ported | Shared utilities, balance-sheet and DRE/DVA YTD/LTM builders, Latin-1 CSV ingestion, output CSVs and CLI summaries ported | Exact pandas CSV float/date formatting parity and data-backed validation remain |
@@ -55,8 +55,10 @@ implied-vol fixtures remain acceptance work.
 
 Java and C++ now implement the backtest's close-to-close return core with a
 one-row signal lag, left-joined signal dates, forward-filled missing closes,
-and compounded strategy equity. CSV loading, duplicate-date join behavior and
-the Plotly chart wrapper remain unported.
+and compounded strategy equity. Java and C++ CSV adapters now read prices and
+signals, ignore the legacy auxiliary signal columns, preserve duplicate-date
+many-to-many left-join rows, and write the computed return/equity table. The
+Plotly chart and shaded-position visualization remain unported.
 
 Java and C++ now also implement `calculate_ewma_volatility` using pandas
 adjusted EWMA weights, unbiased variance and missing-return weight aging. The

@@ -15,6 +15,13 @@ struct SignalPoint {
   double signal;
 };
 
+struct JoinedPoint {
+  std::string date;
+  double close;
+  bool has_signal;
+  double signal;
+};
+
 struct BacktestPoint {
   std::string date;
   double close;
@@ -28,5 +35,6 @@ struct BacktestPoint {
 // Inputs must have unique dates; duplicate-index pandas joins are not modeled.
 std::vector<BacktestPoint> run(const std::vector<PricePoint>& prices,
                                const std::vector<SignalPoint>& signals);
+std::vector<BacktestPoint> run_joined(const std::vector<JoinedPoint>& rows);
 
 }  // namespace tradeswift::backtest
