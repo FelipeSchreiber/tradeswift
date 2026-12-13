@@ -55,3 +55,12 @@ This ledger is an initial source-tree inventory, not a claim that every file has
 - The C++ portfolio catalog now advertises only the four implemented algorithms; SLSQP and differential evolution remain excluded until implemented.
 - SLSQP and differential evolution are intentionally not advertised as implemented; these require dedicated solver implementations and parity tests.
 - Build/test execution has not been performed in this environment.
+
+
+### Portfolio optimizer metric parity update
+
+- Java and C++ optimizer metric blocks now include the full 19-field output of Python `strategy_eval.compute_metrics`: sample size, omega, skewness, excess kurtosis, best/worst return, arithmetic mean daily return, and sample daily volatility in addition to the existing 12 fields.
+- Added deterministic tests against a four-observation return vector for the added statistics.
+- The 12-item metric *selection* catalog remains unchanged because it mirrors `src/portfolio_opt.py::METRICS`; the additional seven fields are returned as diagnostics, not selectable optimization objectives.
+- Edge cases with zero downside produce infinite Omega in the mathematical definition; constant-return skew/kurtosis are undefined (NaN), matching SciPy semantics. JSON transport behavior for these non-finite edge cases still needs explicit parity tests.
+- The optimizer still does not implement SLSQP or differential evolution, NumPy PCG64-compatible seeded draws, or the full dashboard response contract. Builds/tests remain unexecuted here.
