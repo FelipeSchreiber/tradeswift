@@ -1,8 +1,10 @@
 #include "../cpp/black_scholes.hpp"
+#include "../third_party/nlohmann/json.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <fstream>
 #include <iostream>
 #include <stdexcept>
 
@@ -47,6 +49,43 @@ void check_case(double strike, double time, double volatility, const char* optio
 }  // namespace
 
 int main() {
+  using namespace tradeswift::black_scholes;
+  std::ifstream fixture("tests/fixtures/black-scholes-grid.json");
+  if (!fixture) throw std::runtime_error("missing Python Black-Scholes fixture grid");
+  const auto cases = nlohmann::json::parse(fixture);
+  if (cases.size() != 288) throw std::runtime_error("unexpected Black-Scholes fixture count");
+  for (const auto& reference : cases) {
+    const auto& input = reference.at("input");
+    const double spot = input.at("S").get<double>();
+    const double strike = input.at("K").get<double>();
+    const double time = input.at("T").get<double>();
+    const double rd = input.at("rd").get<double>();
+    const double rf = input.at("rf").get<double>();
+    const double volatility = input.at("sigma").get<double>();
+    const auto option = input.at("option").get<std::string>();
+    check("Python grid forward", forward(spot, rd, rf, time),
+          reference.at("forward").get<double>(), 1e-9);
+    const double price = gk_price(spot, strike, time, rd, rf, volatility, option);
+    check("Python grid price", price, reference.at("price").get<double>(), 1e-9);
+    check("Python grid delta", gk_delta(spot, strike, time, rd, rf, volatility, option),
+          reference.at("delta").get<double>(), 1e-9);
+    check("Python grid vega", gk_vega(spot, strike, time, rd, rf, volatility),
+          reference.at("vega").get<double>(), 1e-9);
+    check("Python grid gamma", gk_gamma(spot, strike, time, rd, rf, volatility),
+          reference.at("gamma").get<double>(), 1e-9);
+    check("Python grid theta", gk_theta(spot, strike, time, rd, rf, volatility, option),
+          reference.at("theta").get<double>(), 1e-9);
+    check("Python grid rho", gk_rho(spot, strike, time, rd, rf, volatility, option),
+          reference.at("rho").get<double>(), 1e-9);
+    const double implied = implied_vol(price, spot, strike, time, rd, rf, option);
+    if (reference.at("implied_vol").is_null()) {
+      if (!std::isnan(implied)) throw std::runtime_error("Python grid IV should be NaN");
+    } else {
+      check("Python grid implied volatility", implied,
+            reference.at("implied_vol").get<double>(), 1e-8);
+    }
+  }
+
   check_case(5.4, .5, .2, "call", 5.550560721579165, .3698062347754591,
              .5896322276223411, 1.4343769590976942, .49189881999235036,
              -.423166508771951, 1.4071038971925918, false);
