@@ -85,6 +85,17 @@ class PortfolioOptimizationResourceTest {
     }
 
     @Test
+    void simulatedDirichletSearchMatchesPythonSeededFixture() {
+        var response = given().contentType("application/json")
+                .body("{\"metric\":\"sharpe\",\"algorithms\":[\"random_search\"],\"seed\":7,\"n_assets\":2,\"n\":60}")
+                .post("/api/portfolio-opt/optimize");
+        assertEquals(200, response.statusCode());
+        assertEquals(0.9999442042479625, response.jsonPath().getDouble("results[0].weights[0]"), 1e-8);
+        assertEquals(-2.529136532503171, response.jsonPath().getDouble("results[0].objective"), 2e-7);
+        assertEquals(4000, response.jsonPath().getInt("results[0].n_eval"));
+    }
+
+    @Test
     void routesExperimentalOptimizer() {
         var path = "/api/experimental/portfolio-opt/optimize";
         var redirect = given().redirects().follow(false).queryParam("x", "1")

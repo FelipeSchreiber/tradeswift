@@ -25,11 +25,12 @@ public final class PortfolioOptimizer {
         validate(returns, metric, direction, algorithm, iterations);
         int assets = returns[0].length;
         Random random = new Random(seed);
+        NumpyRandom numpyRandom = new NumpyRandom(seed);
         Tracker tracker = new Tracker(returns, metric, direction);
         if (algorithm.equals("equal_weight")) {
             double[] weights = new double[assets]; Arrays.fill(weights, 1.0 / assets); tracker.evaluate(weights);
         } else if (algorithm.equals("random_search")) {
-            for (int k = 0; k < iterations; k++) tracker.evaluate(dirichletOne(random, assets));
+            for (int k = 0; k < iterations; k++) tracker.evaluate(dirichletOne(numpyRandom, assets));
         } else if (algorithm.equals("min_variance") || algorithm.equals("max_sharpe")) {
             double[] weights = analyticalWeights(returns, algorithm);
             double sum = Arrays.stream(weights).sum();
@@ -41,7 +42,7 @@ public final class PortfolioOptimizer {
             tracker.evaluate(projectSimplex(weights));
         } else if (algorithm.equals("slsqp")) {
             int maxIterations = 200;
-            for (int restart = 0; restart < 6; restart++) localSearch(tracker::evaluate, dirichletOne(random, assets), maxIterations);
+            for (int restart = 0; restart < 6; restart++) localSearch(tracker::evaluate, dirichletOne(numpyRandom, assets), maxIterations);
         } else {
             int populationSize = Math.max(5, 15 * assets);
             int generations = 80;
@@ -300,9 +301,9 @@ public final class PortfolioOptimizer {
         return gradient;
     }
 
-    private static double[] dirichletOne(Random rng, int n) {
+    private static double[] dirichletOne(NumpyRandom rng, int n) {
         double[] w = new double[n]; double sum = 0;
-        for (int i = 0; i < n; i++) { w[i] = -Math.log(Math.max(rng.nextDouble(), 1e-15)); sum += w[i]; }
+        for (int i = 0; i < n; i++) { w[i] = rng.standardExponential(); sum += w[i]; }
         for (int i = 0; i < n; i++) w[i] /= sum;
         return w;
     }

@@ -74,7 +74,7 @@ column selection rather than assuming a single `predicted` field.
 Focused Java tests now cover extra numeric columns, duplicate-date Cartesian
 joins, per-asset index formatting, and date ordering.
 
-The optimizer cores are not verified as Python-equivalent. Java exposes `/api/portfolio-opt/optimize` with all six comparison algorithms and keeps the matrix endpoint at `/api/experimental/portfolio-opt/optimize`. Its SLSQP and differential-evolution routines are approximations; RNG streams, DE initialization, stopping/convergence histories, and numerical results can differ from SciPy. SVI/SABR slice fits now use bounded damped least squares; SVI fit parameters can differ from SciPy's trust-region reflective solver even when fitted-vol RMSE is comparable. Slice grouping and the options API remain unported. CVM fund ordering is deterministic but differs from pandas for ties; a limit cutting a tie can select different funds.
+The optimizer cores are not verified as Python-equivalent. Java exposes `/api/portfolio-opt/optimize` with all six comparison algorithms and keeps the matrix endpoint at `/api/experimental/portfolio-opt/optimize`. Random-search Dirichlet draws and SLSQP restart initialization now use NumPy PCG64 `standard_exponential` draws; seeded fixtures match for the random-search result. SLSQP and differential-evolution routines are still approximations; DE initialization, solver stopping/convergence histories, and numerical results can differ from SciPy. SVI/SABR slice fits now use bounded damped least squares; SVI fit parameters can differ from SciPy's trust-region reflective solver even when fitted-vol RMSE is comparable. Slice grouping and the options API remain unported. CVM fund ordering is deterministic but differs from pandas for ties; a limit cutting a tie can select different funds.
 
 Python-generated covariance fixtures revealed that the analytical portfolio
 candidates must normalize the inverse-covariance solution before projecting
@@ -134,7 +134,7 @@ persistence shared in shape with C++. Python pickle files still need a
 conversion path; pickle bytes are not a portable Java/C++ interchange format.
 
 Latest full Java acceptance run (2026-12-13): Java 21 `mvn -q test` passed all
-147 tests. The suite exercised the Java API, including the legacy `POST
+149 tests. The suite exercised the Java API, including the legacy `POST
 /api/price` route and its `GET` method response. Live Binance access and
 byte-for-byte pandas CSV/hash parity remain unverified.
 
@@ -151,7 +151,8 @@ byte-for-byte pandas CSV/hash parity remain unverified.
 - Added deterministic tests against a four-observation return vector for the added statistics.
 - The 12-item metric *selection* catalog remains unchanged because it mirrors `src/portfolio_opt.py::METRICS`; the additional seven fields are returned as diagnostics, not selectable optimization objectives.
 - Edge cases with zero downside produce infinite Omega in the mathematical definition; constant-return skew/kurtosis are undefined (NaN), matching SciPy semantics. JSON transport behavior for these non-finite edge cases still needs explicit parity tests.
-- SLSQP and differential evolution are implemented as local approximations. SciPy's SLSQP subproblem/stopping behavior, Sobol DE initialization, NumPy `default_rng` stream, and full numerical/convergence parity remain acceptance work.
+- SLSQP and differential evolution are implemented as local approximations. Random-search Dirichlet draws and SLSQP restart initialization match NumPy PCG64 `standard_exponential`; SciPy's SLSQP subproblem/stopping behavior, Sobol DE initialization, DE RNG stream, and full numerical/convergence parity remain acceptance work.
+- The NumPy 2.2.6 PCG64 exponential Ziggurat stream is ported in Java and checked against 12 Python-generated values for seed 42. Random search and SLSQP restarts use this stream. A seed-7 simulated random-search fixture (2 assets, 60 observations, 4,000 evaluations) now checks the public route; route serialization/runtime arithmetic differs from the Python objective by about 1.3e-7, so that assertion uses 2e-7 tolerance. SciPy solver and convergence parity remain incomplete.
 
 
 ### Continuous integration and latest edge-case work

@@ -27,6 +27,13 @@ class PortfolioOptimizerTest {
         assertTrue(java.util.Arrays.stream(a.weights()).allMatch(x -> x >= 0));
         assertEquals(1, java.util.Arrays.stream(a.weights()).sum(), 1e-12);
     }
+    @Test void dirichletSearchMatchesNumpyPcg64Reference() {
+        double[][] returns = {{.01,.02},{-.01,.01},{.02,-.01},{0,.03}};
+        var result = PortfolioOptimizer.optimize(returns, "sharpe", "higher", "random_search", 42, 50);
+        assertArrayEquals(new double[]{.04440664761639673,.9555933523836033}, result.weights(), 1e-12);
+        assertEquals(76.93168700663112, result.metrics().get("sharpe"), 1e-10);
+        assertEquals(50, result.evaluations());
+    }
     @Test void analyticalCandidatesNormalizeCovarianceSolutionsBeforeSimplexProjection() {
         double[][] returns = {{.01,.03},{-.02,.01},{.04,-.01},{0,.02},{-.01,.04},{.02,0}};
         var minVariance = PortfolioOptimizer.optimize(returns, "sharpe", "higher", "min_variance", 7, 50);

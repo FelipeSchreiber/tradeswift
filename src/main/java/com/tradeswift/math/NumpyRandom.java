@@ -121,6 +121,19 @@ public final class NumpyRandom {
         return (nextLong() >>> 11) * 0x1.0p-53;
     }
 
+    public double standardExponential() {
+        for (;;) {
+            long bits = nextLong() >>> 3;
+            int index = (int) (bits & 0xffL);
+            bits >>>= 8;
+            double value = bits * NumpyExponentialTables.WE[index];
+            if (Long.compareUnsigned(bits, NumpyExponentialTables.KE[index]) < 0) return value;
+            if (index == 0) return NumpyExponentialTables.EXP_R - Math.log1p(-uniform());
+            if ((NumpyExponentialTables.FE[index - 1] - NumpyExponentialTables.FE[index]) * uniform()
+                    + NumpyExponentialTables.FE[index] < Math.exp(-value)) return value;
+        }
+    }
+
     public double normal() {
         for (;;) {
             long bits = nextLong();
