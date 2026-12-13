@@ -14,10 +14,54 @@ public final class FundBenchmarkUtils {
     public record IndexValue(LocalDate date, Double value) {}
     public record TreatedIndex(LocalDate date, Double value, Double sameBaseValue, Double percentageChange) {}
     public record FundReturn(LocalDate date, Double percentageChange) {}
+    public record ComparisonReturn(LocalDate date, Double value) {}
     public record CdiRate(LocalDate date, Double dailyReturn) {}
     public record ExcessReturn(LocalDate date, Double value) {}
     public record NavValue(String cnpj, LocalDate date, Double aum) {}
     public record NavVariation(String cnpj, LocalDate date, Double aum, Double threeMonthVariation) {}
+
+    /** calculate_information_ratio_of_series with aligned dates and optional benchmark filters. */
+    public static double calculateInformationRatio(List<FundReturn> fund, List<FundReturn> benchmark,
+            boolean onlyPositive, boolean onlyNegative, List<ComparisonReturn> comparison) {
+        Map<LocalDate, List<Double>> benchmarkByDate = new HashMap<>();
+        for (FundReturn row : benchmark) if (valid(row.percentageChange()))
+            benchmarkByDate.computeIfAbsent(row.date(), ignored -> new ArrayList<>()).add(row.percentageChange());
+        Map<LocalDate, List<Double>> comparisonByDate = new HashMap<>();
+        if (comparison != null) for (ComparisonReturn row : comparison) if (valid(row.value()))
+            comparisonByDate.computeIfAbsent(row.date(), ignored -> new ArrayList<>()).add(row.value());
+
+        List<Double> active = new ArrayList<>();
+        double fundMean = 0, benchmarkMean = 0;
+        for (FundReturn row : fund) {
+            if (!valid(row.percentageChange())) continue;
+            List<Double> benchmarkValues = benchmarkByDate.get(row.date());
+            if (benchmarkValues == null) continue;
+            for (Double benchmarkValue : benchmarkValues) {
+                if (onlyPositive && !(benchmarkValue > 0)) continue;
+                if (onlyNegative && !(benchmarkValue < 0)) continue;
+                if (comparison != null && !comparison.isEmpty()) {
+                    List<Double> comparisonValues = comparisonByDate.get(row.date());
+                    if (comparisonValues == null) continue;
+                    for (Double comparisonValue : comparisonValues) if (comparisonValue < 0) {
+                        active.add(row.percentageChange() - benchmarkValue);
+                        fundMean += row.percentageChange(); benchmarkMean += benchmarkValue;
+                    }
+                } else {
+                    active.add(row.percentageChange() - benchmarkValue);
+                    fundMean += row.percentageChange(); benchmarkMean += benchmarkValue;
+                }
+            }
+        }
+        if (active.isEmpty()) return Double.NaN;
+        fundMean /= active.size(); benchmarkMean /= active.size();
+        double differenceMean = active.stream().mapToDouble(Double::doubleValue).average().orElse(Double.NaN);
+        double squared = 0;
+        for (double value : active) squared += (value - differenceMean) * (value - differenceMean);
+        double trackingError = active.size() < 2 ? Double.NaN : Math.sqrt(squared / (active.size() - 1)) * Math.sqrt(252.0);
+        return (fundMean * 252.0 - benchmarkMean * 252.0) / trackingError;
+    }
+
+    private static boolean valid(Double value) { return value != null && !value.isNaN(); }
 
     /** treat_cdi/treat_ihfa: base at the first observation on/after the baseline date. */
     public static List<TreatedIndex> treatIndex(List<IndexValue> input, LocalDate baseline,
