@@ -21,10 +21,26 @@ fs.writeFileSync(path.join(dataset, 'bars.csv'), 'date,value\n2024-01-01,1\n2024
 
 const port = Number(process.env.DATA_CATALOG_TEST_PORT || 18131);
 const target = `http://127.0.0.1:${port}`;
+let paginationRequests = 0;
 const candles = [[1704067200000,'100.0','110.0','90.0','105.0','5.0',1704153599999,'500.0',10,'2.0','200.0','0'],
   [1704153600000,'105.0','115.0','100.0','110.0','6.0',1704239999999,'660.0',11,'3.0','330.0','0'],
   [1704240000000,'110.0','120.0','105.0','115.0','7.0',1704326399999,'805.0',12,'4.0','460.0','0']];
 const upstream = http.createServer((request, response) => {
+  const query = new URL(request.url, 'http://localhost').searchParams;
+  if (query.get('symbol') === 'PAGEUSDT') {
+    paginationRequests++;
+    const base = 1704067200000;
+    const makeCandle = (i, price) => {
+      const open = base + i * 60_000;
+      return [open,`${price}.0`,`${price + 1}.0`,`${price - 1}.0`,`${price}.0`,'1.0',open + 59_999,'1.0',1,'0.5','0.5','0'];
+    };
+    const page = paginationRequests === 1
+      ? Array.from({length:1000}, (_,i) => makeCandle(i, i + 1))
+      : [makeCandle(999, 9999), makeCandle(1000, 1001)];
+    response.writeHead(200, {'content-type':'application/json'});
+    response.end(JSON.stringify(page));
+    return;
+  }
   response.writeHead(200, {'content-type':'application/json'});
   response.end(JSON.stringify(candles));
 });
@@ -117,7 +133,17 @@ async function main() {
     const ingestedPreview = await request('/api/data/dataset/binance/binance-btcusdt-1d/resource/btcusdt-1d/preview');
     assert.equal(ingestedPreview.status, 200);
     assert.equal(ingestedPreview.body.preview_rows, 2);
-    console.log('Data catalog, CSV/JSON/NDJSON previews, Binance ingestion and route errors passed');
+
+    const paginated = await request('/api/data/ingest/binance', {method:'POST',
+      headers:{'content-type':'application/json'}, body:JSON.stringify({symbol:'PAGEUSDT',interval:'1m',limit:1001})});
+    assert.equal(paginated.status, 200, JSON.stringify(paginated.body));
+    assert.equal(paginated.body.rows, 1001);
+    assert.equal(paginationRequests, 2);
+    const pageCsv = fs.readFileSync(path.join(path.dirname(paginated.body.datapackage), 'pageusdt-1m.csv'), 'utf8');
+    assert.ok(pageCsv.includes('2024-01-01 16:39:00+00:00,1000.0,1001.0,999.0,1000.0'));
+    assert.ok(pageCsv.includes('2024-01-01 16:40:00+00:00,1001.0,1002.0,1000.0,1001.0'));
+    assert.ok(!pageCsv.includes('2024-01-01 16:39:00+00:00,9999.0'));
+    console.log('Data catalog, pandas Binance fixture, paginated collection, table previews and route errors passed');
   } finally {
     if (child) child.kill('SIGTERM');
     upstream.close();

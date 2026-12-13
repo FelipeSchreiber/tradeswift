@@ -213,11 +213,6 @@ std::string query_value(std::string_view query, std::string_view key) {
   return {};
 }
 
-struct BinanceCandle {
-  std::int64_t open_time, close_time, trades;
-  std::string open, high, low, close, volume, quote_volume, taker_buy_base, taker_buy_quote;
-};
-
 EvaluationResponse error(int status, const std::string& detail);
 
 std::int64_t iso_to_millis(const std::string& value) {
@@ -293,8 +288,7 @@ std::string curl_get(const std::string& url) {
   return response;
 }
 
-std::string canonical_number(const std::string& value) {
-  const double number = std::stod(value);
+std::string canonical_number(double number) {
   if (!std::isfinite(number)) throw std::invalid_argument("non-finite Binance value");
   char buffer[64];
   const auto result = std::to_chars(buffer, buffer + sizeof(buffer), number,
@@ -432,63 +426,13 @@ EvaluationResponse ingest_binance(const std::string& body) {
         requested_limit = value;
       } else return error(422, "limit must be an integer");
     }
-    if (!std::regex_match(symbol, std::regex("[A-Za-z0-9_]{1,30}")))
-      throw std::invalid_argument("Invalid Binance symbol");
-    static const std::map<std::string, std::int64_t> intervals = {
-        {"1m",60000},{"3m",180000},{"5m",300000},{"15m",900000},{"30m",1800000},
-        {"1h",3600000},{"2h",7200000},{"4h",14400000},{"6h",21600000},{"8h",28800000},
-        {"12h",43200000},{"1d",86400000},{"3d",259200000},{"1w",604800000}};
-    const auto step_it = intervals.find(interval);
-    if (step_it == intervals.end()) throw std::invalid_argument("Intervalo inválido: '" + interval + "'");
-    const auto step = step_it->second;
-    std::optional<std::int64_t> start_ms, end_ms;
-    if (!start.empty()) start_ms = iso_to_millis(start);
-    if (!end.empty()) end_ms = iso_to_millis(end);
-    const auto limit = start.empty() ? requested_limit : std::optional<std::int64_t>{};
-    if (!start_ms && limit) {
-      const auto anchor = end_ms.value_or(std::chrono::duration_cast<std::chrono::milliseconds>(
-          std::chrono::system_clock::now().time_since_epoch()).count());
-      start_ms = anchor - *limit * step;
-    }
-
-    std::map<std::int64_t, BinanceCandle> unique;
-    std::optional<std::int64_t> cursor = start_ms;
-    std::size_t seen = 0;
-    const char* configured_api = std::getenv("TRADESWIFT_BINANCE_API");
-    std::string api_base = configured_api && *configured_api ? configured_api : "https://api.binance.com";
-    while (!api_base.empty() && api_base.back() == '/') api_base.pop_back();
-    while (true) {
-      std::string url = api_base + "/api/v3/klines?symbol=" + url_encode(symbol) +
-          "&interval=" + url_encode(interval) + "&limit=1000";
-      if (cursor) url += "&startTime=" + std::to_string(*cursor);
-      if (end_ms) url += "&endTime=" + std::to_string(*end_ms);
-      const J batch = J::parse(curl_get(url));
-      if (!batch.is_array()) throw std::runtime_error("Resposta inválida da Binance.");
-      if (batch.empty()) break;
-      for (const auto& raw : batch) {
-        if (!raw.is_array() || raw.size() < 12) throw std::runtime_error("Kline inválida recebida da Binance.");
-        BinanceCandle candle{raw[0].get<std::int64_t>(), raw[6].get<std::int64_t>(), raw[8].get<std::int64_t>(),
-            raw[1].get<std::string>(), raw[2].get<std::string>(), raw[3].get<std::string>(),
-            raw[4].get<std::string>(), raw[5].get<std::string>(), raw[7].get<std::string>(),
-            raw[9].get<std::string>(), raw[10].get<std::string>()};
-        unique[candle.open_time] = std::move(candle);
-      }
-      seen += batch.size();
-      if (limit && start.empty() && static_cast<std::int64_t>(seen) >= *limit) break;
-      if (batch.size() < 1000) break;
-      cursor = batch.back()[0].get<std::int64_t>() + step;
-      if (end_ms && *cursor > *end_ms) break;
-      std::this_thread::sleep_for(std::chrono::milliseconds(200));
-    }
-    std::vector<BinanceCandle> candles;
-    for (auto& [time, candle] : unique) {
-      (void)time;
-      candles.push_back(std::move(candle));
-    }
-    if (limit && static_cast<std::int64_t>(candles.size()) > *limit) {
-      if (*limit < 0) throw std::runtime_error("limit must be non-negative");
-      candles.erase(candles.begin(), candles.end() - *limit);
-    }
+    BinanceKlinesRequest fetch_request;
+    fetch_request.symbol = symbol;
+    fetch_request.interval = interval;
+    if (!start.empty()) fetch_request.start = start;
+    if (!end.empty()) fetch_request.end = end;
+    fetch_request.limit = start.empty() ? requested_limit : std::optional<std::int64_t>{};
+    const auto candles = fetch_binance_klines(fetch_request);
     if (candles.empty()) throw std::runtime_error("Nenhum candle retornado para " + symbol + " " + interval + ".");
 
     const std::string sym = [&] { auto v=symbol; std::transform(v.begin(),v.end(),v.begin(),[](unsigned char c){return static_cast<char>(std::tolower(c));}); return v; }();
@@ -500,8 +444,8 @@ EvaluationResponse ingest_binance(const std::string& body) {
     for (std::size_t i=0;i<std::size(columns);++i) { if(i)csv+=','; csv+=columns[i]; }
     csv+='\n';
     for (const auto& c : candles) {
-      const std::string fields[] = {symbol,interval,timestamp_text(c.open_time),canonical_number(c.open),canonical_number(c.high),
-          canonical_number(c.low),canonical_number(c.close),canonical_number(c.volume),timestamp_text(c.close_time),
+      const std::string fields[] = {symbol,interval,timestamp_text(c.open_time_ms),canonical_number(c.open),canonical_number(c.high),
+          canonical_number(c.low),canonical_number(c.close),canonical_number(c.volume),timestamp_text(c.close_time_ms),
           canonical_number(c.quote_volume),std::to_string(c.trades),canonical_number(c.taker_buy_base),canonical_number(c.taker_buy_quote)};
       for (std::size_t i=0;i<std::size(fields);++i) { if(i)csv+=','; csv+=csv_escape(fields[i]); }
       csv+='\n';
@@ -512,8 +456,8 @@ EvaluationResponse ingest_binance(const std::string& body) {
     const auto data_path = directory / (resource_name + ".csv");
     { std::ofstream output(data_path, std::ios::binary); if(!output)throw std::runtime_error("cannot write CKAN resource"); output.write(csv.data(), static_cast<std::streamsize>(csv.size())); }
     const std::string now = utc_now();
-    const std::string coverage_start = date_text(candles.front().open_time);
-    const std::string coverage_end = date_text(candles.back().open_time);
+    const std::string coverage_start = date_text(candles.front().open_time_ms);
+    const std::string coverage_end = date_text(candles.back().open_time_ms);
     J fields = J::array();
     const std::map<std::string,std::string> docs = {
       {"symbol","Par negociado (ex.: BTCUSDT)."},{"interval","Intervalo do candle (ex.: 1d)."},
@@ -558,8 +502,8 @@ EvaluationResponse ingest_binance(const std::string& body) {
     catalog["datasets"] = std::move(catalog_entries);
     { std::ofstream output(catalog_path,std::ios::binary); if(!output)throw std::runtime_error("cannot write catalog.json"); output<<catalog.dump(2); }
     return {200,J{{"ok",true},{"dataset_id","binance/binance-"+sym+"-"+ival},
-        {"rows",candles.size()},{"coverage_start",timestamp_text(candles.front().open_time)},
-        {"coverage_end",timestamp_text(candles.back().open_time)},
+        {"rows",candles.size()},{"coverage_start",timestamp_text(candles.front().open_time_ms)},
+        {"coverage_end",timestamp_text(candles.back().open_time_ms)},
         {"datapackage",std::filesystem::absolute(directory/"datapackage.json").lexically_normal().string()}}.dump()};
   } catch (const ValidationError& ex) {
     return error(422, ex.what());
@@ -652,6 +596,88 @@ EvaluationResponse preview_response(const std::string& org, const std::string& n
     return error(500, std::string("Falha ao ler recurso: ") + ex.what());
   }
 }
+}
+
+std::vector<BinanceKline> fetch_binance_klines(const BinanceKlinesRequest& request) {
+  if (!std::regex_match(request.symbol, std::regex("[A-Za-z0-9_]{1,30}")))
+    throw std::invalid_argument("Invalid Binance symbol");
+  static const std::map<std::string, std::int64_t> intervals = {
+      {"1m",60000},{"3m",180000},{"5m",300000},{"15m",900000},{"30m",1800000},
+      {"1h",3600000},{"2h",7200000},{"4h",14400000},{"6h",21600000},{"8h",28800000},
+      {"12h",43200000},{"1d",86400000},{"3d",259200000},{"1w",604800000}};
+  const auto step_it = intervals.find(request.interval);
+  if (step_it == intervals.end()) throw std::invalid_argument("Intervalo inválido: '" + request.interval + "'");
+  const auto step = step_it->second;
+  auto start_ms = request.start_time_ms;
+  auto end_ms = request.end_time_ms;
+  if (!start_ms && request.start) start_ms = iso_to_millis(*request.start);
+  if (!end_ms && request.end) end_ms = iso_to_millis(*request.end);
+  const bool start_given = request.start.has_value() || request.start_time_ms.has_value();
+  if (!start_ms && request.limit) {
+    const auto anchor = end_ms.value_or(std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::system_clock::now().time_since_epoch()).count());
+    start_ms = anchor - *request.limit * step;
+  }
+  std::string api_base = request.api_base;
+  if (api_base.empty()) {
+    const char* configured = std::getenv("TRADESWIFT_BINANCE_API");
+    api_base = configured && *configured ? configured : "https://api.binance.com";
+  }
+  while (!api_base.empty() && api_base.back() == '/') api_base.pop_back();
+
+  std::map<std::int64_t, BinanceKline> unique;
+  std::optional<std::int64_t> cursor = start_ms;
+  std::size_t seen = 0;
+  const auto numeric = [](const J& value) {
+    if (value.is_number()) return value.get<double>();
+    if (value.is_string()) return std::stod(value.get<std::string>());
+    throw std::runtime_error("Binance candle field is not numeric");
+  };
+  const auto integer = [](const J& value) {
+    if (value.is_number_integer()) return value.get<std::int64_t>();
+    if (value.is_string()) return static_cast<std::int64_t>(std::stoll(value.get<std::string>()));
+    throw std::runtime_error("Binance candle field is not an integer");
+  };
+  while (true) {
+    std::string url = api_base + "/api/v3/klines?symbol=" + url_encode(request.symbol) +
+        "&interval=" + url_encode(request.interval) + "&limit=1000";
+    if (cursor) url += "&startTime=" + std::to_string(*cursor);
+    if (end_ms) url += "&endTime=" + std::to_string(*end_ms);
+    const J batch = J::parse(curl_get(url));
+    if (!batch.is_array()) throw std::runtime_error("Resposta inválida da Binance.");
+    if (batch.empty()) break;
+    for (const auto& raw : batch) {
+      if (!raw.is_array() || raw.size() < 12) throw std::runtime_error("Kline inválida recebida da Binance.");
+      BinanceKline kline{request.symbol, request.interval, integer(raw[0]), numeric(raw[1]), numeric(raw[2]),
+          numeric(raw[3]), numeric(raw[4]), numeric(raw[5]), integer(raw[6]), numeric(raw[7]),
+          integer(raw[8]), numeric(raw[9]), numeric(raw[10])};
+      unique.try_emplace(kline.open_time_ms, std::move(kline));
+    }
+    seen += batch.size();
+    if (request.limit && !start_given && static_cast<std::int64_t>(seen) >= *request.limit) break;
+    if (batch.size() < 1000) break;
+    cursor = integer(batch.back()[0]) + step;
+    if (end_ms && *cursor > *end_ms) break;
+    if (request.pause.count() > 0) std::this_thread::sleep_for(request.pause);
+  }
+  std::vector<BinanceKline> candles;
+  candles.reserve(unique.size());
+  for (auto& [time, candle] : unique) {
+    (void)time;
+    candles.push_back(std::move(candle));
+  }
+  if (request.limit) {
+    const auto count = static_cast<std::int64_t>(candles.size());
+    if (*request.limit >= 0) {
+      if (*request.limit == 0) candles.clear();
+      else if (count > *request.limit)
+        candles.erase(candles.begin(), candles.end() - *request.limit);
+    } else {
+      const auto keep = std::max<std::int64_t>(0, count + *request.limit);
+      candles.resize(static_cast<std::size_t>(keep));
+    }
+  }
+  return candles;
 }
 
 bool is_data_catalog_path(std::string_view path) {
