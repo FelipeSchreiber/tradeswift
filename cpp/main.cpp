@@ -475,7 +475,7 @@ Response route_request(const Request& request, unsigned short port) {
       path == "/api/evaluation/evaluate/" || path == "/api/surface/" ||
       path == "/api/observed-vol/" || path == "/api/evaluation/schema/" ||
       path == "/api/evaluation/strategies/" ||
-      path == "/api/portfolio-opt/catalog/" || path == "/api/portfolio-opt/assets/") {
+      path == "/api/portfolio-opt/catalog/" || path == "/api/portfolio-opt/assets/" || path == "/api/portfolio-opt/optimize/") {
     const auto host = request.header("host");
     const std::string fallback_host =
         "127.0.0.1:" + std::to_string(port);
@@ -502,6 +502,9 @@ Response route_request(const Request& request, unsigned short port) {
     response = {result.status, result.status == 200 ? "OK" :
         result.status == 422 ? "Unprocessable Entity" : "Internal Server Error",
         result.body, result.status == 500 ? "text/plain; charset=utf-8" : "application/json", {}};
+  } else if (request.method == "POST" && path == "/api/portfolio-opt/optimize") {
+    const auto result = tradeswift::portfolio_optimize_response(request.body);
+    response = {result.status, result.status == 200 ? "OK" : result.status == 422 ? "Unprocessable Entity" : "Internal Server Error", result.body, "application/json", {}};
   } else if (request.method == "GET" && path == "/api/evaluation/strategies") {
     const auto result = tradeswift::strategies_response(query);
     response = {result.status, result.status == 200 ? "OK" :
@@ -524,7 +527,7 @@ Response route_request(const Request& request, unsigned short port) {
     response.headers.emplace_back("Allow", "POST");
   } else if (path == "/api/health" || path == "/api/defaults" ||
              path == "/api/evaluation/schema" || path == "/api/evaluation/strategies" ||
-             path == "/api/portfolio-opt/catalog" || path == "/api/portfolio-opt/assets") {
+             path == "/api/portfolio-opt/catalog" || path == "/api/portfolio-opt/assets" || path == "/api/portfolio-opt/optimize") {
     response = json_response(405, "Method Not Allowed", kMethodNotAllowed);
     response.headers.emplace_back("Allow", "GET");
   } else {
