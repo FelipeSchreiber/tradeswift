@@ -5,7 +5,7 @@ This is a **partial** Java 21 / Quarkus rewrite. `GET /api/health`,
 `GET /api/evaluation/schema`, `GET /api/evaluation/strategies`, and
 `POST /api/evaluation/evaluate`, `GET /api/portfolio-opt/catalog`, and
 `GET /api/portfolio-opt/assets`, `GET /api/evaluation/cvm-funds` and
-`GET /api/evaluation/cvm-fund` are implemented. Portfolio optimization itself
+`GET /api/evaluation/cvm-fund`, and `GET /api/hedge-funds/aum-time-series` are implemented. Portfolio optimization itself
 is not implemented.
 Scalar Black-Scholes, SVI,
 SABR, local-volatility and seeded
@@ -66,6 +66,12 @@ copy under `data/processors/funds`. Data is cached after loading. Results are
 sorted by descending observation count; funds tied on count use CNPJ order,
 which can differ from NumPy's unstable tie ordering and therefore affect
 which tied funds appear when `limit` cuts through a tie.
+
+The AUM endpoint reads `index_master_aum_weighted_pct.csv` from
+`hedge_fund_industry` by default, or from the directory set with
+`TRADESWIFT_HEDGE_FUNDS_DIRECTORY`. Mount the directory into the container to
+use external data. An absent file or required columns yields the original
+empty-series response.
 
 `POST /api/evaluation/evaluate` accepts an object with string `id`, `name`,
 and `model`, optional `description` and numeric `params`, and at least two
