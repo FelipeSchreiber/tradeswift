@@ -38,6 +38,7 @@
 #include "portfolio_api.hpp"
 #include "strategy_simulation.hpp"
 #include "data_catalog.hpp"
+#include "strategy_object.hpp"
 
 namespace {
 
@@ -48,8 +49,6 @@ constexpr std::string_view kHealth = R"({"status":"ok"})";
 constexpr std::string_view kStubHealth = R"({"status":"stub"})";
 constexpr std::string_view kDefaults =
     R"({"market":{"spot":5.4,"rd":0.105,"rf":0.05,"seed":42,"noise_bps":15.0},"tenors":["1W","2W","1M","2M","3M","6M","9M","1Y"]})";
-constexpr std::string_view kStrategySchema =
-    R"json({"$defs":{"ReturnPoint":{"additionalProperties":false,"description":"Um ponto da série: data e retorno simples do dia.","properties":{"date":{"description":"Data do retorno (ISO YYYY-MM-DD).","format":"date","title":"Date","type":"string"},"return":{"description":"Retorno simples do dia (0.01 = +1%).","title":"Return","type":"number"}},"required":["date","return"],"title":"ReturnPoint","type":"object"}},"additionalProperties":false,"description":"Objeto-estratégia padronizado — única porta de entrada da avaliação.","properties":{"id":{"description":"Identificador único (ex.: 'gbm', 'cvm:<cnpj>').","title":"Id","type":"string"},"name":{"description":"Nome exibido nos relatórios.","title":"Name","type":"string"},"model":{"description":"Origem ou modelo gerador dos retornos.","title":"Model","type":"string"},"description":{"default":"","description":"Descrição livre da estratégia.","title":"Description","type":"string"},"params":{"additionalProperties":{"type":"number"},"description":"Parâmetros numéricos do modelo (pode ser vazio).","title":"Params","type":"object"},"returns":{"description":"Série de retornos diários em ordem cronológica.","items":{"$ref":"#/$defs/ReturnPoint"},"minItems":2,"title":"Returns","type":"array"}},"required":["id","name","model","returns"],"title":"StrategyObject","type":"object"})json";
 constexpr std::string_view kNotFound = R"({"detail":"Not Found"})";
 constexpr std::string_view kMethodNotAllowed =
     R"({"detail":"Method Not Allowed"})";
@@ -565,7 +564,7 @@ Response route_request(const Request& request, unsigned short port) {
         : tradeswift::valuation_credit_balance_sheet(query);
     response = {result.status, result.status == 200 ? "OK" : result.status == 404 ? "Not Found" : result.status == 422 ? "Unprocessable Entity" : result.status == 503 ? "Service Unavailable" : "Internal Server Error", result.body, "application/json", {}};
   } else if (request.method == "GET" && path == "/api/evaluation/schema") {
-    response = json_response(200, "OK", kStrategySchema);
+    response = json_response(200, "OK", tradeswift::strategy_json_schema().dump());
   } else if (request.method == "GET" &&
              (path == "/api/portfolio-opt/catalog" || path == "/api/portfolio-opt/assets")) {
     const auto result = path == "/api/portfolio-opt/catalog"

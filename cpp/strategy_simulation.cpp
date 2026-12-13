@@ -1,5 +1,6 @@
 #include "strategy_simulation.hpp"
 #include "numpy_random.hpp"
+#include "strategy_object.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -37,15 +38,9 @@ std::vector<std::string> dates(int n) {
 }
 
 J strategy(const char* id, const char* name, const char* model, const char* description,
-           J params, const std::vector<std::string>& days, const std::vector<double>& values) {
-  J returns = J::array();
-  for (std::size_t i = 0; i < values.size(); ++i) {
-    if (!std::isfinite(values[i]) || values[i] <= -1)
-      throw std::runtime_error("invalid simulated simple return");
-    returns.push_back({{"date", days[i]}, {"return", values[i]}});
-  }
-  return {{"id", id}, {"name", name}, {"model", model}, {"description", description},
-          {"params", std::move(params)}, {"returns", std::move(returns)}};
+           std::map<std::string, double> params, const std::vector<std::string>& days,
+           const std::vector<double>& values) {
+  return make_strategy(id, name, model, description, std::move(params), days, values).to_json();
 }
 
 std::string decode(std::string_view text) {

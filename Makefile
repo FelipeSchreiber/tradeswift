@@ -17,6 +17,7 @@ BACKTEST_CSV_CLI := $(BUILD_DIR)/backtest-csv
 EWMA_TEST := $(BUILD_DIR)/ewma-volatility-test
 TECH_INDICATORS_TEST := $(BUILD_DIR)/technical-indicators-test
 STRATEGY_PORTFOLIO_TEST := $(BUILD_DIR)/strategy-portfolio-test
+STRATEGY_OBJECT_TEST := $(BUILD_DIR)/strategy-object-test
 DAILY_RETURNS_TEST := $(BUILD_DIR)/daily-returns-test
 FORECAST_CONSENSUS_TEST := $(BUILD_DIR)/forecast-consensus-test
 FORECAST_ANOMALIES_TEST := $(BUILD_DIR)/forecast-anomalies-test
@@ -126,9 +127,9 @@ $(IBOV_TICKER_MAP_CLI): cpp/ibov_ticker_map_cli.cpp cpp/ibov_ticker_map.cpp cpp/
 	mkdir -p $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) cpp/ibov_ticker_map_cli.cpp cpp/ibov_ticker_map.cpp -o $@
 
-$(SERVER): cpp/main.cpp cpp/evaluation.cpp cpp/evaluation.hpp cpp/cvm_funds.cpp cpp/cvm_funds.hpp cpp/valuation_credit.cpp cpp/valuation_credit.hpp cpp/sector_aum.cpp cpp/sector_aum.hpp cpp/ibov_composition.cpp cpp/ibov_composition.hpp cpp/ibov_analytics.cpp cpp/ibov_analytics.hpp cpp/other_data.cpp cpp/other_data.hpp cpp/cvm_balance_collector.cpp cpp/cvm_balance_collector.hpp cpp/cvm_balance_collector_archive.cpp cpp/cvm_balance_collector_archive.hpp cpp/cvm_balance_collector_plan.cpp cpp/cvm_balance_collector_plan.hpp cpp/cvm_fca_collector.cpp cpp/cvm_fca_collector.hpp cpp/cvm_statement_files.cpp cpp/cvm_statement_files.hpp cpp/balance_sheet_processor.cpp cpp/balance_sheet_processor.hpp cpp/income_statement_processor.cpp cpp/income_statement_processor.hpp cpp/ibov_ticker_map.cpp cpp/ibov_ticker_map.hpp cpp/binance_options.cpp cpp/binance_options.hpp cpp/binance_surface.cpp cpp/binance_surface.hpp cpp/binance_fit.cpp cpp/binance_fit.hpp cpp/binance_localvol.cpp cpp/binance_localvol.hpp cpp/cvm_financial_utils.cpp cpp/cvm_financial_utils.hpp cpp/csv.hpp cpp/hedge_funds.cpp cpp/hedge_funds.hpp cpp/hedge_fund_index.cpp cpp/hedge_fund_index.hpp cpp/data_catalog.cpp cpp/data_catalog.hpp cpp/strategy_portfolio.cpp cpp/strategy_portfolio.hpp cpp/daily_returns.cpp cpp/daily_returns.hpp cpp/surface_api.cpp cpp/surface_api.hpp cpp/options_api.cpp cpp/options_api.hpp cpp/portfolio_api.cpp cpp/portfolio_api.hpp cpp/portfolio_optimizer.cpp cpp/portfolio_optimizer.hpp cpp/strategy_simulation.cpp cpp/strategy_simulation.hpp $(MATH_SOURCES) $(MATH_HEADERS) third_party/nlohmann/json.hpp
+$(SERVER): cpp/main.cpp cpp/evaluation.cpp cpp/evaluation.hpp cpp/cvm_funds.cpp cpp/cvm_funds.hpp cpp/valuation_credit.cpp cpp/valuation_credit.hpp cpp/sector_aum.cpp cpp/sector_aum.hpp cpp/ibov_composition.cpp cpp/ibov_composition.hpp cpp/ibov_analytics.cpp cpp/ibov_analytics.hpp cpp/other_data.cpp cpp/other_data.hpp cpp/cvm_balance_collector.cpp cpp/cvm_balance_collector.hpp cpp/cvm_balance_collector_archive.cpp cpp/cvm_balance_collector_archive.hpp cpp/cvm_balance_collector_plan.cpp cpp/cvm_balance_collector_plan.hpp cpp/cvm_fca_collector.cpp cpp/cvm_fca_collector.hpp cpp/cvm_statement_files.cpp cpp/cvm_statement_files.hpp cpp/balance_sheet_processor.cpp cpp/balance_sheet_processor.hpp cpp/income_statement_processor.cpp cpp/income_statement_processor.hpp cpp/ibov_ticker_map.cpp cpp/ibov_ticker_map.hpp cpp/binance_options.cpp cpp/binance_options.hpp cpp/binance_surface.cpp cpp/binance_surface.hpp cpp/binance_fit.cpp cpp/binance_fit.hpp cpp/binance_localvol.cpp cpp/binance_localvol.hpp cpp/cvm_financial_utils.cpp cpp/cvm_financial_utils.hpp cpp/csv.hpp cpp/hedge_funds.cpp cpp/hedge_funds.hpp cpp/hedge_fund_index.cpp cpp/hedge_fund_index.hpp cpp/data_catalog.cpp cpp/data_catalog.hpp cpp/strategy_portfolio.cpp cpp/strategy_portfolio.hpp cpp/strategy_object.cpp cpp/strategy_object.hpp cpp/daily_returns.cpp cpp/daily_returns.hpp cpp/surface_api.cpp cpp/surface_api.hpp cpp/options_api.cpp cpp/options_api.hpp cpp/portfolio_api.cpp cpp/portfolio_api.hpp cpp/portfolio_optimizer.cpp cpp/portfolio_optimizer.hpp cpp/strategy_simulation.cpp cpp/strategy_simulation.hpp $(MATH_SOURCES) $(MATH_HEADERS) third_party/nlohmann/json.hpp
 	mkdir -p $(BUILD_DIR)
-	$(CXX) $(CXXFLAGS) cpp/main.cpp cpp/evaluation.cpp cpp/valuation_credit.cpp cpp/sector_aum.cpp cpp/ibov_composition.cpp cpp/ibov_analytics.cpp cpp/other_data.cpp cpp/cvm_balance_collector.cpp cpp/cvm_balance_collector_archive.cpp cpp/cvm_balance_collector_plan.cpp cpp/cvm_fca_collector.cpp cpp/cvm_statement_files.cpp cpp/balance_sheet_processor.cpp cpp/income_statement_processor.cpp cpp/ibov_ticker_map.cpp cpp/binance_options.cpp cpp/binance_surface.cpp cpp/binance_fit.cpp cpp/binance_localvol.cpp cpp/cvm_funds.cpp cpp/cvm_financial_utils.cpp cpp/hedge_funds.cpp cpp/hedge_fund_index.cpp cpp/data_catalog.cpp cpp/strategy_portfolio.cpp cpp/daily_returns.cpp cpp/surface_api.cpp cpp/options_api.cpp cpp/portfolio_api.cpp cpp/portfolio_optimizer.cpp cpp/strategy_simulation.cpp $(MATH_SOURCES) -o $@
+	$(CXX) $(CXXFLAGS) cpp/main.cpp cpp/evaluation.cpp cpp/valuation_credit.cpp cpp/sector_aum.cpp cpp/ibov_composition.cpp cpp/ibov_analytics.cpp cpp/other_data.cpp cpp/cvm_balance_collector.cpp cpp/cvm_balance_collector_archive.cpp cpp/cvm_balance_collector_plan.cpp cpp/cvm_fca_collector.cpp cpp/cvm_statement_files.cpp cpp/balance_sheet_processor.cpp cpp/income_statement_processor.cpp cpp/ibov_ticker_map.cpp cpp/binance_options.cpp cpp/binance_surface.cpp cpp/binance_fit.cpp cpp/binance_localvol.cpp cpp/cvm_funds.cpp cpp/cvm_financial_utils.cpp cpp/hedge_funds.cpp cpp/hedge_fund_index.cpp cpp/data_catalog.cpp cpp/strategy_portfolio.cpp cpp/strategy_object.cpp cpp/daily_returns.cpp cpp/surface_api.cpp cpp/options_api.cpp cpp/portfolio_api.cpp cpp/portfolio_optimizer.cpp cpp/strategy_simulation.cpp $(MATH_SOURCES) -o $@
 
 $(PRICING_TEST): tests/black_scholes_test.cpp tests/fixtures/black-scholes-grid.json cpp/black_scholes.cpp cpp/black_scholes.hpp third_party/nlohmann/json.hpp
 	mkdir -p $(BUILD_DIR)
@@ -158,9 +159,9 @@ $(INTERPOLATION_TEST): tests/smile_interpolation_test.cpp tests/fixtures/interpo
 	mkdir -p $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) tests/smile_interpolation_test.cpp cpp/smile_interpolation.cpp -o $@
 
-$(STRATEGY_TEST): tests/strategy_simulation_test.cpp tests/fixtures/strategies-generated.json cpp/strategy_simulation.cpp cpp/strategy_simulation.hpp cpp/numpy_random.cpp cpp/numpy_random.hpp
+$(STRATEGY_TEST): tests/strategy_simulation_test.cpp tests/fixtures/strategies-generated.json cpp/strategy_simulation.cpp cpp/strategy_simulation.hpp cpp/strategy_object.cpp cpp/strategy_object.hpp cpp/numpy_random.cpp cpp/numpy_random.hpp
 	mkdir -p $(BUILD_DIR)
-	$(CXX) $(CXXFLAGS) tests/strategy_simulation_test.cpp cpp/strategy_simulation.cpp cpp/numpy_random.cpp -o $@
+	$(CXX) $(CXXFLAGS) tests/strategy_simulation_test.cpp cpp/strategy_simulation.cpp cpp/strategy_object.cpp cpp/numpy_random.cpp -o $@
 
 $(PORTFOLIO_OPT_TEST): tests/portfolio_optimizer_test.cpp cpp/portfolio_optimizer.cpp cpp/portfolio_optimizer.hpp cpp/numpy_random.cpp cpp/numpy_random.hpp cpp/numpy_exponential_tables.hpp
 	mkdir -p $(BUILD_DIR)
@@ -189,6 +190,10 @@ $(TECH_INDICATORS_TEST): tests/technical_indicators_test.cpp cpp/technical_indic
 $(STRATEGY_PORTFOLIO_TEST): tests/strategy_portfolio_test.cpp cpp/strategy_portfolio.cpp cpp/strategy_portfolio.hpp third_party/nlohmann/json.hpp
 	mkdir -p $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) tests/strategy_portfolio_test.cpp cpp/strategy_portfolio.cpp -o $@
+
+$(STRATEGY_OBJECT_TEST): tests/strategy_object_test.cpp cpp/strategy_object.cpp cpp/strategy_object.hpp third_party/nlohmann/json.hpp
+	mkdir -p $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) tests/strategy_object_test.cpp cpp/strategy_object.cpp -o $@
 
 $(DAILY_RETURNS_TEST): tests/daily_returns_test.cpp cpp/daily_returns.cpp cpp/daily_returns.hpp
 	mkdir -p $(BUILD_DIR)
@@ -326,7 +331,7 @@ $(CVM_BALANCE_COLLECTOR_CLI): cpp/cvm_balance_collector_cli.cpp cpp/cvm_balance_
 	mkdir -p $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) cpp/cvm_balance_collector_cli.cpp cpp/cvm_balance_collector.cpp cpp/cvm_balance_collector_archive.cpp cpp/cvm_balance_collector_plan.cpp -o $@
 
-test: $(PORTFOLIO_OPT_TEST) $(BACKTEST_TEST) $(BACKTEST_CSV_TEST) $(BACKTEST_CSV_CLI) $(EWMA_TEST) $(TECH_INDICATORS_TEST) $(STRATEGY_PORTFOLIO_TEST) $(DAILY_RETURNS_TEST) $(FORECAST_CONSENSUS_TEST) $(FORECAST_ANOMALIES_TEST) $(SIGNAL_DATA_GATHERER_TEST) $(STRATEGY_ALLOCATION_TEST) $(FINANCIAL_UTILS_TEST) $(FUND_BACKFILL_TEST) $(FUND_ROLES_TEST) $(FUND_TYPE_SERIES_TEST) $(FUND_AUM_TEST) $(FUND_INDUSTRY_TEST) $(FUND_INDUSTRY_CLI) $(FUND_INDEX_TEST) $(FUND_SERIES_TEST) $(FUND_DATE_TEST) $(FUND_BENCHMARK_TEST) $(BALANCE_SHEET_TEST) $(INCOME_STATEMENT_TEST) $(CVM_STATEMENT_FILES_TEST) $(CVM_STATEMENT_PROCESSOR_CLI) $(CVM_CDA_COLLECTOR_TEST) $(CVM_FUND_REGISTRY_TEST) $(CVM_FCA_COLLECTOR_TEST) $(CVM_OPEN_FUNDS_TEST) $(CVM_OPEN_FUND_FILES_TEST) $(CVM_BALANCE_PLAN_TEST) $(CVM_BALANCE_ARCHIVE_TEST) $(CVM_BALANCE_COLLECTOR_TEST) $(CVM_DAILY_INFORME_TEST) $(CVM_BALANCE_COLLECTOR_CLI) $(SERVER) $(PRICING_TEST) $(VOLATILITY_TEST) $(LOCAL_VOL_TEST) $(SIMULATION_TEST) $(RANDOM_TEST) $(MARKET_TEST) $(INTERPOLATION_TEST) $(STRATEGY_TEST)
+test: $(PORTFOLIO_OPT_TEST) $(BACKTEST_TEST) $(BACKTEST_CSV_TEST) $(BACKTEST_CSV_CLI) $(EWMA_TEST) $(TECH_INDICATORS_TEST) $(STRATEGY_PORTFOLIO_TEST) $(STRATEGY_OBJECT_TEST) $(DAILY_RETURNS_TEST) $(FORECAST_CONSENSUS_TEST) $(FORECAST_ANOMALIES_TEST) $(SIGNAL_DATA_GATHERER_TEST) $(STRATEGY_ALLOCATION_TEST) $(FINANCIAL_UTILS_TEST) $(FUND_BACKFILL_TEST) $(FUND_ROLES_TEST) $(FUND_TYPE_SERIES_TEST) $(FUND_AUM_TEST) $(FUND_INDUSTRY_TEST) $(FUND_INDUSTRY_CLI) $(FUND_INDEX_TEST) $(FUND_SERIES_TEST) $(FUND_DATE_TEST) $(FUND_BENCHMARK_TEST) $(BALANCE_SHEET_TEST) $(INCOME_STATEMENT_TEST) $(CVM_STATEMENT_FILES_TEST) $(CVM_STATEMENT_PROCESSOR_CLI) $(CVM_CDA_COLLECTOR_TEST) $(CVM_FUND_REGISTRY_TEST) $(CVM_FCA_COLLECTOR_TEST) $(CVM_OPEN_FUNDS_TEST) $(CVM_OPEN_FUND_FILES_TEST) $(CVM_BALANCE_PLAN_TEST) $(CVM_BALANCE_ARCHIVE_TEST) $(CVM_BALANCE_COLLECTOR_TEST) $(CVM_DAILY_INFORME_TEST) $(CVM_BALANCE_COLLECTOR_CLI) $(SERVER) $(PRICING_TEST) $(VOLATILITY_TEST) $(LOCAL_VOL_TEST) $(SIMULATION_TEST) $(RANDOM_TEST) $(MARKET_TEST) $(INTERPOLATION_TEST) $(STRATEGY_TEST)
 	bash tests/http_contract.sh "$(abspath $(SERVER))"
 	$(PRICING_TEST)
 	$(VOLATILITY_TEST)
@@ -342,6 +347,7 @@ test: $(PORTFOLIO_OPT_TEST) $(BACKTEST_TEST) $(BACKTEST_CSV_TEST) $(BACKTEST_CSV
 	$(EWMA_TEST)
 	$(TECH_INDICATORS_TEST)
 	$(STRATEGY_PORTFOLIO_TEST)
+	$(STRATEGY_OBJECT_TEST)
 	$(DAILY_RETURNS_TEST)
 	$(FORECAST_CONSENSUS_TEST)
 	$(FORECAST_ANOMALIES_TEST)

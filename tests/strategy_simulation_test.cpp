@@ -36,7 +36,7 @@ int main() {
             c["strategies"], "strategies");
   bool rejected = false;
   try { tradeswift::simulate_strategies(5040, 0, 5, 42); }
-  catch (const std::runtime_error&) { rejected = true; }
+  catch (const std::exception&) { rejected = true; }
   if (!rejected) throw std::runtime_error("invalid simulated return was accepted");
   std::cout << cases.size() << " seeded strategy fixtures passed\n";
 }
