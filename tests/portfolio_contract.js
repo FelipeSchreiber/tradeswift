@@ -92,9 +92,14 @@ async function main() {
     method:'POST', headers:{'content-type':'application/json'}, body:'{"returns":[]}'
   });
   assert.equal(invalidOptimization.status, 422);
-  assert.equal((await request(target, '/api/portfolio-opt/optimize', {
-    method:'POST', headers:{'content-type':'application/json'}, body:'{}'
-  })).status, 404);
+  const simulatedOptimization = await request(target, '/api/portfolio-opt/optimize', {
+    method:'POST', headers:{'content-type':'application/json'},
+    body:JSON.stringify({metric:'sharpe',algorithms:['equal_weight'],seed:7,n_assets:3,n:20})
+  });
+  assert.equal(simulatedOptimization.status, 200);
+  assert.equal(simulatedOptimization.body.dates.length, 20);
+  assert.equal(simulatedOptimization.body.results[0].rank, 1);
+  assert.equal(simulatedOptimization.body.results[0].equity.length, 20);
   const experimental = '/api/experimental/portfolio-opt/optimize';
   const optimizationRedirect = await request(target, experimental + '/?x=1', {method:'POST'});
   assert.equal(optimizationRedirect.status, 307);

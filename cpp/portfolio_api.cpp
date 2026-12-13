@@ -11,9 +11,12 @@
 #include <iostream>
 #include <limits>
 #include <map>
+#include <numeric>
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <chrono>
+#include <algorithm>
 #include <vector>
 
 namespace tradeswift {
@@ -82,12 +85,15 @@ J simulate(std::uint64_t seed, std::size_t count, std::size_t n) {
   for (double& value : mu) value = -.05 + .33 * random.uniform();
   for (double& value : sigma) value = .10 + .35 * random.uniform();
   J assets = J::array();
+  J matrix = J::array();
+  for (std::size_t i = 0; i < n; ++i) matrix.push_back(J::array());
   for (std::size_t j = 0; j < count; ++j) {
     const double drift = (mu[j] - .5 * sigma[j] * sigma[j]) * dt;
     const double diffusion = sigma[j] * root_dt;
     double capital = 1, sum = 0, m2 = 0;
     for (std::size_t i = 0; i < n; ++i) {
       returns[i] = beta[j] * market[i] + (drift + diffusion * random.normal());
+      matrix[i].push_back(returns[i]);
       capital *= 1 + returns[i];
       sum += returns[i];
     }
@@ -116,7 +122,7 @@ J simulate(std::uint64_t seed, std::size_t count, std::size_t n) {
     }
     date += 86400;
   }
-  return {{"dates", std::move(dates)}, {"assets", std::move(assets)}};
+  return {{"dates", std::move(dates)}, {"assets", std::move(assets)}, {"R", std::move(matrix)}};
 }
 }
 
@@ -156,7 +162,9 @@ EvaluationResponse portfolio_assets_response(std::string_view query) {
         (n.negative && n.value != 0) || count.value > max_assets || n.value > max_days ||
         (count.value && n.value > max_draws / count.value))
       throw std::invalid_argument("portfolio simulation exceeds limits or has invalid arguments");
-    return {200, simulate(seed.value, count.value, n.value).dump()};
+    auto generated = simulate(seed.value, count.value, n.value);
+    generated.erase("R");
+    return {200, generated.dump()};
   } catch (const std::exception& error) {
     std::cerr << "portfolio asset simulation failed: " << error.what() << '\n';
     return {500, "Internal Server Error"};
@@ -197,6 +205,54 @@ EvaluationResponse portfolio_optimize_response(std::string_view body) {
     std::cerr << "portfolio optimization failed: " << error.what() << '\n';
     return {500, "Internal Server Error"};
   }
+}
+
+EvaluationResponse portfolio_run_response(std::string_view body) {
+  try {
+    const auto input = J::parse(body);
+    if (!input.is_object()) return {422, R"({"detail":"request must be an object"})"};
+    const auto metric = input.value("metric", std::string("sharpe"));
+    const auto direction = input.value("direction", metric == "ann_vol" || metric == "mdd_vol" ? std::string("lower") : std::string("higher"));
+    const auto seed = input.value("seed", std::uint64_t{7});
+    const auto count = input.value("n_assets", std::size_t{30});
+    const auto days = input.value("n", std::size_t{756});
+    if (count == 0 || count > 500 || days == 0 || days > 10000 || count * days > 30000)
+      throw std::invalid_argument("portfolio simulation exceeds limits or has invalid arguments");
+    std::vector<std::string> algorithms = {"equal_weight", "min_variance", "max_sharpe", "random_search"};
+    if (input.contains("algorithms") && !input["algorithms"].is_null() && !input["algorithms"].empty()) {
+      if (!input["algorithms"].is_array()) throw std::invalid_argument("algorithms must be an array");
+      algorithms.clear();
+      for (const auto& a : input["algorithms"]) {
+        if (!a.is_string()) throw std::invalid_argument("algorithms must contain strings");
+        algorithms.push_back(a.get<std::string>());
+      }
+    }
+    auto generated = simulate(seed, count, days);
+    std::vector<std::vector<double>> returns(days, std::vector<double>(count));
+    for (std::size_t i=0;i<days;++i) for (std::size_t j=0;j<count;++j) returns[i][j]=generated["R"][i][j].get<double>();
+    J results=J::array();
+    const std::map<std::string,std::string> labels={{"equal_weight","Pesos iguais (1/N, baseline)"},{"min_variance","Mín. Variância (analítico)"},{"max_sharpe","Máx. Sharpe / tangência (analítico)"},{"random_search","Busca aleatória (Monte Carlo)"}};
+    for(const auto& algorithm:algorithms) {
+      const auto started=std::chrono::steady_clock::now();
+      const auto result=optimize_portfolio(returns,metric,direction,algorithm,seed+101,4000);
+      std::vector<double> equity(days),drawdown(days); double capital=1,peak=1;
+      for(std::size_t i=0;i<days;++i){double daily=0;for(std::size_t j=0;j<count;++j)daily+=returns[i][j]*result.weights[j];capital*=1+daily;equity[i]=capital;peak=std::max(peak,capital);drawdown[i]=capital/peak-1;}
+      J top=J::array();
+      for(std::size_t j=0;j<count;++j)if(result.weights[j]>1e-4)top.push_back({{"id",j},{"name",generated["assets"][j]["name"]},{"weight",result.weights[j]}});
+      std::sort(top.begin(),top.end(),[](const J&a,const J&b){return a["weight"].get<double>()>b["weight"].get<double>();});
+      while(top.size()>8)top.erase(top.end()-1);
+      J history=J::array();for(const auto& h:result.history)history.push_back({{"n",h.first},{"value",h.second}});
+      const double seconds=std::chrono::duration<double>(std::chrono::steady_clock::now()-started).count();
+      results.push_back({{"id",algorithm},{"name",labels.count(algorithm)?labels.at(algorithm):algorithm},{"weights",result.weights},{"top_weights",top},{"objective",result.metrics.at(metric)},{"metrics",result.metrics},{"equity",equity},{"drawdown",drawdown},{"history",history},{"n_eval",result.evaluations},{"seconds",seconds}});
+    }
+    std::vector<std::size_t> order(results.size());std::iota(order.begin(),order.end(),0);
+    std::stable_sort(order.begin(),order.end(),[&](std::size_t a,std::size_t b){return direction=="lower"?results[a]["objective"].get<double>()<results[b]["objective"].get<double>():results[a]["objective"].get<double>()>results[b]["objective"].get<double>();});
+    for(std::size_t rank=0;rank<order.size();++rank)results[order[rank]]["rank"]=rank+1;
+    generated.erase("R");
+    return {200,J({{"metric",metric},{"metric_label",metric},{"direction",direction},{"dates",generated["dates"]},{"assets",generated["assets"]},{"n_assets",count},{"n_days",days},{"results",results}}).dump()};
+  } catch (const nlohmann::json::exception&) { return {422,R"({"detail":"invalid JSON or field type"})"}; }
+    catch (const std::invalid_argument& error) { return {422,J({{"detail",error.what()}}).dump()}; }
+    catch (const std::exception& error) { std::cerr<<"portfolio run failed: "<<error.what()<<'\n'; return {500,"Internal Server Error"}; }
 }
 
 }

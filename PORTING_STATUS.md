@@ -62,7 +62,7 @@ Java and C++ now also implement `calculate_ewma_volatility` using pandas
 adjusted EWMA weights, unbiased variance and missing-return weight aging. The
 Python CSV mutation and output-file wrapper remain unported.
 
-The optimizer cores are not verified as Python-equivalent. A matrix-based experimental API exists at `/api/experimental/portfolio-opt/optimize`; this is not the Python API contract. Random number generation and analytic methods differ from Python. SVI/SABR calibration is not implemented: attempted bounded solvers did not reproduce SciPy reliably. CVM fund ordering is deterministic but differs from pandas for ties; a limit cutting a tie can select different funds.
+The optimizer cores are not verified as Python-equivalent. C++ now exposes `/api/portfolio-opt/optimize` with simulated assets and full comparison-shaped responses for the four implemented algorithms; default selection still omits SLSQP and differential evolution. The matrix-based experimental API remains at `/api/experimental/portfolio-opt/optimize`. Random number generation and analytic methods differ from Python. SVI/SABR calibration is not implemented: attempted bounded solvers did not reproduce SciPy reliably. CVM fund ordering is deterministic but differs from pandas for ties; a limit cutting a tie can select different funds.
 
 C++ AUM dates currently accept ISO dates only, and equal-date ordering is
 stable; pandas accepts other date formats and may order ties differently.

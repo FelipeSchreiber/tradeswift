@@ -36,6 +36,7 @@ Python runtime or Python application dependency.
 | `GET` | `/api/portfolio-opt/catalog` | Portfolio metric and algorithm catalog |
 | `GET` | `/api/portfolio-opt/assets` | Seeded synthetic asset metadata and business dates |
 | `POST` | `/api/experimental/portfolio-opt/optimize` | Experimental caller-supplied return-matrix optimizer |
+| `POST` | `/api/portfolio-opt/optimize` | Simulated portfolio comparison for implemented optimizer algorithms |
 
 The experimental endpoint accepts `returns` plus optional `metric`, `direction`,
 `algorithm`, `seed`, and `iterations`. It supports equal-weight, minimum-variance,

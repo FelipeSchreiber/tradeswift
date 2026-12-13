@@ -530,6 +530,9 @@ Response route_request(const Request& request, unsigned short port) {
         result.status == 404 ? "Not Found" :
         result.status == 422 ? "Unprocessable Entity" : "Internal Server Error",
         result.body, "application/json", {}};
+  } else if (request.method == "POST" && path == "/api/portfolio-opt/optimize") {
+    const auto result = tradeswift::portfolio_run_response(request.body);
+    response = {result.status, result.status == 200 ? "OK" : result.status == 422 ? "Unprocessable Entity" : "Internal Server Error", result.body, "application/json", {}};
   } else if (request.method == "POST" &&
              (path == "/api/evaluation/evaluate" || path == "/api/surface" ||
               path == "/api/observed-vol")) {
