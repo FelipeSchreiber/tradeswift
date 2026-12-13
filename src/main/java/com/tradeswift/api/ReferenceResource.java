@@ -152,6 +152,7 @@ public class ReferenceResource {
                     || "/api/localvol/decompose/".equals(path) || "/api/greeks/".equals(path) || "/api/simulate/".equals(path) || "/api/price/".equals(path)
                     || "/api/binance/status/".equals(path) || "/api/binance/options/chain/".equals(path)
                     || "/api/binance/options/surface/".equals(path)
+                    || "/api/binance/options/fit/".equals(path)
                     || "/api/experimental/portfolio-opt/optimize/".equals(path)) {
                 String url = request.getUriInfo().getRequestUri().toASCIIString();
                 int query = url.indexOf('?');
@@ -166,7 +167,7 @@ public class ReferenceResource {
                     "/api/portfolio-opt/assets", "/api/valuation-credito/companies", "/api/valuation-credito/balance-sheet",
                     "/api/setores/industria-fundos/aum-por-categoria", "/api/ibov/composition", "/api/ibov/analytics",
                     "/api/other-data/cvm-balancos/status", "/api/other-data/cvm-balancos/plan",
-                    "/api/binance/status", "/api/binance/options/chain", "/api/binance/options/surface").contains(path)
+                    "/api/binance/status", "/api/binance/options/chain", "/api/binance/options/surface", "/api/binance/options/fit").contains(path)
                     && !"GET".equals(request.getMethod()))
                     || (Set.of("/api/experimental/portfolio-opt/optimize", "/api/evaluation/evaluate", "/api/surface",
                     "/api/observed-vol", "/api/interpolation", "/api/localvol/surface", "/api/localvol/decompose",

@@ -3,6 +3,8 @@ package com.tradeswift.api;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.tradeswift.math.BlackScholes;
+import com.tradeswift.math.SmileInterpolation;
+import com.tradeswift.math.VolatilityModels;
 import jakarta.ws.rs.DefaultValue;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
@@ -79,8 +81,30 @@ public class BinanceOptionsResource {
             current.sort(Comparator.comparingDouble(Point::k));if(current.size()>=3)slices.add(new Slice(tenor,time,current));
         }
         double min=slices.stream().flatMap(s->s.points().stream()).mapToDouble(Point::k).min().orElse(-.2),max=slices.stream().flatMap(s->s.points().stream()).mapToDouble(Point::k).max().orElse(.2);double[] grid=linspace(min,max,61);List<Double> ks=new ArrayList<>();for(double k:grid)ks.add(round(k,4));
-        List<Double> times=new ArrayList<>();List<List<Double>> z=new ArrayList<>();List<String> tenors=new ArrayList<>();for(var slice:slices){times.add(slice.time());tenors.add(slice.tenor());List<Double> row=new ArrayList<>();for(double k:grid)row.add(interpolate(slice.points(),k));z.add(row);}
-        Map<String,Object> out=new LinkedHashMap<>();out.put("underlying",underlying);out.put("spot",spot);out.put("ks",ks);out.put("Ts",times);out.put("z",z);out.put("tenors",tenors);out.put("points",points);return Response.ok(out).build();
+        List<Double> times=new ArrayList<>();List<List<Double>> z=new ArrayList<>();List<String> tenors=new ArrayList<>();List<Map<String,Object>> smile=new ArrayList<>();
+        for(var slice:slices){times.add(slice.time());tenors.add(slice.tenor());List<Double> row=new ArrayList<>();for(double k:grid)row.add(interpolate(slice.points(),k));z.add(row);smile.add(smileRow(spot,slice,row,grid));}
+        Map<String,Object> out=new LinkedHashMap<>();out.put("underlying",underlying);out.put("spot",spot);out.put("ks",ks);out.put("Ts",times);out.put("z",z);out.put("tenors",tenors);out.put("points",points);out.put("smile",smile);return Response.ok(out).build();
+    }
+
+    @GET @Path("/options/fit")
+    public Response fit(@QueryParam("underlying") @DefaultValue("BTCUSDT") String underlying,
+                        @QueryParam("method") @DefaultValue("poly") String requestedMethod){
+        var response=surface(underlying);if(response.getStatus()!=200)return Response.status(502).entity(response.getEntity()).build();
+        @SuppressWarnings("unchecked") Map<String,Object> surf=(Map<String,Object>)response.getEntity();
+        String method=List.of("linear","spline","poly","svi","sabr").contains(requestedMethod)?requestedMethod:"poly";
+        @SuppressWarnings("unchecked") List<Map<String,Object>> pointRows=(List<Map<String,Object>>)surf.get("points");
+        @SuppressWarnings("unchecked") List<String> tenors=(List<String>)surf.get("tenors");double spot=((Number)surf.get("spot")).doubleValue();List<Map<String,Object>> fittedSlices=new ArrayList<>();
+        for(String tenor:tenors){List<Map<String,Object>> rows=pointRows.stream().filter(p->tenor.equals(p.get("tenor"))).sorted(Comparator.comparingDouble(p->((Number)p.get("k")).doubleValue())).toList();if(rows.size()<3)continue;
+            try{double time=((Number)rows.getFirst().get("T")).doubleValue();double[] k=rows.stream().mapToDouble(p->((Number)p.get("k")).doubleValue()).toArray(),iv=rows.stream().mapToDouble(p->((Number)p.get("iv")).doubleValue()).toArray();double[] fine=linspace(k[0]-.02,k[k.length-1]+.02,160);List<Map<String,Object>> curve=new ArrayList<>(),market=new ArrayList<>();for(int i=0;i<k.length;i++)market.add(Map.of("k",k[i],"iv",iv[i]));
+                Map<String,Object> params;double rmse;double forward=spot;
+                if(method.equals("svi")){var fit=VolatilityModels.fitSviSlice(k,iv,time);var p=fit.params();params=Map.of("a",p.a(),"b",p.b(),"rho",p.rho(),"m",p.m(),"sigma",p.sigma());rmse=fit.rmse();for(double x:fine)curve.add(Map.of("k",x,"iv",VolatilityModels.sviImpliedVol(x,time,p)));}
+                else if(method.equals("sabr")){double[] strikes=rows.stream().mapToDouble(p->((Number)p.get("K")).doubleValue()).toArray();var fit=VolatilityModels.fitSabrSlice(forward,strikes,iv,time,.5);var p=fit.params();params=Map.of("alpha",p.alpha(),"beta",p.beta(),"rho",p.rho(),"nu",p.nu());rmse=fit.rmse();for(double x:fine)curve.add(Map.of("k",x,"iv",VolatilityModels.sabrVol(forward,forward*Math.exp(x),time,p)));}
+                else{var smile=SmileInterpolation.fit(k,iv,method);params=smile.parameters()==null?Map.of():smile.parameters();double error=0;for(int i=0;i<k.length;i++){double d=smile.volatility().applyAsDouble(k[i])-iv[i];error+=d*d;}rmse=Math.sqrt(error/k.length);for(double x:fine)curve.add(Map.of("k",x,"iv",smile.volatility().applyAsDouble(x)));}
+                List<DeltaK> deltas=new ArrayList<>();for(var p:curve){double x=((Number)p.get("k")).doubleValue(),vol=((Number)p.get("iv")).doubleValue();deltas.add(new DeltaK(BlackScholes.delta(spot,spot*Math.exp(x),time,0,0,vol,"call"),x));}deltas.sort(Comparator.comparingDouble(DeltaK::delta));List<Map<String,Object>> deltaPoints=new ArrayList<>();for(double d:List.of(.10,.25,.50,.75,.90)){Double x=deltaK(deltas,d);if(x!=null)deltaPoints.add(Map.of("delta",d,"k",round(x,6),"K",round(spot*Math.exp(x),4),"iv",round(curveAt(curve,x),6)));}
+                fittedSlices.add(Map.of("tenor",tenor,"T",time,"market",market,"curve",curve,"params",params,"rmse",rmse,"delta_points",deltaPoints));
+            }catch(Exception ignored){/* A sparse or ill-conditioned expiration is skipped like the Python route. */}
+        }
+        return Response.ok(Map.of("method",method,"underlying",underlying,"spot",spot,"deltas",List.of(.10,.25,.50,.75,.90),"slices",fittedSlices)).build();
     }
 
     private synchronized JsonNode exchangeInfo()throws Exception{long now=System.nanoTime();if(cachedInfo!=null&&now-cacheTime<Duration.ofSeconds(300).toNanos())return cachedInfo;cachedInfo=get(eapi+"/eapi/v1/exchangeInfo");cacheTime=now;return cachedInfo;}
@@ -90,6 +114,17 @@ public class BinanceOptionsResource {
     private static Double price(JsonNode value){try{double v=value==null?Double.NaN:Double.parseDouble(value.asText());return v>0&&Double.isFinite(v)?v:null;}catch(Exception ignored){return null;}}
     private record Point(double k,double iv){}
     private record Slice(String tenor,double time,List<Point> points){}
+    private record DeltaK(double delta,double k){}
+    private static Double deltaK(List<DeltaK> points,double target){if(points.isEmpty()||target<points.getFirst().delta()||target>points.getLast().delta())return null;for(int i=1;i<points.size();i++)if(target<=points.get(i).delta()){var a=points.get(i-1);var b=points.get(i);double w=(target-a.delta())/(b.delta()-a.delta());return a.k()*(1-w)+b.k()*w;}return points.getLast().k();}
+    private static double curveAt(List<Map<String,Object>> curve,double x){for(int i=1;i<curve.size();i++){double x1=((Number)curve.get(i).get("k")).doubleValue();if(x<=x1){double x0=((Number)curve.get(i-1).get("k")).doubleValue(),y0=((Number)curve.get(i-1).get("iv")).doubleValue(),y1=((Number)curve.get(i).get("iv")).doubleValue();return y0+(x-x0)*(y1-y0)/(x1-x0);}}return ((Number)curve.getLast().get("iv")).doubleValue();}
+    private static Map<String,Object> smileRow(double spot,Slice slice,List<Double> vols,double[] grid){
+        double forward=BlackScholes.forward(spot,0,0,slice.time());List<DeltaVol> dense=new ArrayList<>(201);
+        for(int i=0;i<201;i++){double k=grid[0]+(grid[grid.length-1]-grid[0])*i/200.0,iv=interpolate(slice.points(),k);dense.add(new DeltaVol(BlackScholes.delta(spot,forward*Math.exp(k),slice.time(),0,0,iv,"call"),iv));}
+        dense.sort(Comparator.comparingDouble(DeltaVol::delta));Map<String,Object> row=new LinkedHashMap<>();row.put("tenor",slice.tenor());row.put("T",slice.time());row.put("du",(int)Math.rint(slice.time()*252));
+        for(var target:List.of(Map.entry("c5",.05),Map.entry("c10",.10),Map.entry("c25",.25),Map.entry("atm",.50),Map.entry("p25",.75),Map.entry("p10",.90),Map.entry("p5",.95)))row.put(target.getKey(),deltaInterpolate(dense,target.getValue()));return row;
+    }
+    private record DeltaVol(double delta,double volatility){}
+    private static Double deltaInterpolate(List<DeltaVol> points,double target){if(target<points.getFirst().delta()||target>points.getLast().delta())return null;for(int i=1;i<points.size();i++)if(target<=points.get(i).delta()){var a=points.get(i-1);var b=points.get(i);double w=(target-a.delta())/(b.delta()-a.delta());return round(a.volatility()*(1-w)+b.volatility()*w,6);}return round(points.getLast().volatility(),6);}
     private static double interpolate(List<Point> points,double x){if(x<=points.getFirst().k())return points.getFirst().iv();if(x>=points.getLast().k())return points.getLast().iv();for(int i=1;i<points.size();i++)if(x<=points.get(i).k()){var a=points.get(i-1);var b=points.get(i);double w=(x-a.k())/(b.k()-a.k());return a.iv()*(1-w)+b.iv()*w;}return points.getLast().iv();}
     private static double[] linspace(double a,double b,int n){double[]out=new double[n];for(int i=0;i<n;i++)out[i]=i==n-1?b:a+(b-a)*i/(n-1);return out;}
     private static double round(double v,int scale){double factor=Math.pow(10,scale);return Math.rint(v*factor)/factor;}
