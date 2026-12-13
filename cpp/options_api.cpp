@@ -87,4 +87,24 @@ EvaluationResponse local_vol_price_response(const std::string& body) {
     return {200,Json({{"price",mc.first},{"stderr",mc.second},{"bs",bs},{"iv",iv},{"F",f},{"k",k},{"local_vol",lv.local_vol(k,t)},{"diff",mc.first-bs}}).dump()};
   }catch(const std::exception&e){return {422,fail(e).dump()};}
 }
+
+EvaluationResponse greeks_response(const std::string& body) {
+  try {
+    const Json root=Json::parse(body);const auto p=market(root.value("market",Json::object()));
+    const auto pts=points(p);const auto lv=local_surface(p,pts);
+    const double t=root.value("T",.5),strike=root.value("K",5.4);
+    const std::string option=root.value("option",std::string("call"));
+    if(!(t>0)||!(strike>0))throw std::invalid_argument("time and strike must be positive");
+    Json spots=Json::array(),iv=Json::array(),delta=Json::array(),gamma=Json::array(),vega=Json::array(),theta=Json::array(),rho=Json::array();
+    for(int i=0;i<60;++i){const double spot=.8*p.spot+.4*p.spot*i/59.0;const double f=black_scholes::forward(spot,p.domestic_rate,p.foreign_rate,t),k=std::log(strike/f),vol=lv.implied_vol(k,t);
+      spots.push_back(spot);iv.push_back(vol);delta.push_back(black_scholes::gk_delta(spot,strike,t,p.domestic_rate,p.foreign_rate,vol,option));
+      gamma.push_back(black_scholes::gk_gamma(spot,strike,t,p.domestic_rate,p.foreign_rate,vol));
+      vega.push_back(black_scholes::gk_vega(spot,strike,t,p.domestic_rate,p.foreign_rate,vol)/100.0);
+      theta.push_back(black_scholes::gk_theta(spot,strike,t,p.domestic_rate,p.foreign_rate,vol,option)/365.0);
+      rho.push_back(black_scholes::gk_rho(spot,strike,t,p.domestic_rate,p.foreign_rate,vol,option)/100.0);
+    }
+    std::string method=root.value("method",std::string("svi"));if(method!="svi"&&method!="sabr"&&method!="poly"&&method!="linear")method="svi";
+    return {200,Json({{"spots",spots},{"iv",iv},{"delta",delta},{"gamma",gamma},{"vega",vega},{"theta",theta},{"rho",rho},{"method",method},{"style",root.value("style",std::string("european"))},{"spot",p.spot},{"K",strike},{"T",t}}).dump()};
+  }catch(const std::exception&e){return {422,fail(e).dump()};}
+}
 }

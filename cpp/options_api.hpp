@@ -7,4 +7,5 @@ EvaluationResponse interpolation_response(const std::string& body);
 EvaluationResponse local_vol_surface_response(const std::string& body);
 EvaluationResponse local_vol_decompose_response(const std::string& body);
 EvaluationResponse local_vol_price_response(const std::string& body);
+EvaluationResponse greeks_response(const std::string& body);
 }
