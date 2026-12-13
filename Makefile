@@ -106,6 +106,13 @@ $(BUILD_DIR)/ewma-volatility: cpp/ewma_volatility_cli.cpp cpp/ewma_volatility_fi
 	mkdir -p $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) cpp/ewma_volatility_cli.cpp cpp/ewma_volatility_files.cpp cpp/ewma_volatility.cpp -o $@
 
+.PHONY: simulated-prices
+simulated-prices: $(BUILD_DIR)/simulated-prices
+
+$(BUILD_DIR)/simulated-prices: cpp/simulated_price_cli.cpp cpp/simulated_price_files.cpp cpp/simulated_price_files.hpp cpp/legacy_numpy_random.cpp cpp/legacy_numpy_random.hpp
+	mkdir -p $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) cpp/simulated_price_cli.cpp cpp/simulated_price_files.cpp cpp/legacy_numpy_random.cpp -o $@
+
 $(DAILY_OHLC_CLI): cpp/daily_ohlc_cli.cpp cpp/daily_ohlc_files.cpp cpp/daily_ohlc_files.hpp cpp/daily_returns.cpp cpp/daily_returns.hpp cpp/csv.hpp
 	mkdir -p $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) cpp/daily_ohlc_cli.cpp cpp/daily_ohlc_files.cpp cpp/daily_returns.cpp -o $@
