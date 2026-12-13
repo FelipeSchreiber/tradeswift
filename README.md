@@ -4,6 +4,7 @@
 > `GET /api/health`, `GET /api/defaults`, `POST /api/surface`,
 > `POST /api/observed-vol`, and
 > `GET /api/evaluation/schema`, `GET /api/evaluation/strategies`,
+> `GET /api/evaluation/cvm-funds`, `GET /api/evaluation/cvm-fund`,
 > `POST /api/evaluation/evaluate`, and portfolio catalog and assets endpoints.
 > The original options analytics,
 > most market-data calculations, routers, and other application features have
@@ -27,6 +28,8 @@ Python runtime or Python application dependency.
 | `POST` | `/api/surface` | Synthetic market volatility surface |
 | `GET` | `/api/evaluation/schema` | Strategy input JSON schema |
 | `GET` | `/api/evaluation/strategies` | Random GBM, OU and Merton strategy objects |
+| `GET` | `/api/evaluation/cvm-funds` | CVM fund search/listing (`q`, `limit`) |
+| `GET` | `/api/evaluation/cvm-fund` | CVM fund return strategy (`cnpj`) |
 | `POST` | `/api/observed-vol` | Noisy option prices, implied vols and delta-pivot smile |
 | `POST` | `/api/evaluation/evaluate` | Validates and evaluates a strategy return series |
 | `GET` | `/api/portfolio-opt/catalog` | Portfolio metric and algorithm catalog |
@@ -58,6 +61,19 @@ Like the original, extreme parameters can generate returns at or below -1,
 causing HTTP 500. Unusual query encoding or numeric parsing may differ from
 Pydantic. The internal deterministic generator supports unsigned 64-bit seeds;
 its normal sampler is numerically close, not guaranteed bit-identical to NumPy.
+
+The CVM endpoints read `cdi_quant_feeder_funds.csv` from
+`data/processors/funds/` (or the original fallback locations
+`etl/get_or_generate_data/hedge_fund_industry/` and
+`hedge_fund_industry/`) relative to the process working directory. CSV names
+are decoded as Latin-1, matching the original pandas loader. Set
+`TRADESWIFT_CVM_FUNDS_CSV` to use an explicit CSV path. If no file is present,
+the endpoints preserve the original behavior: the listing is empty and a fund
+lookup returns 404.
+Equal-point records use deterministic ascending CNPJ ordering, including when
+search filters or `limit` values cut through a tie. This can differ from the
+original pandas/NumPy unstable quicksort ordering, which varies with the
+filtered subset and NumPy's CPU-specific sort implementation.
 
 For evaluation, send an object with string `id`, `name`, and `model`, and at
 least two chronologically increasing `returns` entries, each with a `date` and

@@ -22,6 +22,7 @@
 #include <unistd.h>
 
 #include "evaluation.hpp"
+#include "cvm_funds.hpp"
 #include "surface_api.hpp"
 #include "portfolio_api.hpp"
 #include "strategy_simulation.hpp"
@@ -475,6 +476,8 @@ Response route_request(const Request& request, unsigned short port) {
       path == "/api/evaluation/evaluate/" || path == "/api/surface/" ||
       path == "/api/observed-vol/" || path == "/api/evaluation/schema/" ||
       path == "/api/evaluation/strategies/" ||
+      path == "/api/evaluation/cvm-funds/" ||
+      path == "/api/evaluation/cvm-fund/" ||
       path == "/api/portfolio-opt/catalog/" || path == "/api/portfolio-opt/assets/") {
     const auto host = request.header("host");
     const std::string fallback_host =
@@ -507,6 +510,16 @@ Response route_request(const Request& request, unsigned short port) {
     response = {result.status, result.status == 200 ? "OK" :
         result.status == 422 ? "Unprocessable Entity" : "Internal Server Error",
         result.body, result.status == 500 ? "text/plain; charset=utf-8" : "application/json", {}};
+  } else if (request.method == "GET" &&
+             (path == "/api/evaluation/cvm-funds" ||
+              path == "/api/evaluation/cvm-fund")) {
+    const auto result = path == "/api/evaluation/cvm-funds"
+        ? tradeswift::cvm_funds_response(query)
+        : tradeswift::cvm_fund_response(query);
+    response = {result.status, result.status == 200 ? "OK" :
+        result.status == 404 ? "Not Found" :
+        result.status == 422 ? "Unprocessable Entity" : "Internal Server Error",
+        result.body, "application/json", {}};
   } else if (request.method == "POST" &&
              (path == "/api/evaluation/evaluate" || path == "/api/surface" ||
               path == "/api/observed-vol")) {
@@ -524,6 +537,7 @@ Response route_request(const Request& request, unsigned short port) {
     response.headers.emplace_back("Allow", "POST");
   } else if (path == "/api/health" || path == "/api/defaults" ||
              path == "/api/evaluation/schema" || path == "/api/evaluation/strategies" ||
+             path == "/api/evaluation/cvm-funds" || path == "/api/evaluation/cvm-fund" ||
              path == "/api/portfolio-opt/catalog" || path == "/api/portfolio-opt/assets") {
     response = json_response(405, "Method Not Allowed", kMethodNotAllowed);
     response.headers.emplace_back("Allow", "GET");
