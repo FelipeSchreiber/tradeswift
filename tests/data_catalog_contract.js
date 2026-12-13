@@ -88,12 +88,14 @@ async function main() {
       headers:{'content-type':'application/json'}, body:JSON.stringify({symbol:'BTCUSDT',interval:'1d',limit:2})});
     assert.equal(ingest.status, 200, JSON.stringify(ingest.body));
     assert.equal(ingest.body.rows, 2);
-    assert.equal(ingest.body.coverage_start, '2024-01-02');
-    assert.equal(ingest.body.coverage_end, '2024-01-03');
+    assert.equal(ingest.body.coverage_start, '2024-01-02 00:00:00+00:00');
+    assert.equal(ingest.body.coverage_end, '2024-01-03 00:00:00+00:00');
     assert.ok(fs.existsSync(ingest.body.datapackage));
     const packageJson = JSON.parse(fs.readFileSync(ingest.body.datapackage, 'utf8'));
     assert.equal(packageJson.resources[0].rowcount, 2);
     assert.match(packageJson.resources[0].hash, /^sha256:[0-9a-f]{64}$/);
+    assert.equal(packageJson.extras.coverage_start, '2024-01-02');
+    assert.equal(packageJson.extras.coverage_end, '2024-01-03');
     const catalogAfterIngest = await request('/api/data/catalog');
     assert.equal(catalogAfterIngest.body.stats.n_datasets, 2);
     const ingestedPreview = await request('/api/data/dataset/binance/binance-btcusdt-1d/resource/btcusdt-1d/preview');

@@ -542,7 +542,8 @@ EvaluationResponse ingest_binance(const std::string& body) {
     catalog["datasets"] = std::move(catalog_entries);
     { std::ofstream output(catalog_path,std::ios::binary); if(!output)throw std::runtime_error("cannot write catalog.json"); output<<catalog.dump(2); }
     return {200,J{{"ok",true},{"dataset_id","binance/binance-"+sym+"-"+ival},
-        {"rows",candles.size()},{"coverage_start",coverage_start},{"coverage_end",coverage_end},
+        {"rows",candles.size()},{"coverage_start",timestamp_text(candles.front().open_time)},
+        {"coverage_end",timestamp_text(candles.back().open_time)},
         {"datapackage",std::filesystem::absolute(directory/"datapackage.json").lexically_normal().string()}}.dump()};
   } catch (const std::exception& ex) {
     return error(502, std::string("Falha na ingestão: ") + ex.what());
