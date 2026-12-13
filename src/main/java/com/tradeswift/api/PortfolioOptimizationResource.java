@@ -24,20 +24,46 @@ public class PortfolioOptimizationResource {
         if (body == null || !body.isObject())
             return Response.status(422).entity(Map.of("detail", "request must be an object")).build();
         try {
+            for (String field : List.of("metric", "direction")) {
+                JsonNode value = body.get(field);
+                if (value != null && !value.isNull() && !value.isTextual())
+                    return Response.status(422).entity(Map.of("detail", field + " must be a string")).build();
+            }
+            for (String field : List.of("seed", "n_assets", "n")) {
+                JsonNode value = body.get(field);
+                if (value != null && (!value.isIntegralNumber() || !value.canConvertToLong()))
+                    return Response.status(422).entity(Map.of("detail", field + " must be an integer")).build();
+            }
             String metric = body.path("metric").asText("sharpe");
-            String direction = body.path("direction").asText(defaultDirection(metric));
+            JsonNode directionNode = body.get("direction");
+            String direction = directionNode == null || directionNode.isNull()
+                    ? defaultDirection(metric) : directionNode.asText();
             long seed = body.path("seed").asLong(7);
             int nAssets = body.path("n_assets").asInt(30), n = body.path("n").asInt(756);
-            if (nAssets < 1 || nAssets > 500 || n < 1 || n > 10000 || (long)nAssets*n > 30_000)
-                throw new IllegalArgumentException("portfolio simulation exceeds limits or has invalid arguments");
+            if (nAssets < 2 || nAssets > 100 || n < 60 || n > 2520)
+                return Response.status(422).entity(Map.of("detail", "n_assets must be between 2 and 100 and n between 60 and 2520")).build();
+            if (seed < 0)
+                return Response.status(400).entity(Map.of("detail", "seed must be non-negative")).build();
+            if (!PortfolioOptimizer.metricIds().contains(metric))
+                return Response.status(400).entity(Map.of("detail", "métrica desconhecida: " + metric)).build();
+            if (!direction.equals("higher") && !direction.equals("lower"))
+                return Response.status(400).entity(Map.of("detail", "sentido inválido: " + direction)).build();
             List<String> algorithms = new ArrayList<>();
             JsonNode requested = body.get("algorithms");
             if (requested == null || requested.isNull() || requested.isEmpty())
                 algorithms.addAll(List.of("equal_weight", "min_variance", "max_sharpe", "slsqp", "differential_evolution", "random_search"));
             else {
-                if (!requested.isArray()) throw new IllegalArgumentException("algorithms must be an array");
-                requested.forEach(a -> { if (!a.isTextual()) throw new IllegalArgumentException("algorithms must contain strings"); algorithms.add(a.asText()); });
+                if (!requested.isArray())
+                    return Response.status(422).entity(Map.of("detail", "algorithms must be an array of strings")).build();
+                for (JsonNode algorithm : requested) {
+                    if (!algorithm.isTextual())
+                        return Response.status(422).entity(Map.of("detail", "algorithms must contain strings")).build();
+                    algorithms.add(algorithm.asText());
+                }
             }
+            List<String> supported = List.of("equal_weight", "min_variance", "max_sharpe", "slsqp", "differential_evolution", "random_search");
+            for (String algorithm : algorithms) if (!supported.contains(algorithm))
+                return Response.status(400).entity(Map.of("detail", "algoritmo(s) desconhecido(s): [" + algorithm + "]")).build();
             var sim = PortfolioAssets.generate(java.math.BigInteger.valueOf(seed), nAssets, n);
             List<Map<String,Object>> results = new ArrayList<>();
             for (String algorithm : algorithms) {

@@ -90,6 +90,14 @@ top-fund dataset and missing-data responses for the other three routes.
 ISO-only date parsing, duplicate-date order and malformed CSV details remain
 known differences.
 
+The simulated portfolio optimization endpoint now applies the Python Pydantic
+dimension bounds (2–100 assets and 60–2,520 observations), treats a null
+direction as the metric default, and distinguishes validation failures (422)
+from optimizer value errors (400). Tests cover the lower-volatility direction,
+negative seeds, unknown metrics/algorithms, and boundary rejection. This only
+aligns the request contract; the optimizer algorithms and generated numerical
+results still differ from Python.
+
 The data catalog routes load the local CKAN catalog and datapackages, preview
 CSV/JSON/NDJSON resources, and fetch and ingest Binance OHLCV through the
 public Spot API. Parquet preview and exact pandas CSV/hash parity remain

@@ -31,13 +31,13 @@ class PortfolioOptimizationResourceTest {
         assertEquals(422, given().contentType("application/json").body("{\"returns\":[]}")
                 .post("/api/experimental/portfolio-opt/optimize").statusCode());
         var simulated = given().contentType("application/json")
-                .body("{\"metric\":\"sharpe\",\"algorithms\":[\"equal_weight\"],\"seed\":7,\"n_assets\":3,\"n\":20}")
+                .body("{\"metric\":\"sharpe\",\"algorithms\":[\"equal_weight\"],\"seed\":7,\"n_assets\":3,\"n\":60}")
                 .post("/api/portfolio-opt/optimize");
         assertEquals(200, simulated.statusCode());
         assertEquals("sharpe", simulated.jsonPath().getString("metric"));
-        assertEquals(20, simulated.jsonPath().getList("dates").size());
+        assertEquals(60, simulated.jsonPath().getList("dates").size());
         assertEquals(1, simulated.jsonPath().getInt("results[0].rank"));
-        assertEquals(20, simulated.jsonPath().getList("results[0].equity").size());
+        assertEquals(60, simulated.jsonPath().getList("results[0].equity").size());
         assertEquals(422, given().contentType("application/json")
                 .body("{\"returns\":[[0.01],[0.02]],\"iterations\":\"bad\"}")
                 .post("/api/experimental/portfolio-opt/optimize").statusCode());
@@ -46,12 +46,29 @@ class PortfolioOptimizationResourceTest {
     @Test
     void simulatedEndpointOffersAllSixAlgorithmsByDefault() {
         var response = given().contentType("application/json")
-                .body("{\"metric\":\"sharpe\",\"seed\":7,\"n_assets\":2,\"n\":10}")
+                .body("{\"metric\":\"sharpe\",\"seed\":7,\"n_assets\":2,\"n\":60}")
                 .post("/api/portfolio-opt/optimize");
         assertEquals(200, response.statusCode());
         assertEquals(6, response.jsonPath().getList("results").size());
         assertEquals("slsqp", response.jsonPath().getString("results[3].id"));
         assertEquals("differential_evolution", response.jsonPath().getString("results[4].id"));
+        assertEquals(422, given().contentType("application/json")
+                .body("{\"metric\":\"sharpe\",\"algorithms\":[\"equal_weight\"],\"n_assets\":2,\"n\":59}")
+                .post("/api/portfolio-opt/optimize").statusCode());
+        assertEquals(400, given().contentType("application/json")
+                .body("{\"metric\":\"invalid\",\"n_assets\":2,\"n\":60}")
+                .post("/api/portfolio-opt/optimize").statusCode());
+        var defaultDirection = given().contentType("application/json")
+                .body("{\"metric\":\"ann_vol\",\"direction\":null,\"algorithms\":[\"equal_weight\"],\"n_assets\":2,\"n\":60}")
+                .post("/api/portfolio-opt/optimize");
+        assertEquals(200, defaultDirection.statusCode());
+        assertEquals("lower", defaultDirection.jsonPath().getString("direction"));
+        assertEquals(400, given().contentType("application/json")
+                .body("{\"metric\":\"sharpe\",\"algorithms\":[\"unknown\"],\"n_assets\":2,\"n\":60}")
+                .post("/api/portfolio-opt/optimize").statusCode());
+        assertEquals(400, given().contentType("application/json")
+                .body("{\"metric\":\"sharpe\",\"seed\":-1,\"algorithms\":[\"equal_weight\"],\"n_assets\":2,\"n\":60}")
+                .post("/api/portfolio-opt/optimize").statusCode());
     }
 
     @Test
