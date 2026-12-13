@@ -20,7 +20,7 @@ class PortfolioOptimizationResourceTest {
                     """)
                 .post("/api/experimental/portfolio-opt/optimize");
         assertEquals(200, response.statusCode());
-        assertEquals(51, response.jsonPath().getInt("n_eval"));
+        assertEquals(50, response.jsonPath().getInt("n_eval"));
         var weights = new ObjectMapper().readTree(response.asString()).path("weights");
         assertEquals(2, weights.size());
         assertTrue(Math.abs(weights.get(0).asDouble() + weights.get(1).asDouble() - 1.0) < 1e-12);
@@ -41,6 +41,17 @@ class PortfolioOptimizationResourceTest {
         assertEquals(422, given().contentType("application/json")
                 .body("{\"returns\":[[0.01],[0.02]],\"iterations\":\"bad\"}")
                 .post("/api/experimental/portfolio-opt/optimize").statusCode());
+    }
+
+    @Test
+    void simulatedEndpointOffersAllSixAlgorithmsByDefault() {
+        var response = given().contentType("application/json")
+                .body("{\"metric\":\"sharpe\",\"seed\":7,\"n_assets\":2,\"n\":10}")
+                .post("/api/portfolio-opt/optimize");
+        assertEquals(200, response.statusCode());
+        assertEquals(6, response.jsonPath().getList("results").size());
+        assertEquals("slsqp", response.jsonPath().getString("results[3].id"));
+        assertEquals("differential_evolution", response.jsonPath().getString("results[4].id"));
     }
 
     @Test

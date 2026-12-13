@@ -4,9 +4,8 @@ import java.util.*;
 
 /**
  * Long-only portfolio optimizer over a row-major daily-return matrix.
- * Supports deterministic baselines and seeded Monte Carlo search. The
- * optimizer deliberately exposes its implemented algorithm set; it does not
- * label heuristic searches as SLSQP or differential evolution.
+ * Supports analytical baselines, seeded Monte Carlo, constrained local search,
+ * and differential evolution over long-only portfolio weights.
  */
 public final class PortfolioOptimizer {
     private PortfolioOptimizer() {}
@@ -25,47 +24,123 @@ public final class PortfolioOptimizer {
         validate(returns, metric, direction, algorithm, iterations);
         int assets = returns[0].length;
         Random random = new Random(seed);
-        double[] best = new double[assets];
-        Arrays.fill(best, 1.0 / assets);
-        Map<String, Double> bestMetrics = metrics(portfolioReturns(returns, best));
-        double bestValue = bestMetrics.get(metric);
-        int evaluations = 1;
-        List<Map<String, Object>> history = new ArrayList<>();
-        history.add(Map.of("n", evaluations, "value", bestValue));
-
+        Tracker tracker = new Tracker(returns, metric, direction);
         if (algorithm.equals("equal_weight")) {
-            return new Result(best, bestMetrics, evaluations, history);
-        }
-        if (algorithm.equals("random_search")) {
-            for (int k = 0; k < iterations; k++) {
-                double[] candidate = dirichletOne(random, assets);
-                Map<String, Double> values = metrics(portfolioReturns(returns, candidate));
-                evaluations++;
-                double value = values.get(metric);
-                if (improves(value, bestValue, direction)) {
-                    best = candidate;
-                    bestMetrics = values;
-                    bestValue = value;
-                    history.add(Map.of("n", evaluations, "value", value));
-                }
-            }
+            double[] weights = new double[assets]; Arrays.fill(weights, 1.0 / assets); tracker.evaluate(weights);
+        } else if (algorithm.equals("random_search")) {
+            for (int k = 0; k < iterations; k++) tracker.evaluate(dirichletOne(random, assets));
+        } else if (algorithm.equals("min_variance") || algorithm.equals("max_sharpe")) {
+            tracker.evaluate(projectSimplex(analyticalWeights(returns, algorithm)));
+        } else if (algorithm.equals("slsqp")) {
+            int maxIterations = 200;
+            for (int restart = 0; restart < 6; restart++) localSearch(tracker, dirichletOne(random, assets), maxIterations);
         } else {
-            double[] candidate = analyticalWeights(returns, algorithm);
-            candidate = projectSimplex(candidate);
-            Map<String, Double> values = metrics(portfolioReturns(returns, candidate));
-            evaluations++;
-            double value = values.get(metric);
-            if (improves(value, bestValue, direction)) {
-                best = candidate;
-                bestMetrics = values;
-                history.add(Map.of("n", evaluations, "value", value));
+            int populationSize = Math.max(5, 15 * assets);
+            int generations = 80;
+            double[][] population = new double[populationSize][assets];
+            double[] fitness = new double[populationSize];
+            for (int p = 0; p < populationSize; p++) {
+                for (int j = 0; j < assets; j++) population[p][j] = -4 + 8 * random.nextDouble();
+                fitness[p] = tracker.evaluate(softmax(population[p]));
             }
+            for (int generation = 0; generation < generations; generation++) {
+                double[][] nextPopulation = new double[populationSize][];
+                for (int p = 0; p < populationSize; p++) nextPopulation[p] = population[p].clone();
+                double[] nextFitness = fitness.clone();
+                for (int p = 0; p < populationSize; p++) {
+                    int a, b, c;
+                    do { a = random.nextInt(populationSize); } while (a == p);
+                    do { b = random.nextInt(populationSize); } while (b == p || b == a);
+                    do { c = random.nextInt(populationSize); } while (c == p || c == a || c == b);
+                    int forced = random.nextInt(assets); double[] trial = population[p].clone();
+                    for (int j = 0; j < assets; j++) if (j == forced || random.nextDouble() < .7)
+                        trial[j] = Math.max(-4, Math.min(4, population[a][j] + .8 * (population[b][j] - population[c][j])));
+                    double value = tracker.evaluate(softmax(trial));
+                    if (value < fitness[p]) { nextPopulation[p] = trial; nextFitness[p] = value; }
+                }
+                population = nextPopulation; fitness = nextFitness;
+            }
+            int bestIndex = 0; for (int i = 1; i < populationSize; i++) if (fitness[i] < fitness[bestIndex]) bestIndex = i;
+            localSearch(tracker, softmax(population[bestIndex]), Math.min(20, iterations));
         }
-        return new Result(best.clone(), Map.copyOf(bestMetrics), evaluations, List.copyOf(history));
+        return tracker.result(assets);
     }
 
-    private static boolean improves(double value, double best, String direction) {
-        return Double.isFinite(value) && (direction.equals("higher") ? value > best : value < best);
+    private static final class Tracker {
+        final double[][] returns; final String metric, direction;
+        double bestValue; boolean hasBest; double[] bestWeights; Map<String, Double> bestMetrics;
+        int evaluations; final List<Map<String, Object>> history = new ArrayList<>();
+        Tracker(double[][] returns, String metric, String direction) { this.returns = returns; this.metric = metric; this.direction = direction; }
+        double evaluate(double[] weights) {
+            Map<String, Double> values = metrics(portfolioReturns(returns, weights)); evaluations++;
+            double value = values.get(metric);
+            if (!hasBest || (direction.equals("higher") ? value > bestValue : value < bestValue)) {
+                hasBest = true; bestValue = value; bestWeights = weights.clone(); bestMetrics = values;
+                Map<String,Object> point = new LinkedHashMap<>(); point.put("n", evaluations); point.put("value", value); history.add(point);
+            }
+            return direction.equals("higher") ? -value : value;
+        }
+        Result result(int assets) {
+            if (!hasBest) { double[] fallback = new double[assets]; Arrays.fill(fallback, 1.0 / assets); evaluate(fallback); }
+            return new Result(bestWeights.clone(), Map.copyOf(bestMetrics), evaluations, List.copyOf(history));
+        }
+    }
+
+    private static void localSearch(Tracker tracker, double[] initial, int maxIterations) {
+        double[] weights = normalizeClip(initial); double value = tracker.evaluate(weights);
+        int n = weights.length; double[][] hessian = new double[n][n];
+        for (int i = 0; i < n; i++) hessian[i][i] = 1;
+        for (int iteration = 0; iteration < maxIterations; iteration++) {
+            double[] gradient = new double[n];
+            for (int j = 0; j < n; j++) {
+                double[] shifted = weights.clone(); shifted[j] += 1e-6;
+                gradient[j] = (tracker.evaluate(projectSimplex(shifted)) - value) / 1e-6;
+            }
+            double[] inverseGradient, inverseOnes;
+            try { inverseGradient = solveSystem(hessian, gradient); inverseOnes = solveSystem(hessian, ones(n)); }
+            catch (IllegalArgumentException singular) { break; }
+            double numerator = 0, denominator = 0;
+            for (int i = 0; i < n; i++) { numerator += inverseGradient[i]; denominator += inverseOnes[i]; }
+            if (Math.abs(denominator) < 1e-14) break;
+            double multiplier = -numerator / denominator; double[] direction = new double[n]; double norm = 0;
+            for (int i = 0; i < n; i++) { direction[i] = -inverseGradient[i] - multiplier * inverseOnes[i]; norm = Math.max(norm, Math.abs(direction[i])); }
+            if (norm < 1e-10) break;
+            boolean accepted = false; double step = 1; double[] next = null; double nextValue = value;
+            for (int backtrack = 0; backtrack < 32; backtrack++, step *= .5) {
+                double[] trial = new double[n]; for (int j = 0; j < n; j++) trial[j] = weights[j] + step * direction[j];
+                trial = projectSimplex(trial); double candidate = tracker.evaluate(trial);
+                if (candidate < value - 1e-12) { next = trial; nextValue = candidate; accepted = true; break; }
+            }
+            if (!accepted) break;
+            double[] nextGradient = new double[n];
+            for (int j = 0; j < n; j++) { double[] shifted = next.clone(); shifted[j] += 1e-6; nextGradient[j] = (tracker.evaluate(projectSimplex(shifted)) - nextValue) / 1e-6; }
+            double[] s = new double[n], y = new double[n], bs = new double[n]; double sy = 0, sbs = 0;
+            for (int i = 0; i < n; i++) { s[i] = next[i] - weights[i]; y[i] = nextGradient[i] - gradient[i]; for (int j = 0; j < n; j++) bs[i] += hessian[i][j] * s[j]; sy += s[i] * y[i]; sbs += s[i] * bs[i]; }
+            if (sy > 1e-12 && sbs > 1e-12) for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) hessian[i][j] += y[i] * y[j] / sy - bs[i] * bs[j] / sbs;
+            weights = next; value = nextValue;
+        }
+    }
+
+    private static double[] ones(int n) { double[] values = new double[n]; Arrays.fill(values, 1); return values; }
+    private static double[] solveSystem(double[][] matrix, double[] rhs) {
+        int n = rhs.length; double[][] augmented = new double[n][n + 1];
+        for (int i = 0; i < n; i++) { System.arraycopy(matrix[i], 0, augmented[i], 0, n); augmented[i][n] = rhs[i]; }
+        return solve(augmented);
+    }
+
+    private static double[] normalizeClip(double[] values) {
+        double[] weights = values.clone(); double sum = 0;
+        for (int i = 0; i < weights.length; i++) { weights[i] = Math.max(0, weights[i]); sum += weights[i]; }
+        if (!(sum > 0)) { Arrays.fill(weights, 1.0 / weights.length); return weights; }
+        for (int i = 0; i < weights.length; i++) weights[i] /= sum;
+        return weights;
+    }
+
+    private static double[] softmax(double[] logits) {
+        double max = Arrays.stream(logits).max().orElse(0); double[] weights = new double[logits.length]; double sum = 0;
+        for (int i = 0; i < logits.length; i++) { weights[i] = Math.exp(logits[i] - max); sum += weights[i]; }
+        for (int i = 0; i < weights.length; i++) weights[i] /= sum;
+        return weights;
     }
 
     private static double[] analyticalWeights(double[][] r, String algorithm) {
@@ -241,7 +316,7 @@ public final class PortfolioOptimizer {
         }
         if (!METRICS.contains(metric)) throw new IllegalArgumentException("unknown metric: " + metric);
         if (!Set.of("higher", "lower").contains(direction)) throw new IllegalArgumentException("invalid direction");
-        if (!Set.of("equal_weight", "random_search", "min_variance", "max_sharpe").contains(algorithm))
+        if (!Set.of("equal_weight", "random_search", "min_variance", "max_sharpe", "slsqp", "differential_evolution").contains(algorithm))
             throw new IllegalArgumentException("unsupported algorithm: " + algorithm);
         if (iterations < 0 || iterations > 1_000_000) throw new IllegalArgumentException("invalid iteration count");
     }

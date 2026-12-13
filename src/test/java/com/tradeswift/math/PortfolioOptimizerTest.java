@@ -1,6 +1,8 @@
 package com.tradeswift.math;
 
 import static org.junit.jupiter.api.Assertions.*;
+import java.util.Arrays;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class PortfolioOptimizerTest {
@@ -21,7 +23,7 @@ class PortfolioOptimizerTest {
         var a = PortfolioOptimizer.optimize(r, "ann_return", "higher", "random_search", 42, 50);
         var b = PortfolioOptimizer.optimize(r, "ann_return", "higher", "random_search", 42, 50);
         assertArrayEquals(a.weights(), b.weights(), 0);
-        assertEquals(51, a.evaluations());
+        assertEquals(50, a.evaluations());
         assertTrue(java.util.Arrays.stream(a.weights()).allMatch(x -> x >= 0));
         assertEquals(1, java.util.Arrays.stream(a.weights()).sum(), 1e-12);
     }
@@ -38,7 +40,17 @@ class PortfolioOptimizerTest {
     }
     @Test void rejectsMalformedMatricesAndUnknownAlgorithms() {
         assertThrows(IllegalArgumentException.class, () -> PortfolioOptimizer.optimize(new double[][]{{.1}, {.2,.3}}, "sharpe", "higher", "equal_weight", 1, 10));
-        assertThrows(IllegalArgumentException.class, () -> PortfolioOptimizer.optimize(new double[][]{{.1}}, "sharpe", "higher", "slsqp", 1, 10));
+        assertThrows(IllegalArgumentException.class, () -> PortfolioOptimizer.optimize(new double[][]{{.1}}, "sharpe", "higher", "unknown", 1, 10));
+    }
+    @Test void supportsLocalAndPopulationOptimizers() {
+        double[][] returns = {{.01,.02},{-.01,.01},{.02,-.01},{0,.03}};
+        for (String algorithm : List.of("slsqp", "differential_evolution")) {
+            var result = PortfolioOptimizer.optimize(returns, "ann_return", "higher", algorithm, 42, 50);
+            assertTrue(result.evaluations() > 1);
+            assertEquals(1.0, Arrays.stream(result.weights()).sum(), 1e-10);
+            assertTrue(Arrays.stream(result.weights()).allMatch(w -> w >= 0));
+            assertEquals(result.evaluations(), PortfolioOptimizer.optimize(returns, "ann_return", "higher", algorithm, 42, 50).evaluations());
+        }
     }
     @Test void solvesLongOnlyRiskBudgets() {
         double[] weights = PortfolioOptimizer.calculateRiskBudgetWeights(new double[][]{{1, 0}, {0, 4}}, new double[]{.5, .5});

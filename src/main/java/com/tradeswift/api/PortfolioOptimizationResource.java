@@ -33,7 +33,7 @@ public class PortfolioOptimizationResource {
             List<String> algorithms = new ArrayList<>();
             JsonNode requested = body.get("algorithms");
             if (requested == null || requested.isNull() || requested.isEmpty())
-                algorithms.addAll(List.of("equal_weight", "min_variance", "max_sharpe", "random_search"));
+                algorithms.addAll(List.of("equal_weight", "min_variance", "max_sharpe", "slsqp", "differential_evolution", "random_search"));
             else {
                 if (!requested.isArray()) throw new IllegalArgumentException("algorithms must be an array");
                 requested.forEach(a -> { if (!a.isTextual()) throw new IllegalArgumentException("algorithms must contain strings"); algorithms.add(a.asText()); });
@@ -66,7 +66,7 @@ public class PortfolioOptimizationResource {
     }
     private static String defaultDirection(String m) { return SetHolder.LOWER.contains(m)?"lower":"higher"; }
     private static String metricLabel(String m) { return Map.ofEntries(Map.entry("sharpe","Sharpe"),Map.entry("sortino","Sortino"),Map.entry("calmar","Calmar"),Map.entry("ann_return","Retorno a.a."),Map.entry("total_return","Retorno total"),Map.entry("hit_ratio","Hit ratio"),Map.entry("ann_vol","Vol a.a."),Map.entry("max_drawdown","Max Drawdown"),Map.entry("mdd_vol","MoV (DD/vol)"),Map.entry("var","VaR 95%"),Map.entry("cvar","CVaR 95%"),Map.entry("worst","Pior retorno")).get(m); }
-    private static String algorithmLabel(String m) { return Map.of("equal_weight","Pesos iguais (1/N, baseline)","min_variance","Mín. Variância (analítico)","max_sharpe","Máx. Sharpe / tangência (analítico)","random_search","Busca aleatória (Monte Carlo)").getOrDefault(m,m); }
+    private static String algorithmLabel(String m) { return Map.of("equal_weight","Pesos iguais (1/N, baseline)","min_variance","Mín. Variância (analítico)","max_sharpe","Máx. Sharpe / tangência (analítico)","random_search","Busca aleatória (Monte Carlo)","slsqp","SLSQP (SQP, gradiente + restrição)","differential_evolution","Evolução Diferencial (global)").getOrDefault(m,m); }
     private static final class SetHolder { static final java.util.Set<String> LOWER=java.util.Set.of("ann_vol","mdd_vol"); }
     @POST
     public Response optimize(JsonNode body) {
