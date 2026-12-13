@@ -51,7 +51,7 @@ assert_response() {
 assert_response GET /api/health 200 '{"status":"ok"}'
 assert_response GET "/api/health?probe=1" 200 '{"status":"ok"}'
 assert_response GET /api/defaults 200 \
-  '{"market":{"spot":5.4,"rd":0.105,"rf":0.05,"seed":42,"noise_bps":15.0},"tenors":["1W","2W","1M","2M","3M","6M","9M","1Y","15M","18M","2Y","3Y","4Y","5Y","7Y","10Y","15Y","20Y"]}'
+  '{"market":{"spot":5.4,"rd":0.105,"rf":0.05,"seed":42,"noise_bps":15.0},"tenors":["1W","2W","1M","2M","3M","6M","9M","1Y"]}'
 assert_response GET /api/price 404 '{"detail":"Not Found"}'
 assert_response POST /api/health 405 '{"detail":"Method Not Allowed"}'
 

@@ -90,7 +90,10 @@ void validate_slice(const std::vector<double>& x,const std::vector<double>& iv,d
 SviFit fit_svi_slice(const std::vector<double>& k,const std::vector<double>& iv,double time){
   validate_slice(k,iv,time);std::vector<double>w(k.size());for(std::size_t i=0;i<k.size();++i)w[i]=iv[i]*iv[i]*time;
   std::vector<double>x0={std::max(interpolate(k,w,0)*.5,1e-4),.1,-.3,0,.1};
-  auto x=bounded_least_squares([&](const std::vector<double>&v){SviParams p{v[0],v[1],v[2],v[3],v[4]};std::vector<double>e(k.size());for(std::size_t i=0;i<k.size();++i)e[i]=svi_total_variance(k[i],p)-w[i];return e;},x0,{-1,1e-6,-.999,-1,1e-4},{1,5,.999,1,2});
+  const Residual residual=[&](const std::vector<double>&v){SviParams p{v[0],v[1],v[2],v[3],v[4]};std::vector<double>e(k.size());for(std::size_t i=0;i<k.size();++i)e[i]=svi_total_variance(k[i],p)-w[i];return e;};
+  const std::vector<std::vector<double>> starts{x0,{x0[0],3,.99,.5,.1},{x0[0],4,.99,.7,.1}};
+  std::vector<double>x;double best_cost=std::numeric_limits<double>::infinity();
+  for(const auto&start:starts){auto candidate=bounded_least_squares(residual,start,{-1,1e-6,-.999,-1,1e-4},{1,5,.999,1,2});const double cost=squared_norm(residual(candidate));if(cost<best_cost){x=std::move(candidate);best_cost=cost;}}
   SviParams p{x[0],x[1],x[2],x[3],x[4]};double error=0;for(std::size_t i=0;i<k.size();++i){double d=svi_implied_vol(k[i],time,p)-iv[i];error+=d*d;}return {p,std::sqrt(error/k.size())};
 }
 

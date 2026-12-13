@@ -1,6 +1,9 @@
 #pragma once
 
 #include <functional>
+#include <cstdint>
+#include <string>
+#include <utility>
 #include <vector>
 
 namespace tradeswift {
@@ -22,6 +25,9 @@ class LocalVolSurface {
   Decomposition decompose(double k, double time) const;
   double local_vol(double k, double time) const;
   double local_vol_from_spot(double spot, double time) const;
+  std::pair<double,double> monte_carlo_price(double strike, double time, const std::string& option,
+                                              int paths = 40000, int steps = 60,
+                                              std::uint64_t seed = 7) const;
 
  private:
   std::vector<Slice> slices_;

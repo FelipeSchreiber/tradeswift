@@ -24,5 +24,6 @@ struct MarketPoint {
 };
 
 std::vector<MarketPoint> simulate_market_surface(const MarketParameters& parameters);
+std::vector<MarketPoint> simulate_options_surface(const MarketParameters& parameters);
 
 }  // namespace tradeswift

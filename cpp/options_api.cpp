@@ -1,0 +1,71 @@
+#include "options_api.hpp"
+#include "black_scholes.hpp"
+#include "local_vol_surface.hpp"
+#include "market_surface.hpp"
+#include "volatility_models.hpp"
+#include "../third_party/nlohmann/json.hpp"
+#include <algorithm>
+#include <cmath>
+#include <map>
+#include <stdexcept>
+
+namespace tradeswift {
+namespace {
+using Json=nlohmann::ordered_json;
+MarketParameters market(const Json& input) {
+  MarketParameters p;
+  if(!input.is_object())throw std::invalid_argument("request must be an object");
+  auto read=[&](const char* key,double& value){if(input.contains(key)) {if(!input[key].is_number())throw std::invalid_argument(std::string(key)+" must be numeric");value=input[key].get<double>();}};
+  read("spot",p.spot);read("rd",p.domestic_rate);read("rf",p.foreign_rate);read("noise_bps",p.noise_bps);
+  if(input.contains("seed")) {
+    if(input["seed"].is_number_unsigned()) p.seed=input["seed"].get<std::uint64_t>();
+    else if(input["seed"].is_number_integer()) {const auto seed=input["seed"].get<std::int64_t>();if(seed<0)throw std::invalid_argument("seed must be non-negative");p.seed=static_cast<std::uint64_t>(seed);}
+    else throw std::invalid_argument("seed must be an integer");
+  }
+  return p;
+}
+std::vector<MarketPoint> points(const MarketParameters& p){return simulate_options_surface(p);}
+std::vector<std::string> tenors(const std::vector<MarketPoint>& pts){std::vector<std::string> names;for(const auto& p:pts)if(names.empty()||names.back()!=p.tenor)names.push_back(p.tenor);return names;}
+std::vector<MarketPoint> slice(const std::vector<MarketPoint>& pts,const std::string& tenor){std::vector<MarketPoint> result;for(const auto&p:pts)if(p.tenor==tenor)result.push_back(p);return result;}
+std::map<std::string,volatility_models::SviParams> fit(const std::vector<MarketPoint>& pts){std::vector<volatility_models::SurfacePoint> v;for(const auto&p:pts)v.push_back({p.tenor,p.time,p.log_moneyness,p.implied_volatility});return volatility_models::fit_svi_surface(std::move(v));}
+LocalVolSurface local_surface(const MarketParameters& p,const std::vector<MarketPoint>& pts){auto fitted=fit(pts);std::map<std::string,double> times;for(const auto&point:pts)times[point.tenor]=point.time;std::vector<LocalVolSurface::Slice>slices;for(const auto&[name,param]:fitted)slices.push_back({times.at(name),[param](double k){return volatility_models::svi_total_variance(k,param);}});return LocalVolSurface(std::move(slices),p.spot,p.domestic_rate,p.foreign_rate);}
+Json fail(const std::exception& e){return {{"detail",e.what()}};}
+std::vector<double> linspace(double lo,double hi,int n){std::vector<double> v(static_cast<std::size_t>(n));for(int i=0;i<n;++i)v[static_cast<std::size_t>(i)]=i==n-1?hi:lo+(hi-lo)*i/(n-1);return v;}
+}
+
+EvaluationResponse interpolation_response(const std::string& body) {
+  try {
+    const Json root=Json::parse(body);const Json input=root.value("market",Json::object());
+    const auto p=market(input);const auto pts=points(p);const auto names=tenors(pts);
+    std::string tenor=root.value("tenor",std::string("3M"));if(std::find(names.begin(),names.end(),tenor)==names.end())tenor=names[names.size()/2];
+    const auto g=slice(pts,tenor);std::vector<double> k,iv,strikes;for(const auto&x:g){k.push_back(x.log_moneyness);iv.push_back(x.implied_volatility);strikes.push_back(x.strike);}
+    double beta=root.value("beta",.5);auto sf=volatility_models::fit_svi_slice(k,iv,g.front().time);auto bf=volatility_models::fit_sabr_slice(g.front().forward,strikes,iv,g.front().time,beta);
+    auto fine=linspace(k.front()-.02,k.back()+.02,160);Json market_json=Json::array(),sc=Json::array(),bc=Json::array();
+    for(std::size_t i=0;i<k.size();++i)market_json.push_back({{"k",k[i]},{"iv",iv[i]}});
+    for(double x:fine){sc.push_back({{"k",x},{"iv",volatility_models::svi_implied_vol(x,g.front().time,sf.params)}});bc.push_back({{"k",x},{"iv",volatility_models::sabr_vol(g.front().forward,g.front().forward*std::exp(x),g.front().time,bf.params)}});}
+    auto all=fit(pts);auto kg=linspace(-.25,.25,50);Json z=Json::array(),ts=Json::array();for(const auto&name:names){const auto group=slice(pts,name);ts.push_back(group.front().time);Json row=Json::array();for(double x:kg)row.push_back(volatility_models::svi_implied_vol(x,group.front().time,all.at(name)));z.push_back(std::move(row));}
+    Json svi={{"params",{{"a",sf.params.a},{"b",sf.params.b},{"rho",sf.params.rho},{"m",sf.params.m},{"sigma",sf.params.sigma}}},{"rmse",sf.rmse},{"curve",sc}};
+    Json sabr={{"params",{{"alpha",bf.params.alpha},{"beta",bf.params.beta},{"rho",bf.params.rho},{"nu",bf.params.nu}}},{"rmse",bf.rmse},{"curve",bc}};
+    return {200,Json({{"tenor",tenor},{"T",g.front().time},{"F",g.front().forward},{"market",market_json},{"svi",svi},{"sabr",sabr},{"surface",{{"ks",kg},{"Ts",ts},{"z",z}}},{"tenors",names}}).dump()};
+  }catch(const std::exception&e){return {422,fail(e).dump()};}
+}
+
+EvaluationResponse local_vol_surface_response(const std::string& body) {
+  try {
+    const auto p=market(Json::parse(body));const auto pts=points(p);const auto lv=local_surface(p,pts);auto ks=linspace(-.22,.22,45),ts=linspace(pts.front().time,pts.back().time,35);Json local=Json::array(),implied=Json::array();
+    for(double t:ts){Json lr=Json::array(),ir=Json::array();for(double k:ks){lr.push_back(lv.local_vol(k,t));ir.push_back(lv.implied_vol(k,t));}local.push_back(std::move(lr));implied.push_back(std::move(ir));}
+    return {200,Json({{"ks",ks},{"Ts",ts},{"local",local},{"implied",implied}}).dump()};
+  }catch(const std::exception&e){return {422,fail(e).dump()};}
+}
+
+EvaluationResponse local_vol_price_response(const std::string& body) {
+  try {
+    const Json root=Json::parse(body);const auto p=market(root.value("market",Json::object()));const auto pts=points(p);const auto lv=local_surface(p,pts);
+    const double t=root.value("T",.5),strike=root.value("K",5.4);const std::string option=root.value("option",std::string("call"));const int paths=root.value("n_paths",40000);
+    if(!(t>0)||!(strike>0)||paths<2)throw std::invalid_argument("time and strike must be positive and n_paths at least two");
+    const double f=black_scholes::forward(p.spot,p.domestic_rate,p.foreign_rate,t),k=std::log(strike/f),iv=lv.implied_vol(k,t);
+    const double bs=black_scholes::gk_price(p.spot,strike,t,p.domestic_rate,p.foreign_rate,iv,option);const auto mc=lv.monte_carlo_price(strike,t,option,paths,60,7);
+    return {200,Json({{"price",mc.first},{"stderr",mc.second},{"bs",bs},{"iv",iv},{"F",f},{"k",k},{"local_vol",lv.local_vol(k,t)},{"diff",mc.first-bs}}).dump()};
+  }catch(const std::exception&e){return {422,fail(e).dump()};}
+}
+}

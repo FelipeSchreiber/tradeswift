@@ -1,5 +1,6 @@
 #include "local_vol_surface.hpp"
 #include "black_scholes.hpp"
+#include "numpy_random.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -63,6 +64,34 @@ double LocalVolSurface::local_vol_from_spot(double spot, double time) const {
   const double effective_time = std::max(time, 1e-6);
   const double forward = black_scholes::forward(spot_, domestic_rate_, foreign_rate_, effective_time);
   return local_vol(std::log(spot / forward), effective_time);
+}
+
+std::pair<double,double> LocalVolSurface::monte_carlo_price(double strike, double time,
+    const std::string& option, int paths, int steps, std::uint64_t seed) const {
+  if (!(time > 0) || paths < 2 || steps < 1)
+    throw std::invalid_argument("time must be positive, paths at least two, and steps positive");
+  NumpyRandom random(seed);
+  const double dt=time/steps, sqrt_dt=std::sqrt(dt), drift=(domestic_rate_-foreign_rate_)*dt;
+  std::vector<double> log_spot(static_cast<std::size_t>(paths),std::log(spot_));
+  std::vector<double> normals(static_cast<std::size_t>(paths));
+  for(int step=0;step<steps;++step) {
+    const double t=step*dt;
+    for(double& z:normals) z=random.normal();
+    for(int i=0;i<paths;++i) {
+      const auto index=static_cast<std::size_t>(i);
+      const double value=std::exp(log_spot[index]);
+      const double sigma=std::clamp(local_vol_from_spot(value,t+dt/2),1e-3,5.0);
+      log_spot[index]+=drift-.5*sigma*sigma*dt+sigma*sqrt_dt*normals[index];
+    }
+  }
+  double mean=0,m2=0;const double discount=std::exp(-domestic_rate_*time);
+  for(int i=0;i<paths;++i) {
+    const double terminal=std::exp(log_spot[static_cast<std::size_t>(i)]);
+    const double payoff=option=="call"?std::max(terminal-strike,0.0):std::max(strike-terminal,0.0);
+    const double value=payoff*discount,delta=value-mean;
+    mean+=delta/(i+1);m2+=delta*(value-mean);
+  }
+  return {mean,std::sqrt(m2/(paths-1)/paths)};
 }
 
 }  // namespace tradeswift

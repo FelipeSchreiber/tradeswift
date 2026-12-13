@@ -42,4 +42,10 @@ std::vector<MarketPoint> simulate_market_surface(const MarketParameters& paramet
   return points;
 }
 
+std::vector<MarketPoint> simulate_options_surface(const MarketParameters& parameters) {
+  auto result=simulate_market_surface(parameters);
+  result.resize(8*9);
+  return result;
+}
+
 }  // namespace tradeswift

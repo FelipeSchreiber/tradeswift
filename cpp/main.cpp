@@ -25,6 +25,7 @@
 #include "cvm_funds.hpp"
 #include "hedge_funds.hpp"
 #include "surface_api.hpp"
+#include "options_api.hpp"
 #include "portfolio_api.hpp"
 #include "strategy_simulation.hpp"
 
@@ -35,7 +36,7 @@ using Header = std::pair<std::string, std::string>;
 
 constexpr std::string_view kHealth = R"({"status":"ok"})";
 constexpr std::string_view kDefaults =
-    R"({"market":{"spot":5.4,"rd":0.105,"rf":0.05,"seed":42,"noise_bps":15.0},"tenors":["1W","2W","1M","2M","3M","6M","9M","1Y","15M","18M","2Y","3Y","4Y","5Y","7Y","10Y","15Y","20Y"]})";
+    R"({"market":{"spot":5.4,"rd":0.105,"rf":0.05,"seed":42,"noise_bps":15.0},"tenors":["1W","2W","1M","2M","3M","6M","9M","1Y"]})";
 constexpr std::string_view kStrategySchema =
     R"json({"$defs":{"ReturnPoint":{"additionalProperties":false,"description":"Um ponto da série: data e retorno simples do dia.","properties":{"date":{"description":"Data do retorno (ISO YYYY-MM-DD).","format":"date","title":"Date","type":"string"},"return":{"description":"Retorno simples do dia (0.01 = +1%).","title":"Return","type":"number"}},"required":["date","return"],"title":"ReturnPoint","type":"object"}},"additionalProperties":false,"description":"Objeto-estratégia padronizado — única porta de entrada da avaliação.","properties":{"id":{"description":"Identificador único (ex.: 'gbm', 'cvm:<cnpj>').","title":"Id","type":"string"},"name":{"description":"Nome exibido nos relatórios.","title":"Name","type":"string"},"model":{"description":"Origem ou modelo gerador dos retornos.","title":"Model","type":"string"},"description":{"default":"","description":"Descrição livre da estratégia.","title":"Description","type":"string"},"params":{"additionalProperties":{"type":"number"},"description":"Parâmetros numéricos do modelo (pode ser vazio).","title":"Params","type":"object"},"returns":{"description":"Série de retornos diários em ordem cronológica.","items":{"$ref":"#/$defs/ReturnPoint"},"minItems":2,"title":"Returns","type":"array"}},"required":["id","name","model","returns"],"title":"StrategyObject","type":"object"})json";
 constexpr std::string_view kNotFound = R"({"detail":"Not Found"})";
@@ -475,6 +476,8 @@ Response route_request(const Request& request, unsigned short port) {
   Response response;
   if (path == "/api/health/" || path == "/api/defaults/" ||
       path == "/api/evaluation/evaluate/" || path == "/api/surface/" ||
+      path == "/api/interpolation/" || path == "/api/localvol/surface/" ||
+      path == "/api/localvol/price/" ||
       path == "/api/observed-vol/" || path == "/api/evaluation/schema/" ||
       path == "/api/evaluation/strategies/" ||
       path == "/api/evaluation/cvm-funds/" ||
@@ -533,6 +536,15 @@ Response route_request(const Request& request, unsigned short port) {
   } else if (request.method == "POST" && path == "/api/portfolio-opt/optimize") {
     const auto result = tradeswift::portfolio_run_response(request.body);
     response = {result.status, result.status == 200 ? "OK" : result.status == 422 ? "Unprocessable Entity" : "Internal Server Error", result.body, "application/json", {}};
+  } else if (request.method == "POST" && path == "/api/interpolation") {
+    const auto result=tradeswift::interpolation_response(request.body);
+    response={result.status,result.status==200?"OK":"Unprocessable Entity",result.body,"application/json",{}};
+  } else if (request.method == "POST" && path == "/api/localvol/surface") {
+    const auto result=tradeswift::local_vol_surface_response(request.body);
+    response={result.status,result.status==200?"OK":"Unprocessable Entity",result.body,"application/json",{}};
+  } else if (request.method == "POST" && path == "/api/localvol/price") {
+    const auto result=tradeswift::local_vol_price_response(request.body);
+    response={result.status,result.status==200?"OK":"Unprocessable Entity",result.body,"application/json",{}};
   } else if (request.method == "POST" &&
              (path == "/api/evaluation/evaluate" || path == "/api/surface" ||
               path == "/api/observed-vol")) {
@@ -545,7 +557,9 @@ Response route_request(const Request& request, unsigned short port) {
         result.status == 422 ? "Unprocessable Entity" : "Internal Server Error",
         result.body, result.status == 500 ? "text/plain; charset=utf-8" : "application/json", {}};
   } else if (path == "/api/evaluation/evaluate" || path == "/api/surface" ||
-             path == "/api/observed-vol" || path == "/api/experimental/portfolio-opt/optimize") {
+             path == "/api/observed-vol" || path == "/api/interpolation" ||
+             path == "/api/localvol/surface" || path == "/api/localvol/price" ||
+             path == "/api/experimental/portfolio-opt/optimize") {
     response = json_response(405, "Method Not Allowed", kMethodNotAllowed);
     response.headers.emplace_back("Allow", "POST");
   } else if (path == "/api/health" || path == "/api/defaults" ||

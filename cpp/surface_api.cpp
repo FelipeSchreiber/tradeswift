@@ -88,7 +88,7 @@ double rounded(double value, double factor) {
 }
 
 Json build_response(const MarketParameters& p) {
-  const auto points = simulate_market_surface(p);
+  const auto points = simulate_options_surface(p);
   Json result;
   result["params"] = {{"spot", p.spot}, {"rd", p.domestic_rate}, {"rf", p.foreign_rate},
                       {"seed", p.seed}, {"noise_bps", p.noise_bps}};
