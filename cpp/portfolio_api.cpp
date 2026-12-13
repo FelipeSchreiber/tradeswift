@@ -232,6 +232,7 @@ EvaluationResponse portfolio_run_response(std::string_view body) {
     for (std::size_t i=0;i<days;++i) for (std::size_t j=0;j<count;++j) returns[i][j]=generated["R"][i][j].get<double>();
     J results=J::array();
     const std::map<std::string,std::string> labels={{"equal_weight","Pesos iguais (1/N, baseline)"},{"min_variance","Mín. Variância (analítico)"},{"max_sharpe","Máx. Sharpe / tangência (analítico)"},{"random_search","Busca aleatória (Monte Carlo)"}};
+    const std::map<std::string,std::string> metric_labels={{"sharpe","Sharpe"},{"sortino","Sortino"},{"calmar","Calmar"},{"ann_return","Retorno a.a."},{"total_return","Retorno total"},{"hit_ratio","Hit ratio"},{"ann_vol","Vol a.a."},{"max_drawdown","Max Drawdown"},{"mdd_vol","MoV (DD/vol)"},{"var","VaR 95%"},{"cvar","CVaR 95%"},{"worst","Pior retorno"}};
     for(const auto& algorithm:algorithms) {
       const auto started=std::chrono::steady_clock::now();
       const auto result=optimize_portfolio(returns,metric,direction,algorithm,seed+101,4000);
@@ -249,7 +250,7 @@ EvaluationResponse portfolio_run_response(std::string_view body) {
     std::stable_sort(order.begin(),order.end(),[&](std::size_t a,std::size_t b){return direction=="lower"?results[a]["objective"].get<double>()<results[b]["objective"].get<double>():results[a]["objective"].get<double>()>results[b]["objective"].get<double>();});
     for(std::size_t rank=0;rank<order.size();++rank)results[order[rank]]["rank"]=rank+1;
     generated.erase("R");
-    return {200,J({{"metric",metric},{"metric_label",metric},{"direction",direction},{"dates",generated["dates"]},{"assets",generated["assets"]},{"n_assets",count},{"n_days",days},{"results",results}}).dump()};
+    return {200,J({{"metric",metric},{"metric_label",metric_labels.at(metric)},{"direction",direction},{"dates",generated["dates"]},{"assets",generated["assets"]},{"n_assets",count},{"n_days",days},{"results",results}}).dump()};
   } catch (const nlohmann::json::exception&) { return {422,R"({"detail":"invalid JSON or field type"})"}; }
     catch (const std::invalid_argument& error) { return {422,J({{"detail",error.what()}}).dump()}; }
     catch (const std::exception& error) { std::cerr<<"portfolio run failed: "<<error.what()<<'\n'; return {500,"Internal Server Error"}; }
