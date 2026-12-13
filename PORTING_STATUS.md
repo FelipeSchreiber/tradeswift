@@ -22,7 +22,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 | `src/cvm_funds.py` and `api/routers/hedge_funds.py` | CVM routes, AUM, fund table and four performance routes | CVM routes, AUM, fund table and four performance routes | CSV/date edge cases, pandas ordering and rounding parity |
 | `data/collectors/cvm/*` | Not ported | Not ported | CVM ingestion, schemas, retry/cache, data validation |
 | `data/processors/cvm_balancos/*` | Shared description, period, scale, refiling and account-classification utilities ported | Shared description, period, scale, refiling and account-classification utilities ported | Balance-sheet and income-statement series builders and CSV ingestion remain |
-| `data/processors/funds/*` | TP_FUNDO gap correction, feeder/master roles, monthly category resolution and feeder/FoF AUM splits ported | TP_FUNDO gap correction, feeder/master roles, monthly category resolution and feeder/FoF AUM splits ported | CDA/file ingestion and remaining AUM/category workflows |
+| `data/processors/funds/*` | TP_FUNDO correction, feeder/master roles, monthly category resolution, feeder/FoF AUM splits and AUM-weighted fund indices ported | TP_FUNDO correction, feeder/master roles, monthly category resolution, feeder/FoF AUM splits and AUM-weighted fund indices ported | CDA/file ingestion and remaining fund performance/category workflows |
 | `data/collectors/market/*`, `data/collectors/macro/*` | Not ported | Not ported | Market/macro ingestion interfaces and fixtures |
 | `etl/*` | Threshold signal, daily close-return, policy-signal split, first-difference and daily OHLC transforms ported | Threshold signal, daily close-return, policy-signal split, first-difference and daily OHLC transforms ported | Remaining file wrappers, ETL stages, schemas, idempotency and error handling |
 | `strategies/indicators/*` | Nine technical-indicator cores, trend strength, carry ratio, rolling mode, EWMA correlation/covariance ported | Nine technical-indicator cores, trend strength, carry ratio, rolling mode, EWMA correlation/covariance ported | Determinant and zero-mean Mahalanobis numeric cores added; CSV/plot wrappers and broad missing-data parity remain |
@@ -85,9 +85,9 @@ persistence shared in shape with C++. Python pickle files still need a
 conversion path; pickle bytes are not a portable Java/C++ interchange format.
 
 Latest Java acceptance run: `mvn test` passed on Java 21 after adding monthly
-fund-type collapsing, RCVM175 category resolution, AUM matching and feeder/FoF
-splits. Live Binance access and byte-for-byte pandas CSV/hash parity remain
-unverified.
+fund-type collapsing, RCVM175 category resolution, feeder/FoF AUM splits and
+AUM-weighted fund indices. Live Binance access and byte-for-byte pandas CSV/hash
+parity remain unverified.
 
 ## Portfolio optimization slice (experimental; parity incomplete)
 
