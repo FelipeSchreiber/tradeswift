@@ -38,5 +38,24 @@ int main() {
   const auto cci_result=cci(high,low,macd_close,3);
   assert(std::abs(cci_result.cci[2]+100)<1e-10&&std::abs(cci_result.cci[5]-50)<1e-10);
   assert((cci_signals(cci_result.cci)==std::vector<int>{0,0,0,0,0,1,0,0,0,-1,0,0,1,0,0}));
+  const auto adx_result=adx(high,low,macd_close,3);
+  assert(std::isnan(adx_result.adx[0]));assert(std::abs(adx_result.minus_di[1]-50)<1e-12);
+  assert(std::abs(adx_result.adx[5]-77.77777777777779)<1e-12);
+  assert(std::abs(adx_result.signal[5]+77.77777777777779)<1e-12);
+  assert((adx_signals(adx_result.plus_di,adx_result.minus_di,adx_result.signal,20)==std::vector<int>{0,0,0,0,0,0,1,1,1,1,0,0,0,1,1}));
+  const auto psar_result=parabolic_sar(high,low,macd_close,.02,.2);
+  assert(std::abs(psar_result.psar[0]-11)<1e-12&&std::abs(psar_result.psar[3]-10.76)<1e-12);
+  assert(std::abs(psar_result.psar[7]-5)<1e-12&&std::abs(psar_result.psar[14]-6.2)<1e-12);
+  assert(psar_result.trend[6]==-1&&psar_result.trend[7]==1&&std::abs(psar_result.signal[7]-1)<1e-12);
+  assert((psar_signals(macd_close,psar_result.psar)==std::vector<int>{-1,-1,-1,-1,-1,-1,-1,1,1,1,1,1,1,1,1}));
+  std::vector<double> ichi_close(100),ichi_high(100),ichi_low(100);
+  for(std::size_t i=0;i<ichi_close.size();++i){ichi_close[i]=i+1;ichi_high[i]=ichi_close[i]+1;ichi_low[i]=ichi_close[i]-1;}
+  const auto ichi=ichimoku(ichi_high,ichi_low,ichi_close);
+  assert(std::abs(ichi.tenkan[8]-5)<1e-12&&std::abs(ichi.kijun[25]-13.5)<1e-12);
+  assert(std::abs(ichi.senkou_a[51]-17.75)<1e-12&&std::abs(ichi.senkou_b[77]-26.5)<1e-12);
+  assert(std::abs(ichi.chikou[26]-53)<1e-12&&std::abs(ichi.score[26]-52.58620689655172)<1e-12);
+  const auto ichi_signal=ichimoku_signals(ichi_close,ichi.senkou_a,ichi.senkou_b);
+  for(std::size_t i=0;i<77;++i)assert(ichi_signal[i]==0);
+  for(std::size_t i=77;i<100;++i)assert(ichi_signal[i]==1);
   std::cout<<"Technical indicator reference tests passed\n";
 }

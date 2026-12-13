@@ -1,5 +1,6 @@
 #include "technical_indicators.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <limits>
 #include <stdexcept>
@@ -127,6 +128,74 @@ CciResult cci(const std::vector<double>& high,const std::vector<double>& low,con
 }
 std::vector<int> cci_signals(const std::vector<double>& values,double threshold){
   std::vector<int> out(values.size(),0);for(std::size_t i=1;i<values.size();++i){if(values[i]>-threshold&&values[i-1]<=-threshold)out[i]=1;else if(values[i]<threshold&&values[i-1]>=threshold)out[i]=-1;}return out;
+}
+
+namespace {
+std::vector<double> rolling_sum(const std::vector<double>& values,std::size_t window){
+  std::vector<double> out(values.size(),std::numeric_limits<double>::quiet_NaN());
+  for(std::size_t i=0;i<values.size();++i){double sum=0;std::size_t count=0;const std::size_t begin=i+1>window?i+1-window:0;for(std::size_t j=begin;j<=i;++j)if(!std::isnan(values[j])){sum+=values[j];++count;}if(count)out[i]=sum;}
+  return out;
+}
+std::vector<double> rolling_mean_min_one(const std::vector<double>& values,std::size_t window){
+  std::vector<double> out(values.size(),std::numeric_limits<double>::quiet_NaN());
+  for(std::size_t i=0;i<values.size();++i){double sum=0;std::size_t count=0;const std::size_t begin=i+1>window?i+1-window:0;for(std::size_t j=begin;j<=i;++j)if(!std::isnan(values[j])){sum+=values[j];++count;}if(count)out[i]=sum/count;}
+  return out;
+}
+}
+
+AdxResult adx(const std::vector<double>& high,const std::vector<double>& low,const std::vector<double>& close,std::size_t window){
+  if(high.size()!=low.size()||high.size()!=close.size()||window==0)throw std::invalid_argument("high, low, close and window are required");
+  const auto n=close.size();std::vector<double> plus(n,0),minus(n,0),tr(n,std::numeric_limits<double>::quiet_NaN());
+  for(std::size_t i=1;i<n;++i){double up=high[i]-high[i-1],down=low[i-1]-low[i];if(up>down&&up>0)plus[i]=up;if(down>up&&down>0)minus[i]=down;tr[i]=std::max({high[i]-low[i],std::abs(high[i]-close[i-1]),std::abs(low[i]-close[i-1])});}
+  auto st=rolling_sum(tr,window),sp=rolling_sum(plus,window),sm=rolling_sum(minus,window);std::vector<double> pdi(n),mdi(n),dx(n,std::numeric_limits<double>::quiet_NaN());
+  for(std::size_t i=0;i<n;++i){pdi[i]=100*sp[i]/st[i];mdi[i]=100*sm[i]/st[i];dx[i]=100*std::abs((pdi[i]-mdi[i])/(pdi[i]+mdi[i]));}
+  auto smooth=rolling_mean_min_one(dx,window);std::vector<double> signal(n);for(std::size_t i=0;i<n;++i)signal[i]=pdi[i]>mdi[i]?smooth[i]:-smooth[i];
+  return {std::move(pdi),std::move(mdi),std::move(smooth),std::move(signal)};
+}
+std::vector<int> adx_signals(const std::vector<double>& plus,const std::vector<double>& minus,const std::vector<double>& signal,double threshold){
+  if(plus.size()!=minus.size()||plus.size()!=signal.size())throw std::invalid_argument("ADX arrays must have equal lengths");
+  std::vector<int> out(plus.size(),0);for(std::size_t i=0;i<out.size();++i)if(signal[i]>threshold)out[i]=plus[i]>minus[i]?1:plus[i]<minus[i]?-1:0;return out;
+}
+
+PsarResult parabolic_sar(const std::vector<double>& high,const std::vector<double>& low,const std::vector<double>& close,double step,double max_step){
+  if(high.size()!=low.size()||high.size()!=close.size()||close.size()<2)throw std::invalid_argument("aligned price arrays must contain at least two rows");
+  const auto n=close.size();PsarResult out;out.psar.assign(n,0);out.trend.assign(n,0);out.signal.resize(n);double af=step,ep;
+  if(close[1]>close[0]){out.trend[0]=1;out.psar[0]=low[0];ep=high[0];}else{out.trend[0]=-1;out.psar[0]=high[0];ep=low[0];}
+  for(std::size_t i=1;i<n;++i){double prior_psar=out.psar[i-1],prior_af=af,prior_ep=ep;int prior_trend=out.trend[i-1];out.psar[i]=prior_psar+prior_af*(prior_ep-prior_psar);
+    if(prior_trend==1){out.psar[i]=std::min({out.psar[i],low[i-1],i>1?low[i-2]:low[i-1]});if(low[i]<out.psar[i]){out.trend[i]=-1;out.psar[i]=prior_ep;af=step;ep=low[i];}else{out.trend[i]=prior_trend;if(high[i]>prior_ep){ep=high[i];af=std::min(prior_af+step,max_step);}else{ep=prior_ep;af=prior_af;}}}
+    else{out.psar[i]=std::max({out.psar[i],high[i-1],i>1?high[i-2]:high[i-1]});if(high[i]>out.psar[i]){out.trend[i]=1;out.psar[i]=prior_ep;af=step;ep=high[i];}else{out.trend[i]=prior_trend;if(low[i]<prior_ep){ep=low[i];af=std::min(prior_af+step,max_step);}else{ep=prior_ep;af=prior_af;}}}}
+  for(std::size_t i=0;i<n;++i) out.signal[i]=out.trend[i]==1?high[i]/out.psar[i]-1:low[i]/out.psar[i]-1;
+  return out;
+}
+std::vector<int> psar_signals(const std::vector<double>& close,const std::vector<double>& psar){
+  if(close.size()!=psar.size()) throw std::invalid_argument("price and PSAR arrays must have equal lengths");
+  std::vector<int> out(close.size());
+  for(std::size_t i=0;i<out.size();++i) out[i]=close[i]>psar[i]?1:close[i]<psar[i]?-1:0;
+  return out;
+}
+
+namespace {
+std::vector<double> midpoint(const std::vector<double>& high,const std::vector<double>& low,std::size_t window){
+  std::vector<double> out(high.size(),std::numeric_limits<double>::quiet_NaN());
+  for(std::size_t i=window-1;i<high.size();++i){double hi=-std::numeric_limits<double>::infinity(),lo=std::numeric_limits<double>::infinity();for(std::size_t j=i-window+1;j<=i;++j){hi=std::max(hi,high[j]);lo=std::min(lo,low[j]);}out[i]=(hi+lo)/2;}return out;
+}
+std::vector<double> shift(const std::vector<double>& values,int periods){
+  std::vector<double> out(values.size(),std::numeric_limits<double>::quiet_NaN());for(std::size_t i=0;i<values.size();++i){const auto source=static_cast<long long>(i)-periods;if(source>=0&&static_cast<std::size_t>(source)<values.size())out[i]=values[static_cast<std::size_t>(source)];}return out;
+}
+}
+
+IchimokuResult ichimoku(const std::vector<double>& high,const std::vector<double>& low,const std::vector<double>& close){
+  if(high.size()!=low.size()||high.size()!=close.size())throw std::invalid_argument("high, low and close arrays must have equal lengths");
+  auto tenkan=midpoint(high,low,9),kijun=midpoint(high,low,26),raw_b=midpoint(high,low,52);std::vector<double> raw_a(close.size());
+  for(std::size_t i=0;i<close.size();++i)raw_a[i]=(tenkan[i]+kijun[i])/2;
+  auto span_a=shift(raw_a,26),span_b=shift(raw_b,26),chikou=shift(close,-26),lagged_close=shift(close,26);
+  std::vector<double> s1(close.size(),0),s2(close.size()),s3(close.size()),score(close.size());
+  for(std::size_t i=0;i<close.size();++i){s2[i]=tenkan[i]/kijun[i]-1;s3[i]=chikou[i]/lagged_close[i]-1;if(close[i]>span_a[i])s1[i]=close[i]/span_a[i]-1;if(close[i]<span_b[i])s1[i]=close[i]/span_b[i]-1;score[i]=s1[i]+s2[i]+s3[i];}
+  return {std::move(tenkan),std::move(kijun),std::move(span_a),std::move(span_b),std::move(chikou),std::move(s1),std::move(s2),std::move(s3),std::move(score)};
+}
+std::vector<int> ichimoku_signals(const std::vector<double>& close,const std::vector<double>& span_a,const std::vector<double>& span_b){
+  if(close.size()!=span_a.size()||close.size()!=span_b.size())throw std::invalid_argument("close and Ichimoku arrays must have equal lengths");
+  std::vector<int> out(close.size(),0);for(std::size_t i=0;i<out.size();++i){if(close[i]>span_a[i]&&close[i]>span_b[i])out[i]=1;else if(close[i]<span_a[i]&&close[i]<span_b[i])out[i]=-1;}return out;
 }
 
 }  // namespace tradeswift::technical_indicators
