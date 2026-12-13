@@ -1,0 +1,32 @@
+#pragma once
+
+#include <string>
+#include <vector>
+
+namespace tradeswift::backtest {
+
+struct PricePoint {
+  std::string date;
+  double close;
+};
+
+struct SignalPoint {
+  std::string date;
+  double signal;
+};
+
+struct BacktestPoint {
+  std::string date;
+  double close;
+  double position;
+  double market_return;
+  double strategy_return;
+  double cumulative_return;
+};
+
+// Applies the previous price-row's signal to close-to-close returns.
+// Inputs must have unique dates; duplicate-index pandas joins are not modeled.
+std::vector<BacktestPoint> run(const std::vector<PricePoint>& prices,
+                               const std::vector<SignalPoint>& signals);
+
+}  // namespace tradeswift::backtest

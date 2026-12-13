@@ -18,6 +18,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 | `src/strategy_object.py` | Evaluation contract partially represented | Evaluation contract partially represented | Strict schema, dates, finite simple returns, extra-field rejection |
 | `src/strategy_eval.py` | Evaluation and metrics port in part | Evaluation and metrics port in part | Metric-by-metric parity, histograms, drawdown episodes, seeded simulation |
 | `src/portfolio_opt.py` | Asset simulation and experimental optimizer core | Asset simulation and experimental optimizer core | Python-parity optimizer behavior, six algorithms, convergence histories, rankings, API |
+| `backtest_engine/backtest_engine.py` | Backtest return/equity core | Backtest return/equity core | CSV ingestion, duplicate dates, Plotly output, and full input edge-case parity |
 | `src/cvm_funds.py` and `api/routers/hedge_funds.py` | CVM endpoints and AUM time series | CVM endpoints and AUM time series | Full hedge-fund routes, CSV edge cases and tied-order differences |
 | `data/collectors/cvm/*` | Not ported | Not ported | CVM ingestion, schemas, retry/cache, data validation |
 | `data/processors/cvm_balancos/*` | Not ported | Not ported | Balance sheet and income statement time series |
@@ -25,7 +26,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 | `data/collectors/market/*`, `data/collectors/macro/*` | Not ported | Not ported | Market/macro ingestion interfaces and fixtures |
 | `etl/*` | Not ported | Not ported | ETL stages, schemas, idempotency and error handling |
 | `backtest_engine/backtest_engine.py` | Not ported | Not ported | Signal lag, PnL, costs, equity and drawdown parity |
-| `strategies/indicators/*` | Not ported | Not ported | Indicator formulas and warm-up/NaN semantics |
+| `strategies/indicators/*` | EWMA volatility core ported | EWMA volatility core ported | Remaining indicator formulas, signal generation, CSV/plot wrappers, and warm-up/NaN parity |
 | `strategies/forecasting_returns/*` | Not ported | Not ported | Model pipeline, feature engineering and reproducible evaluation |
 | `lib/strategy_and_portfolio_obj.py` | Not ported | Not ported | Strategy/portfolio domain model contracts |
 | `api/routers/data_catalog.py`, `research.py`, `portfolio.py`, `execution.py`, `intelligence.py` | Partial / not ported | Partial / not ported | Endpoint-by-endpoint request/response and error parity |
@@ -46,6 +47,15 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 ## Current limitations
 
 This ledger is an initial source-tree inventory, not a claim that every file has been fully compared. Java Maven package passed 53 tests after integrating the optimizer core. C++ `make test` passed after integrating its optimizer and CVM endpoints.
+
+Java and C++ now implement the backtest's close-to-close return core with a
+one-row signal lag, left-joined signal dates, forward-filled missing closes,
+and compounded strategy equity. CSV loading, duplicate-date join behavior and
+the Plotly chart wrapper remain unported.
+
+Java and C++ now also implement `calculate_ewma_volatility` using pandas
+adjusted EWMA weights, unbiased variance and missing-return weight aging. The
+Python CSV mutation and output-file wrapper remain unported.
 
 The optimizer cores are not verified as Python-equivalent. A matrix-based experimental API exists at `/api/experimental/portfolio-opt/optimize`; this is not the Python API contract. Random number generation and analytic methods differ from Python. SVI/SABR calibration is not implemented: attempted bounded solvers did not reproduce SciPy reliably. CVM fund ordering is deterministic but differs from pandas for ties; a limit cutting a tie can select different funds.
 
