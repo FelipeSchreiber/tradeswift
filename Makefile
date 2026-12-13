@@ -20,7 +20,7 @@ all: $(SERVER)
 
 $(SERVER): cpp/main.cpp cpp/evaluation.cpp cpp/evaluation.hpp cpp/surface_api.cpp cpp/surface_api.hpp cpp/portfolio_api.cpp cpp/portfolio_api.hpp cpp/portfolio_optimizer.cpp cpp/portfolio_optimizer.hpp cpp/strategy_simulation.cpp cpp/strategy_simulation.hpp $(MATH_SOURCES) $(MATH_HEADERS) third_party/nlohmann/json.hpp
 	mkdir -p $(BUILD_DIR)
-	$(CXX) $(CXXFLAGS) cpp/main.cpp cpp/evaluation.cpp cpp/surface_api.cpp cpp/portfolio_api.cpp cpp/strategy_simulation.cpp $(MATH_SOURCES) -o $@
+	$(CXX) $(CXXFLAGS) cpp/main.cpp cpp/evaluation.cpp cpp/surface_api.cpp cpp/portfolio_api.cpp cpp/portfolio_optimizer.cpp cpp/strategy_simulation.cpp $(MATH_SOURCES) -o $@
 
 $(PRICING_TEST): tests/black_scholes_test.cpp cpp/black_scholes.cpp cpp/black_scholes.hpp
 	mkdir -p $(BUILD_DIR)
