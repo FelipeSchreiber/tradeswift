@@ -17,7 +17,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 | `src/local_vol.py` | Local-vol components present | Local-vol components present | Dupire decomposition, paths, MC price, deterministic fixtures |
 | `src/strategy_object.py` | Evaluation contract partially represented | Evaluation contract partially represented | Strict schema, dates, finite simple returns, extra-field rejection |
 | `src/strategy_eval.py` | Evaluation and metrics port in part | Evaluation and metrics port in part | Metric-by-metric parity, histograms, drawdown episodes, seeded simulation |
-| `src/portfolio_opt.py` | Simplex/softmax and asset catalog only | Asset catalog only | Full metric registry, six optimizers, convergence histories, rankings, API |
+| `src/portfolio_opt.py` | Four algorithms and caller-supplied-return HTTP endpoint; orchestration parity incomplete | Four algorithms and caller-supplied-return HTTP endpoint; orchestration parity incomplete | SLSQP/DE, full generated-data orchestration, complete response parity, numerical fixtures |
 | `src/cvm_funds.py` and `api/routers/hedge_funds.py` | CVM fund strategy endpoints present | Not ported | CSV encoding/cleaning, query validation, return series parity |
 | `data/collectors/cvm/*` | Not ported | Not ported | CVM ingestion, schemas, retry/cache, data validation |
 | `data/processors/cvm_balancos/*` | Not ported | Not ported | Balance sheet and income statement time series |
