@@ -81,9 +81,9 @@ conversion path; pickle bytes are not a portable Java/C++ interchange format.
 
 Latest acceptance run: `make test` passed with the TP_FUNDO backfill,
 structural-register fallback, master/feeder role table and monthly category
-series, AUM split, weighted-index and same-base fund performance tests included,
-along with all API contracts. Live Binance access and byte-for-byte pandas
-CSV/hash parity remain unverified.
+series, AUM split, weighted-index, same-base performance and fund date utility
+tests included, along with all API contracts. Live Binance access and
+byte-for-byte pandas CSV/hash parity remain unverified.
 
 
 ## Portfolio optimization slice (experimental)
