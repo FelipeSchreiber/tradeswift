@@ -70,6 +70,8 @@ model-selection workflows remain outside this port.
 The forecast consensus CSV runner includes every numeric forecast column when
 computing per-date non-null counts and sums, matching the source dataframe's
 column selection rather than assuming a single `predicted` field.
+Focused Java tests now cover extra numeric columns, duplicate-date Cartesian
+joins, per-asset index formatting, and date ordering.
 
 The optimizer cores are not verified as Python-equivalent. Java now exposes `/api/portfolio-opt/optimize` with simulated assets and full comparison-shaped responses for the four implemented algorithms; it is still partial parity because default selection omits SLSQP and differential evolution. The existing matrix endpoint remains at `/api/experimental/portfolio-opt/optimize`. Random number generation and analytic methods differ from Python. SVI/SABR slice fits now use bounded damped least squares; SVI fit parameters can differ from SciPy's trust-region reflective solver even when fitted-vol RMSE is comparable. Slice grouping and the options API remain unported. CVM fund ordering is deterministic but differs from pandas for ties; a limit cutting a tie can select different funds.
 

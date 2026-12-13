@@ -17,6 +17,7 @@ import org.apache.commons.csv.CSVPrinter;
 /** Data-processing portion of forecasting_returns/kit_brasil_forecast_to_anomaly.py. */
 public final class ForecastAnomalies {
     private static final CSVFormat INPUT = CSVFormat.DEFAULT.builder().setHeader().setSkipHeaderRecord(true).setIgnoreEmptyLines(true).build();
+    private static final CSVFormat ASSET_OUTPUT = CSVFormat.DEFAULT.builder().setQuote(null).build();
     private static final List<String> ASSETS = List.of("di", "ibov", "usdbrl");
     private ForecastAnomalies() {}
 
@@ -50,7 +51,7 @@ public final class ForecastAnomalies {
             byAsset.put(asset, flags);
             Path output = priceDirectory.resolve("anomaly_" + asset + ".csv");
             try (var writer = Files.newBufferedWriter(output, StandardCharsets.UTF_8);
-                 CSVPrinter printer = new CSVPrinter(writer, CSVFormat.DEFAULT)) {
+                 CSVPrinter printer = new CSVPrinter(writer, ASSET_OUTPUT)) {
                 printer.printRecord("", "date", "anomaly_" + asset);
                 for (int i = 0; i < flags.size(); i++) {
                     var flag = flags.get(i);

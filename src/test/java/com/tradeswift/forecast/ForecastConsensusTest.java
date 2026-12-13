@@ -22,4 +22,15 @@ class ForecastConsensusTest {
         assertEquals(2, rows.get(1).count());
         assertEquals("date,count,sum,signal\n2024-01-01,3,3.0,1\n", Files.readString(out).replace("\r\n", "\n"));
     }
+
+    @Test void includesEveryNumericForecastColumnInTheConsensus() throws Exception {
+        Path di=temp.resolve("di-extra.csv"), ibov=temp.resolve("ibov-extra.csv"), usd=temp.resolve("usd-extra.csv"), out=temp.resolve("out/extra.csv");
+        Files.writeString(di,"date,predicted,auxiliary,label\n2024-01-01,NaN,1,ignored\n");
+        Files.writeString(ibov,"date,predicted\n2024-01-01,1\n");
+        Files.writeString(usd,"date,predicted\n2024-01-01,1\n");
+        var rows=ForecastConsensus.run(di,ibov,usd,out);
+        assertEquals(3, rows.getFirst().count());
+        assertEquals(3.0, rows.getFirst().sum());
+        assertEquals(1, rows.getFirst().signal());
+    }
 }
