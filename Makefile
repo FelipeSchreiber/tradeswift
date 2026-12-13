@@ -20,6 +20,7 @@ STRATEGY_PORTFOLIO_TEST := $(BUILD_DIR)/strategy-portfolio-test
 DAILY_RETURNS_TEST := $(BUILD_DIR)/daily-returns-test
 FORECAST_CONSENSUS_TEST := $(BUILD_DIR)/forecast-consensus-test
 FORECAST_ANOMALIES_TEST := $(BUILD_DIR)/forecast-anomalies-test
+SIGNAL_DATA_GATHERER_TEST := $(BUILD_DIR)/signal-data-gatherer-test
 FINANCIAL_UTILS_TEST := $(BUILD_DIR)/cvm-financial-utils-test
 FUND_BACKFILL_TEST := $(BUILD_DIR)/fund-type-backfill-test
 FUND_ROLES_TEST := $(BUILD_DIR)/fund-roles-test
@@ -139,6 +140,14 @@ $(BUILD_DIR)/forecast-anomalies: cpp/forecast_anomalies_cli.cpp cpp/forecast_ano
 	mkdir -p $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) cpp/forecast_anomalies_cli.cpp cpp/forecast_anomalies.cpp cpp/forecast_consensus.cpp -o $@
 
+$(SIGNAL_DATA_GATHERER_TEST): tests/signal_data_gatherer_test.cpp cpp/signal_data_gatherer.cpp cpp/signal_data_gatherer.hpp cpp/csv.hpp
+	mkdir -p $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) tests/signal_data_gatherer_test.cpp cpp/signal_data_gatherer.cpp -o $@
+
+$(BUILD_DIR)/signal-data-gather: cpp/signal_data_gatherer_cli.cpp cpp/signal_data_gatherer.cpp cpp/signal_data_gatherer.hpp cpp/csv.hpp
+	mkdir -p $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) cpp/signal_data_gatherer_cli.cpp cpp/signal_data_gatherer.cpp -o $@
+
 $(FINANCIAL_UTILS_TEST): tests/cvm_financial_utils_test.cpp cpp/cvm_financial_utils.cpp cpp/cvm_financial_utils.hpp
 	mkdir -p $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) tests/cvm_financial_utils_test.cpp cpp/cvm_financial_utils.cpp -o $@
@@ -235,7 +244,7 @@ $(CVM_BALANCE_COLLECTOR_CLI): cpp/cvm_balance_collector_cli.cpp cpp/cvm_balance_
 	mkdir -p $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) cpp/cvm_balance_collector_cli.cpp cpp/cvm_balance_collector.cpp cpp/cvm_balance_collector_archive.cpp cpp/cvm_balance_collector_plan.cpp -o $@
 
-test: $(PORTFOLIO_OPT_TEST) $(BACKTEST_TEST) $(BACKTEST_CSV_TEST) $(BACKTEST_CSV_CLI) $(EWMA_TEST) $(TECH_INDICATORS_TEST) $(STRATEGY_PORTFOLIO_TEST) $(DAILY_RETURNS_TEST) $(FORECAST_CONSENSUS_TEST) $(FORECAST_ANOMALIES_TEST) $(FINANCIAL_UTILS_TEST) $(FUND_BACKFILL_TEST) $(FUND_ROLES_TEST) $(FUND_TYPE_SERIES_TEST) $(FUND_AUM_TEST) $(FUND_INDUSTRY_TEST) $(FUND_INDUSTRY_CLI) $(FUND_INDEX_TEST) $(FUND_SERIES_TEST) $(FUND_DATE_TEST) $(FUND_BENCHMARK_TEST) $(BALANCE_SHEET_TEST) $(INCOME_STATEMENT_TEST) $(CVM_STATEMENT_FILES_TEST) $(CVM_STATEMENT_PROCESSOR_CLI) $(CVM_CDA_COLLECTOR_TEST) $(CVM_FUND_REGISTRY_TEST) $(CVM_FCA_COLLECTOR_TEST) $(CVM_OPEN_FUNDS_TEST) $(CVM_OPEN_FUND_FILES_TEST) $(CVM_BALANCE_PLAN_TEST) $(CVM_BALANCE_ARCHIVE_TEST) $(CVM_BALANCE_COLLECTOR_TEST) $(CVM_BALANCE_COLLECTOR_CLI) $(SERVER) $(PRICING_TEST) $(VOLATILITY_TEST) $(LOCAL_VOL_TEST) $(SIMULATION_TEST) $(RANDOM_TEST) $(MARKET_TEST) $(INTERPOLATION_TEST) $(STRATEGY_TEST)
+test: $(PORTFOLIO_OPT_TEST) $(BACKTEST_TEST) $(BACKTEST_CSV_TEST) $(BACKTEST_CSV_CLI) $(EWMA_TEST) $(TECH_INDICATORS_TEST) $(STRATEGY_PORTFOLIO_TEST) $(DAILY_RETURNS_TEST) $(FORECAST_CONSENSUS_TEST) $(FORECAST_ANOMALIES_TEST) $(SIGNAL_DATA_GATHERER_TEST) $(FINANCIAL_UTILS_TEST) $(FUND_BACKFILL_TEST) $(FUND_ROLES_TEST) $(FUND_TYPE_SERIES_TEST) $(FUND_AUM_TEST) $(FUND_INDUSTRY_TEST) $(FUND_INDUSTRY_CLI) $(FUND_INDEX_TEST) $(FUND_SERIES_TEST) $(FUND_DATE_TEST) $(FUND_BENCHMARK_TEST) $(BALANCE_SHEET_TEST) $(INCOME_STATEMENT_TEST) $(CVM_STATEMENT_FILES_TEST) $(CVM_STATEMENT_PROCESSOR_CLI) $(CVM_CDA_COLLECTOR_TEST) $(CVM_FUND_REGISTRY_TEST) $(CVM_FCA_COLLECTOR_TEST) $(CVM_OPEN_FUNDS_TEST) $(CVM_OPEN_FUND_FILES_TEST) $(CVM_BALANCE_PLAN_TEST) $(CVM_BALANCE_ARCHIVE_TEST) $(CVM_BALANCE_COLLECTOR_TEST) $(CVM_BALANCE_COLLECTOR_CLI) $(SERVER) $(PRICING_TEST) $(VOLATILITY_TEST) $(LOCAL_VOL_TEST) $(SIMULATION_TEST) $(RANDOM_TEST) $(MARKET_TEST) $(INTERPOLATION_TEST) $(STRATEGY_TEST)
 	bash tests/http_contract.sh "$(abspath $(SERVER))"
 	$(PRICING_TEST)
 	$(VOLATILITY_TEST)
@@ -254,6 +263,7 @@ test: $(PORTFOLIO_OPT_TEST) $(BACKTEST_TEST) $(BACKTEST_CSV_TEST) $(BACKTEST_CSV
 	$(DAILY_RETURNS_TEST)
 	$(FORECAST_CONSENSUS_TEST)
 	$(FORECAST_ANOMALIES_TEST)
+	$(SIGNAL_DATA_GATHERER_TEST)
 	$(FINANCIAL_UTILS_TEST)
 	$(FUND_BACKFILL_TEST)
 	$(FUND_ROLES_TEST)
