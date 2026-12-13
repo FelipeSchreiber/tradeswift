@@ -12,6 +12,12 @@ int main(){
  assert(std::abs(a.weights[0]+a.weights[1]-1)<1e-12);
  auto baseline=tradeswift::optimize_portfolio(r,"sharpe","higher","equal_weight");
  assert(baseline.evaluations==1&&std::abs(baseline.weights[0]-.5)<1e-12);
+ const auto metrics=tradeswift::portfolio_metrics({.1,-.1,.2,-.2});
+ assert(metrics.at("n")==4&&std::abs(metrics.at("best")-.2)<1e-12);
+ assert(std::abs(metrics.at("worst")+.2)<1e-12&&std::abs(metrics.at("mean_daily"))<1e-12);
+ assert(std::abs(metrics.at("vol_daily")-std::sqrt(.1/3))<1e-12);
+ assert(std::abs(metrics.at("omega")-1)<1e-12&&std::abs(metrics.at("skew"))<1e-12);
+ assert(std::abs(metrics.at("kurtosis")+1.64)<1e-12);
  bool rejected=false;try{tradeswift::optimize_portfolio(r,"sharpe","higher","slsqp");}catch(const std::invalid_argument&){rejected=true;}assert(rejected);
  std::cout<<"Portfolio optimizer tests passed\n";
 }

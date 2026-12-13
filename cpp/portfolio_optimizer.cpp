@@ -48,12 +48,16 @@ std::map<std::string,double> portfolio_metrics(const std::vector<double>&r){
  int hits=0,neg=0;double capital=1,peak=1,mdd=0,sum=0,gains=0,losses=0,neg_sum=0;
  auto sorted=r;
  for(double x:r){if(!std::isfinite(x)||x<=-1)throw std::invalid_argument("invalid return");sum+=x;if(x>0){++hits;gains+=x;}if(x<0){++neg;losses-=x;neg_sum+=x;}capital*=1+x;peak=std::max(peak,capital);mdd=std::min(mdd,capital/peak-1);}
- const double n=r.size(),mean=sum/n,neg_mean=neg?neg_sum/neg:0;double varsum=0,down=0;
- for(double x:r){varsum+=(x-mean)*(x-mean);if(x<0)down+=(x-neg_mean)*(x-neg_mean);}
+ const double n=r.size(),mean=sum/n,neg_mean=neg?neg_sum/neg:0;double varsum=0,down=0,m3=0,m4=0;
+ for(double x:r){const double delta=x-mean,square=delta*delta;varsum+=square;m3+=square*delta;m4+=square*square;if(x<0)down+=(x-neg_mean)*(x-neg_mean);}
  const double daily=r.size()>1?std::sqrt(varsum/(n-1)):0,vol=daily*std::sqrt(252.0),dvol=neg>1?std::sqrt(down/(neg-1))*std::sqrt(252.0):0;
- const double ann=std::pow(capital,252.0/n)-1;std::sort(sorted.begin(),sorted.end());double q=.05*(n-1);auto lo=static_cast<std::size_t>(q);double value=sorted[lo]+(sorted[static_cast<std::size_t>(std::ceil(q))]-sorted[lo])*(q-lo);
+ const double ann=std::pow(capital,252.0/n)-1,popvar=varsum/n;
+ const double skew=r.size()<=2?0:(popvar==0?std::numeric_limits<double>::quiet_NaN():(m3/n)/std::pow(popvar,1.5));
+ const double kurt=r.size()<=3?0:(popvar==0?std::numeric_limits<double>::quiet_NaN():(m4/n)/(popvar*popvar)-3);
+ const double omega=losses>0?gains/losses:std::numeric_limits<double>::infinity();
+ std::sort(sorted.begin(),sorted.end());double q=.05*(n-1);auto lo=static_cast<std::size_t>(q);double value=sorted[lo]+(sorted[static_cast<std::size_t>(std::ceil(q))]-sorted[lo])*(q-lo);
  double tail=0;int count=0;for(double x:r)if(x<=value){tail+=x;++count;}
- return {{"sharpe",vol>0?ann/vol:0},{"sortino",dvol>0?ann/dvol:0},{"calmar",mdd!=0?ann/std::abs(mdd):0},{"ann_return",ann},{"total_return",capital-1},{"hit_ratio",hits/n},{"ann_vol",vol},{"max_drawdown",mdd},{"mdd_vol",vol>0?std::abs(mdd)/vol:0},{"var",value},{"cvar",count?tail/count:value},{"worst",sorted.front()}};
+ return {{"sharpe",vol>0?ann/vol:0},{"sortino",dvol>0?ann/dvol:0},{"calmar",mdd!=0?ann/std::abs(mdd):0},{"ann_return",ann},{"total_return",capital-1},{"hit_ratio",hits/n},{"ann_vol",vol},{"max_drawdown",mdd},{"mdd_vol",vol>0?std::abs(mdd)/vol:0},{"var",value},{"cvar",count?tail/count:value},{"worst",sorted.front()},{"n",n},{"omega",omega},{"skew",skew},{"kurtosis",kurt},{"best",sorted.back()},{"mean_daily",mean},{"vol_daily",daily}};
 }
 PortfolioOptimizationResult optimize_portfolio(const std::vector<std::vector<double>>&r,const std::string&metric,const std::string&direction,const std::string&algorithm,std::uint64_t seed,std::size_t iterations){
  if(r.empty()||r.front().empty())throw std::invalid_argument("returns matrix cannot be empty");
