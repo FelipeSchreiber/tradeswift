@@ -1,5 +1,6 @@
 const assert = require('node:assert/strict');
 const {spawn} = require('node:child_process');
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -99,7 +100,16 @@ async function main() {
     assert.ok(fs.existsSync(ingest.body.datapackage));
     const packageJson = JSON.parse(fs.readFileSync(ingest.body.datapackage, 'utf8'));
     assert.equal(packageJson.resources[0].rowcount, 2);
-    assert.match(packageJson.resources[0].hash, /^sha256:[0-9a-f]{64}$/);
+    const expectedCsv = 'symbol,interval,open_time,open,high,low,close,volume,close_time,quote_volume,trades,taker_buy_base,taker_buy_quote\n'
+      + 'BTCUSDT,1d,2024-01-02 00:00:00+00:00,105.0,115.0,100.0,110.0,6.0,2024-01-02 23:59:59.999000+00:00,660.0,11,3.0,330.0\n'
+      + 'BTCUSDT,1d,2024-01-03 00:00:00+00:00,110.0,120.0,105.0,115.0,7.0,2024-01-03 23:59:59.999000+00:00,805.0,12,4.0,460.0\n';
+    const resourceFile = path.join(path.dirname(ingest.body.datapackage), packageJson.resources[0].path);
+    const csvBytes = fs.readFileSync(resourceFile);
+    assert.equal(csvBytes.toString('utf8'), expectedCsv);
+    assert.equal(packageJson.resources[0].hash, 'sha256:' + crypto.createHash('sha256').update(expectedCsv, 'utf8').digest('hex'));
+    assert.equal(packageJson.resources[0].hash, 'sha256:2438fbf6d2284170b5971d9aba3379b5de8ab111d920baef33f68fa018d2ed3b');
+    assert.equal(packageJson.resources[0].schema.fields[2].type, 'datetime');
+    assert.equal(packageJson.resources[0].schema.fields[10].type, 'integer');
     assert.equal(packageJson.extras.coverage_start, '2024-01-02');
     assert.equal(packageJson.extras.coverage_end, '2024-01-03');
     const catalogAfterIngest = await request('/api/data/catalog');
