@@ -20,7 +20,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 | `src/portfolio_opt.py` | Asset simulation, experimental optimizer core, risk-budget weights | Asset simulation, experimental optimizer core, risk-budget weights | Python-parity optimizer behavior, SLSQP/differential evolution, six-algorithm parity, convergence histories, rankings, API |
 | `backtest_engine/backtest_engine.py` | Backtest return/equity core | Backtest return/equity core | CSV ingestion, duplicate dates, Plotly output, and full input edge-case parity |
 | `src/cvm_funds.py` and `api/routers/hedge_funds.py` | CVM endpoints and AUM time series | CVM endpoints and AUM time series | Full hedge-fund routes, CSV edge cases and tied-order differences |
-| `data/collectors/cvm/*` | CDA, class history, consolidated registry, annual FCA, open-fund archive/aggregation, and DFP/ITR smart collector orchestration | CDA, class history, consolidated registry, annual FCA, open-fund archive/aggregation, and partial DFP/ITR planning/archive download | C++ DFP/ITR year discovery, HEAD metadata, manifest persistence/adoption and orchestration/CLI; both targets still need CLI/retry and broader integration parity; open-fund gather retains the Python 2020–2025 filename window |
+| `data/collectors/cvm/*` | CDA, class history, consolidated registry, annual FCA, open-fund archive/aggregation, and DFP/ITR smart collector orchestration/CLI | CDA, class history, consolidated registry, annual FCA, open-fund archive/aggregation, and DFP/ITR smart collector orchestration/CLI | Retry/cache behavior and broader schema/integration parity; open-fund gather retains the Python 2020–2025 filename window |
 | `data/processors/cvm_balancos/*` | Shared utilities, balance-sheet and DRE/DVA YTD/LTM builders, Latin-1 CSV ingestion and CSV outputs ported | Shared utilities, balance-sheet and DRE/DVA YTD/LTM builders, Latin-1 CSV ingestion and CSV outputs ported | Python CLI summaries and exact pandas CSV formatting parity remain |
 | `data/processors/funds/*` | TP_FUNDO correction, monthly categories, AUM indices, same-base performance, CDI excess returns, rolling AUM changes, information ratio, and risk-budget allocation ported | TP_FUNDO correction, monthly categories, AUM indices, same-base performance, CDI excess returns, rolling AUM changes, information ratio, and risk-budget allocation ported | CDA/file ingestion, plotting, and remaining workflows |
 | `data/collectors/market/*`, `data/collectors/macro/*` | Not ported | Not ported | Market/macro ingestion interfaces and fixtures |
@@ -86,6 +86,14 @@ series, and write UTF-8 processed CSVs. The calculations include current-period
 filtering, latest refilings, scale normalization, annual-flow selection,
 zero-period removal, and D&A sign normalization. CLI summaries and exact
 pandas CSV formatting parity remain.
+
+The DFP/ITR raw-data collectors now have smart/full planning, directory year
+discovery with fallback, HEAD metadata, local-file adoption, selective ZIP
+extraction, index-diff summaries, atomic manifest persistence, and CLI entry
+points in Java and C++. Their end-to-end collector tests use a local HTTP
+fixture and verify both download and unchanged-archive skip behavior. The
+collector's broad live-CVM behavior and failure/retry parity have not been
+verified against production endpoints.
 
 The strategy and portfolio domain objects now have native C++ models,
 signal-to-return calculations, cumulative-return calculations, and JSON

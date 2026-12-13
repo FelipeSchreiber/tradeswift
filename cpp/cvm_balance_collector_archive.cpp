@@ -31,9 +31,11 @@ std::string balance_index_diff(const Index& old_index,const Index& new_index){st
   return result;
 }
 std::optional<BalanceDownloadEntry> download_balance_archive(const std::string& url,const std::string& doc,int year,const std::optional<std::vector<std::string>>& statements,const std::vector<std::string>& scopes,const std::filesystem::path& out){
-  std::filesystem::create_directories(out);auto zip=out/(doc+"_cia_aberta_"+std::to_string(year)+".zip.tmp");
-  try {const auto command="curl --fail --silent --show-error --location --max-time 180 --output "+quote(zip.string())+" "+quote(url);const int status=std::system(command.c_str());if(status==-1||!WIFEXITED(status)||WEXITSTATUS(status)!=0){std::filesystem::remove(zip);return std::nullopt;}auto result=extract_wanted_balance_archive(zip,doc,year,statements,scopes,out);std::filesystem::remove(zip);return result;}
-  catch(...){std::filesystem::remove(zip);throw;}
+  std::filesystem::create_directories(out);auto zip=out/(doc+"_cia_aberta_"+std::to_string(year)+".zip.tmp");auto headers=out/(doc+"_cia_aberta_"+std::to_string(year)+".headers.tmp");
+  try {const auto command="curl --fail --silent --show-error --location --max-time 180 --dump-header "+quote(headers.string())+" --output "+quote(zip.string())+" "+quote(url);const int status=std::system(command.c_str());if(status==-1||!WIFEXITED(status)||WEXITSTATUS(status)!=0){std::filesystem::remove(zip);std::filesystem::remove(headers);return std::nullopt;}
+    std::string etag,modified;std::ifstream header_file(headers);std::string line;while(std::getline(header_file,line)){if(!line.empty()&&line.back()=='\r')line.pop_back();const auto colon=line.find(':');if(colon==std::string::npos)continue;std::string key=line.substr(0,colon),value=line.substr(colon+1);while(!value.empty()&&(value.front()==' '||value.front()=='\t'))value.erase(value.begin());std::transform(key.begin(),key.end(),key.begin(),[](unsigned char c){return static_cast<char>(std::tolower(c));});if(key=="etag")etag=value;else if(key=="last-modified")modified=value;}
+    auto result=extract_wanted_balance_archive(zip,doc,year,statements,scopes,out,std::nullopt,etag,modified);std::filesystem::remove(zip);std::filesystem::remove(headers);return result;}
+  catch(...){std::filesystem::remove(zip);std::filesystem::remove(headers);throw;}
 }
 std::optional<BalanceDownloadEntry> extract_wanted_balance_archive(const std::filesystem::path& zip,const std::string& doc,int year,const std::optional<std::vector<std::string>>& statements,const std::vector<std::string>& scopes,const std::filesystem::path& out,std::optional<long long> bytes,const std::string& etag,const std::string& modified){
   std::filesystem::create_directories(out);const auto index_path=out/balance_index_name(doc,year);const auto old_index=read_index(index_path);std::vector<std::string> selected;Index new_index;
