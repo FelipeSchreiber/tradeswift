@@ -24,6 +24,7 @@ class LocalVolSurface {
     std::vector<std::vector<double>> paths;
     double mean, standard_deviation, forward;
   };
+  struct PriceEstimate { double price, standard_error; };
 
   LocalVolSurface(std::vector<Slice> slices, double spot, double domestic_rate, double foreign_rate);
   double total_variance(double k, double time) const;
@@ -35,6 +36,8 @@ class LocalVolSurface {
       std::optional<double> sigma, std::optional<double> v0, double kappa,
       std::optional<double> theta, double xi, double rho, int paths,
       int keep, int bins, std::uint64_t seed=7) const;
+  PriceEstimate least_squares_price(double strike,double time,const std::string& option,
+      int paths,std::uint64_t seed=7) const;
   std::pair<double,double> monte_carlo_price(double strike, double time, const std::string& option,
                                               int paths = 40000, int steps = 60,
                                               std::uint64_t seed = 7) const;

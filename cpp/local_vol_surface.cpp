@@ -92,6 +92,22 @@ LocalVolSurface::PathSummary LocalVolSurface::simulate_paths(const std::string& 
   std::vector<double> terminal;terminal.reserve(static_cast<std::size_t>(paths));double mean=0,m2=0,minimum=std::numeric_limits<double>::infinity(),maximum=-minimum;for(int i=0;i<paths;++i){double x=std::exp(log_spot[static_cast<std::size_t>(i)]);terminal.push_back(x);double delta=x-mean;mean+=delta/(i+1);m2+=delta*(x-mean);minimum=std::min(minimum,x);maximum=std::max(maximum,x);}if(minimum==maximum){minimum-=.5;maximum+=.5;}const double width=(maximum-minimum)/bins;std::vector<int> counts(static_cast<std::size_t>(bins));for(double x:terminal){int index=static_cast<int>((x-minimum)/width);index=std::clamp(index,0,bins-1);++counts[static_cast<std::size_t>(index)];}for(int i=0;i<bins;++i){out.terminal_x.push_back(minimum+(i+.5)*width);out.terminal_density.push_back(counts[static_cast<std::size_t>(i)]/(paths*width));}out.mean=mean;out.standard_deviation=std::sqrt(m2/(paths-1));out.forward=black_scholes::forward(spot_,domestic_rate_,foreign_rate_,time);return out;
 }
 
+LocalVolSurface::PriceEstimate LocalVolSurface::least_squares_price(double strike,double time,
+    const std::string& option,int paths,std::uint64_t seed) const {
+  if(!(time>0)||paths<2)throw std::invalid_argument("time must be positive and paths at least two");
+  constexpr int steps=60;const double dt=time/steps,sqrt_dt=std::sqrt(dt),drift=(domestic_rate_-foreign_rate_)*dt,discount=std::exp(-domestic_rate_*dt);
+  NumpyRandom random(seed);std::vector<double> log_spot(static_cast<std::size_t>(paths),std::log(spot_));std::vector<std::vector<double>> matrix(static_cast<std::size_t>(steps+1),std::vector<double>(static_cast<std::size_t>(paths)));matrix[0]=log_spot;
+  std::vector<double> vol(static_cast<std::size_t>(paths)),z(static_cast<std::size_t>(paths));for(int step=0;step<steps;++step){for(int i=0;i<paths;++i)vol[static_cast<std::size_t>(i)]=std::clamp(local_vol_from_spot(std::exp(log_spot[static_cast<std::size_t>(i)]),step*dt+dt/2),1e-3,5.0);for(double&x:z)x=random.normal();for(int i=0;i<paths;++i){auto j=static_cast<std::size_t>(i);log_spot[j]+=drift-.5*vol[j]*vol[j]*dt+vol[j]*sqrt_dt*z[j];}matrix[static_cast<std::size_t>(step+1)]=log_spot;}
+  auto intrinsic=[&](double s){return option=="call"?std::max(s-strike,0.0):std::max(strike-s,0.0);};std::vector<double>cash(static_cast<std::size_t>(paths));for(int i=0;i<paths;++i)cash[static_cast<std::size_t>(i)]=intrinsic(std::exp(matrix.back()[static_cast<std::size_t>(i)]));
+  for(int step=steps-1;step>=1;--step){for(double&x:cash)x*=discount;std::vector<int>itm;for(int i=0;i<paths;++i)if(intrinsic(std::exp(matrix[static_cast<std::size_t>(step)][static_cast<std::size_t>(i)]))>0)itm.push_back(i);if(itm.size()<3)continue;
+    std::vector<std::vector<double>>q(3,std::vector<double>(itm.size()));for(std::size_t j=0;j<itm.size();++j){double s=std::exp(matrix[static_cast<std::size_t>(step)][static_cast<std::size_t>(itm[j])]);q[0][j]=1;q[1][j]=s;q[2][j]=s*s;}double r[3][3]{};
+    for(int c=0;c<3;++c){for(int k=0;k<c;++k){double dot=0;for(std::size_t j=0;j<itm.size();++j)dot+=q[static_cast<std::size_t>(k)][j]*q[static_cast<std::size_t>(c)][j];r[k][c]=dot;for(std::size_t j=0;j<itm.size();++j)q[static_cast<std::size_t>(c)][j]-=dot*q[static_cast<std::size_t>(k)][j];}double norm=0;for(double x:q[static_cast<std::size_t>(c)])norm+=x*x;norm=std::sqrt(norm);r[c][c]=norm;if(norm>0)for(double&x:q[static_cast<std::size_t>(c)])x/=norm;}
+    double rhs[3]{},beta[3]{};for(int c=0;c<3;++c)for(std::size_t j=0;j<itm.size();++j)rhs[c]+=q[static_cast<std::size_t>(c)][j]*cash[static_cast<std::size_t>(itm[j])];for(int c=2;c>=0;--c){double value=rhs[c];for(int k=c+1;k<3;++k)value-=r[c][k]*beta[k];beta[c]=r[c][c]==0?0:value/r[c][c];}
+    for(int i:itm){auto j=static_cast<std::size_t>(i);double s=std::exp(matrix[static_cast<std::size_t>(step)][j]),exercise=intrinsic(s),continuation=beta[0]+beta[1]*s+beta[2]*s*s;if(exercise>=continuation)cash[j]=exercise;}
+  }
+  double mean=0,m2=0;for(int i=0;i<paths;++i){auto j=static_cast<std::size_t>(i);cash[j]*=discount;double delta=cash[j]-mean;mean+=delta/(i+1);m2+=delta*(cash[j]-mean);}return {mean,std::sqrt(m2/(paths-1)/paths)};
+}
+
 std::pair<double,double> LocalVolSurface::monte_carlo_price(double strike, double time,
     const std::string& option, int paths, int steps, std::uint64_t seed) const {
   if (!(time > 0) || paths < 2 || steps < 1)

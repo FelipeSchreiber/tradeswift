@@ -121,4 +121,16 @@ EvaluationResponse simulation_response(const std::string& body) {
     return {200,Json({{"t",summary.times},{"paths",paths},{"ST",{{"x",summary.terminal_x},{"density",summary.terminal_density}}},{"mean",summary.mean},{"std",summary.standard_deviation},{"F",summary.forward},{"model",requested},{"method",method},{"T",t}}).dump()};
   }catch(const std::exception&e){return {422,fail(e).dump()};}
 }
+
+EvaluationResponse price_response(const std::string& body) {
+  try {
+    const Json root=Json::parse(body);const auto p=market(root.value("market",Json::object()));const auto pts=points(p);const auto lv=local_surface(p,pts);
+    const double t=root.value("T",.5),strike=root.value("K",5.4);const int paths=root.value("n_paths",40000);const std::string option=root.value("option",std::string("call")),style=root.value("style",std::string("european"));
+    if(!(t>0)||!(strike>0)||paths<2)throw std::invalid_argument("time and strike must be positive and n_paths at least two");
+    const double f=black_scholes::forward(p.spot,p.domestic_rate,p.foreign_rate,t),k=std::log(strike/f),iv=lv.implied_vol(k,t),bs=black_scholes::gk_price(p.spot,strike,t,p.domestic_rate,p.foreign_rate,iv,option);const auto euro=lv.monte_carlo_price(strike,t,option,paths,60,7);
+    double price=euro.first,stderr=euro.second,early=0;if(style=="american"){const auto amer=lv.least_squares_price(strike,t,option,paths,7);price=amer.price;stderr=amer.standard_error;early=price-euro.first;}
+    std::string method=root.value("method",std::string("svi"));if(method!="svi"&&method!="sabr"&&method!="poly"&&method!="spline"&&method!="linear")method="svi";
+    return {200,Json({{"style",style},{"method",method},{"price",price},{"stderr",stderr},{"european_mc",euro.first},{"early_exercise",early},{"bs",bs},{"iv",iv},{"F",f},{"k",k},{"local_vol",lv.local_vol(k,t)},{"diff",price-bs}}).dump()};
+  }catch(const std::exception&e){return {422,fail(e).dump()};}
+}
 }
