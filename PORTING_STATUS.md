@@ -22,7 +22,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 | `src/cvm_funds.py` and `api/routers/hedge_funds.py` | CVM routes, AUM, fund table and four performance routes | CVM routes, AUM, fund table and four performance routes | CSV/date edge cases, pandas ordering and rounding parity |
 | `data/collectors/cvm/*` | Not ported | Not ported | CVM ingestion, schemas, retry/cache, data validation |
 | `data/processors/cvm_balancos/*` | Shared description, period, scale, refiling and account-classification utilities ported | Shared description, period, scale, refiling and account-classification utilities ported | Balance-sheet and income-statement series builders and CSV ingestion remain |
-| `data/processors/funds/*` | Not ported | Not ported | AUM, fund classification, master-feeder and category series |
+| `data/processors/funds/*` | Nearest-known TP_FUNDO backfill and structural-register fallback ported | Nearest-known TP_FUNDO backfill and structural-register fallback ported | AUM, master-feeder and category time series |
 | `data/collectors/market/*`, `data/collectors/macro/*` | Not ported | Not ported | Market/macro ingestion interfaces and fixtures |
 | `etl/*` | Threshold signal, daily close-return, policy-signal split, first-difference and daily OHLC transforms ported | Threshold signal, daily close-return, policy-signal split, first-difference and daily OHLC transforms ported | Remaining file wrappers, ETL stages, schemas, idempotency and error handling |
 | `strategies/indicators/*` | Nine technical-indicator cores, trend strength, carry ratio, rolling mode, EWMA correlation/covariance ported | Nine technical-indicator cores, trend strength, carry ratio, rolling mode, EWMA correlation/covariance ported | Determinant and zero-mean Mahalanobis numeric cores added; CSV/plot wrappers and broad missing-data parity remain |
@@ -84,10 +84,10 @@ signal-to-return calculations, cumulative-return calculations, and JSON
 persistence shared in shape with C++. Python pickle files still need a
 conversion path; pickle bytes are not a portable Java/C++ interchange format.
 
-Latest Java acceptance run: `mvn clean verify` passed on Java 21 with the daily
-ETL transforms; `mvn test` passed after adding CVM financial normalization and
-account-classification utilities. Live Binance access and byte-for-byte pandas
-CSV/hash parity remain unverified.
+Latest Java acceptance run: `mvn test` passed on Java 21 after adding the
+TP_FUNDO nearest-neighbor fill and structural-register fallback. The prior
+`mvn clean verify` passed with the daily ETL and CVM statement utilities. Live
+Binance access and byte-for-byte pandas CSV/hash parity remain unverified.
 
 ## Portfolio optimization slice (experimental; parity incomplete)
 
