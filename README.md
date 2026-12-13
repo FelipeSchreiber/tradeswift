@@ -7,6 +7,9 @@ This is a **partial** Java 21 / Quarkus rewrite. `GET /api/health`,
 `GET /api/portfolio-opt/assets`, `GET /api/evaluation/cvm-funds` and
 `GET /api/evaluation/cvm-fund`, and `GET /api/hedge-funds/aum-time-series` are implemented. Portfolio optimization itself
 is not implemented.
+The experimental matrix-based optimizer is available separately at
+`POST /api/experimental/portfolio-opt/optimize`; its contract and algorithms
+do not match the Python portfolio optimization API.
 Scalar Black-Scholes, SVI,
 SABR, local-volatility and seeded
 simulation primitives are not exposed through the API. The PCG64 normal sampler

@@ -1,0 +1,39 @@
+package com.tradeswift.api;
+
+import static io.restassured.RestAssured.given;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import io.quarkus.test.junit.QuarkusTest;
+import org.junit.jupiter.api.Test;
+
+@QuarkusTest
+class PortfolioOptimizationResourceTest {
+    @Test
+    void optimizesCallerSuppliedReturnMatrix() throws Exception {
+        var response = given().contentType("application/json")
+                .body("""
+                    {"returns":[[0.01,0.02],[-0.01,0.01],[0.02,-0.01],[0,0.03]],
+                     "metric":"ann_return","direction":"higher","algorithm":"random_search",
+                     "seed":42,"iterations":50}
+                    """)
+                .post("/api/experimental/portfolio-opt/optimize");
+        assertEquals(200, response.statusCode());
+        assertEquals(51, response.jsonPath().getInt("n_eval"));
+        var weights = new ObjectMapper().readTree(response.asString()).path("weights");
+        assertEquals(2, weights.size());
+        assertTrue(Math.abs(weights.get(0).asDouble() + weights.get(1).asDouble() - 1.0) < 1e-12);
+    }
+
+    @Test
+    void rejectsInvalidReturnMatrix() {
+        assertEquals(422, given().contentType("application/json").body("{\"returns\":[]}")
+                .post("/api/experimental/portfolio-opt/optimize").statusCode());
+        assertEquals(404, given().contentType("application/json").body("{}")
+                .post("/api/portfolio-opt/optimize").statusCode());
+        assertEquals(422, given().contentType("application/json")
+                .body("{\"returns\":[[0.01],[0.02]],\"iterations\":\"bad\"}")
+                .post("/api/experimental/portfolio-opt/optimize").statusCode());
+    }
+}
