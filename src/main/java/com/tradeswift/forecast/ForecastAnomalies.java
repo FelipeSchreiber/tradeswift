@@ -6,9 +6,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.TreeMap;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVParser;
 import org.apache.commons.csv.CSVPrinter;
@@ -24,53 +24,62 @@ public final class ForecastAnomalies {
 
     public static List<Flag> compare(List<ForecastConsensus.Prediction> predictions,
                                      List<ForecastConsensus.Prediction> returns) {
-        Map<String, Double> actualByDate = new HashMap<>();
+        Map<String, List<Double>> actualByDate = new HashMap<>();
         for (var row : returns) {
-            if (actualByDate.putIfAbsent(row.date(), row.predicted()) != null)
-                throw new IllegalArgumentException("Duplicate return date: " + row.date());
+            actualByDate.computeIfAbsent(row.date(), ignored -> new ArrayList<>()).add(row.predicted());
         }
         List<Flag> flags = new ArrayList<>();
         for (var row : predictions) {
-            if (row.predicted() == null) continue;
-            Double actual = actualByDate.get(row.date());
-            if (actual == null) continue;
-            int positive = actual > 0 ? 1 : 0;
-            flags.add(new Flag(row.date(), row.predicted() == positive ? 1 : 0));
+            List<Double> actuals = actualByDate.get(row.date());
+            if (actuals == null) continue;
+            for (Double actual : actuals) {
+                int positive = actual != null && actual > 0 ? 1 : 0;
+                // pandas compares NaN as unequal, so it remains in the join with anomaly 0.
+                flags.add(new Flag(row.date(), row.predicted() != null && row.predicted() == positive ? 1 : 0));
+            }
         }
         return flags;
     }
 
     public static List<Summary> run(Path forecastDirectory, Path priceDirectory) throws IOException {
-        Map<String, Map<String, Integer>> byAsset = new TreeMap<>();
+        Map<String, List<Flag>> byAsset = new LinkedHashMap<>();
         for (String asset : ASSETS) {
             var flags = compare(read(forecastDirectory.resolve("market_forecast_" + asset + ".csv"), "predicted"),
                     read(priceDirectory.resolve("returns_data_" + asset + ".csv"), "return"));
-            Map<String, Integer> values = new TreeMap<>();
-            for (Flag flag : flags) {
-                if (values.putIfAbsent(flag.date(), flag.anomaly()) != null) throw new IllegalArgumentException("Duplicate joined forecast date: " + flag.date());
-            }
-            byAsset.put(asset, values);
+            byAsset.put(asset, flags);
             Path output = priceDirectory.resolve("anomaly_" + asset + ".csv");
             try (var writer = Files.newBufferedWriter(output, StandardCharsets.UTF_8);
                  CSVPrinter printer = new CSVPrinter(writer, CSVFormat.DEFAULT)) {
                 printer.printRecord("date", "anomaly_" + asset);
-                for (var entry : values.entrySet()) printer.printRecord(entry.getKey(), entry.getValue());
+                for (var flag : flags) printer.printRecord(flag.date(), flag.anomaly());
             }
         }
-        Map<String, Summary> complete = new TreeMap<>();
-        for (var entry : byAsset.get("di").entrySet()) {
-            String date = entry.getKey();
-            Integer ibov = byAsset.get("ibov").get(date), usdbrl = byAsset.get("usdbrl").get(date);
-            if (ibov != null && usdbrl != null) complete.put(date,
-                    new Summary(date, entry.getValue(), ibov, usdbrl, entry.getValue() + ibov + usdbrl));
+        Map<String, List<Integer>> ibov = byDate(byAsset.get("ibov"));
+        Map<String, List<Integer>> usdbrl = byDate(byAsset.get("usdbrl"));
+        List<Summary> complete = new ArrayList<>();
+        for (Flag di : byAsset.get("di")) {
+            List<Integer> ibovValues = ibov.get(di.date()), usdbrlValues = usdbrl.get(di.date());
+            if (ibovValues == null || usdbrlValues == null) continue;
+            for (int ibovValue : ibovValues) {
+                for (int usdbrlValue : usdbrlValues) {
+                complete.add(new Summary(di.date(), di.anomaly(), ibovValue, usdbrlValue,
+                        di.anomaly() + ibovValue + usdbrlValue));
+                }
+            }
         }
         Path output = priceDirectory.resolve("combined_anomalies.csv");
         try (var writer = Files.newBufferedWriter(output, StandardCharsets.UTF_8);
              CSVPrinter printer = new CSVPrinter(writer, CSVFormat.DEFAULT)) {
             printer.printRecord("date", "anomaly_di", "anomaly_ibov", "anomaly_usdbrl", "total_anomalies");
-            for (Summary row : complete.values()) printer.printRecord(row.date(), row.di(), row.ibov(), row.usdbrl(), row.total());
+            for (Summary row : complete) printer.printRecord(row.date(), row.di(), row.ibov(), row.usdbrl(), row.total());
         }
-        return List.copyOf(complete.values());
+        return List.copyOf(complete);
+    }
+
+    private static Map<String, List<Integer>> byDate(List<Flag> flags) {
+        Map<String, List<Integer>> result = new LinkedHashMap<>();
+        for (Flag flag : flags) result.computeIfAbsent(flag.date(), ignored -> new ArrayList<>()).add(flag.anomaly());
+        return result;
     }
 
     private static List<ForecastConsensus.Prediction> read(Path path, String valueColumn) throws IOException {
