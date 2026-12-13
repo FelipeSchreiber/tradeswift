@@ -30,8 +30,14 @@ class PortfolioOptimizationResourceTest {
     void rejectsInvalidReturnMatrix() {
         assertEquals(422, given().contentType("application/json").body("{\"returns\":[]}")
                 .post("/api/experimental/portfolio-opt/optimize").statusCode());
-        assertEquals(404, given().contentType("application/json").body("{}")
-                .post("/api/portfolio-opt/optimize").statusCode());
+        var simulated = given().contentType("application/json")
+                .body("{\"metric\":\"sharpe\",\"algorithms\":[\"equal_weight\"],\"seed\":7,\"n_assets\":3,\"n\":20}")
+                .post("/api/portfolio-opt/optimize");
+        assertEquals(200, simulated.statusCode());
+        assertEquals("sharpe", simulated.jsonPath().getString("metric"));
+        assertEquals(20, simulated.jsonPath().getList("dates").size());
+        assertEquals(1, simulated.jsonPath().getInt("results[0].rank"));
+        assertEquals(20, simulated.jsonPath().getList("results[0].equity").size());
         assertEquals(422, given().contentType("application/json")
                 .body("{\"returns\":[[0.01],[0.02]],\"iterations\":\"bad\"}")
                 .post("/api/experimental/portfolio-opt/optimize").statusCode());
