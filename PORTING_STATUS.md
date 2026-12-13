@@ -18,6 +18,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 | `src/strategy_object.py` | Evaluation contract partially represented | Evaluation contract partially represented | Strict schema, dates, finite simple returns, extra-field rejection |
 | `src/strategy_eval.py` | Evaluation and metrics port in part | Evaluation and metrics port in part | Metric-by-metric parity, histograms, drawdown episodes, seeded simulation |
 | `src/portfolio_opt.py` | Asset simulation and experimental optimizer core | Asset simulation and experimental optimizer core | Python-parity optimizer behavior, six algorithms, convergence histories, rankings, API |
+| `backtest_engine/backtest_engine.py` | Backtest return/equity core | Backtest return/equity core | CSV ingestion, duplicate dates, Plotly output, and full input edge-case parity |
 | `src/cvm_funds.py` and `api/routers/hedge_funds.py` | CVM endpoints, AUM and four performance series | CVM endpoints and AUM time series | Remaining hedge-fund routes, CSV/date edge cases and tied-order differences |
 | `data/collectors/cvm/*` | Not ported | Not ported | CVM ingestion, schemas, retry/cache, data validation |
 | `data/processors/cvm_balancos/*` | Not ported | Not ported | Balance sheet and income statement time series |
@@ -51,6 +52,11 @@ The Java Black-Scholes port now accepts one-dimensional inputs for the four
 array-capable `gk_price` arguments and supports equal-length or singleton
 broadcasting, including empty outputs. NumPy's multi-dimensional broadcasting
 and its full exception semantics are not represented by this Java overload.
+
+Java and C++ now implement the backtest's close-to-close return core with a
+one-row signal lag, left-joined signal dates, forward-filled missing closes,
+and compounded strategy equity. CSV loading, duplicate-date join behavior and
+the Plotly chart wrapper remain unported.
 
 The optimizer cores are not verified as Python-equivalent. Java exposes the collaborator's matrix-based API only at `/api/experimental/portfolio-opt/optimize`; this is not the Python API contract. Random number generation and analytic methods differ from Python, and SLSQP and differential evolution remain unimplemented. SVI/SABR calibration is not implemented: attempted bounded solvers did not reproduce SciPy reliably. CVM fund ordering is deterministic but differs from pandas for ties; a limit cutting a tie can select different funds.
 
