@@ -31,7 +31,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 | `data/processors/cvm_balancos/*` | Shared utilities, balance-sheet and DRE/DVA YTD/LTM builders, Latin-1 CSV ingestion, output CSVs and CLI summaries ported | Shared utilities, balance-sheet and DRE/DVA YTD/LTM builders, Latin-1 CSV ingestion, output CSVs and CLI summaries ported | Exact pandas CSV float/date formatting parity and data-backed validation remain |
 | `data/processors/funds/*` | TP_FUNDO correction, monthly categories, AUM indices, same-base performance, CDI excess returns, rolling AUM changes, information ratio, risk-budget allocation, and daily registry active-fund counts ported | TP_FUNDO correction, monthly categories, AUM indices, same-base performance, CDI excess returns, rolling AUM changes, information ratio, risk-budget allocation, and daily registry active-fund counts ported | Remaining data-backed workflows, plotting/Quarto rendering, CDA/file ingestion and broad production-data validation |
 | `data/lake.py` | `DataLake` root/category creation, `.parquet` asset paths, clear, and representation | `DataLake` root/category creation, `.parquet` asset paths, clear, and representation | Default root/configuration convention differences; data formats are handled by callers |
-| `data/ckan/schema.py`; `data/collectors/market/binance.py`, `binance_ckan.py`; `data/collectors/macro/*` | Frictionless `Field`/`Resource`/`Dataset` model and slug/type helpers; paginated Binance Spot OHLCV download and CKAN-style local catalog ingestion mapped through API; macro collector package is empty | Frictionless `Field`/`Resource`/`Dataset` model and slug/type helpers; paginated Binance Spot OHLCV download and CKAN-style local catalog ingestion mapped through API; macro collector package is empty | Generic CKANPipe dataframe ingest/read, DataLake manager, parquet support; Python/C++/Java CSV/date/schema parity and local HTTP fixtures; no macro functions currently exist to port |
+| `data/ckan/schema.py`, `data/ckan/pipe.py`; `data/collectors/market/binance.py`, `binance_ckan.py`; `data/collectors/macro/*` | Frictionless metadata model plus CKAN file materialization, SHA-256/statistics, datapackage/catalog upserts and readback of resource bytes; paginated Binance Spot collection; macro collector package is empty | Same CKAN metadata/persistence functions; paginated Binance Spot collection; macro collector package is empty | Python DataFrame serialization/readback, exact JSON/NDJSON/CSV byte parity, parquet engine; broader Python/C++/Java collector parity; no macro functions currently exist to port |
 | `etl/*` | Threshold signal, daily close-return wrapper/CLI, signal CSV gather/outer join, policy-signal split, first-difference/daily OHLC workflows, daily-informe full/incremental collector with schema normalization/append/truncate, seeded mock OHLCV and legacy RandomState simulated-price generators ported; hedge-fund NAV/EWMA/inverse-volatility core, NAV CSV→index CLI, quant-DI registry/liquidation filter, fund-return/index CSV outputs, and quant AUM streaming/CSV/JSON outputs ported | Threshold signal, daily close-return wrapper/CLI, signal CSV gather/outer join, policy-signal split, first-difference/daily OHLC workflows, daily-informe full/incremental collector with schema normalization/append/truncate, seeded mock OHLCV and legacy RandomState simulated-price generators ported; hedge-fund NAV/EWMA/inverse-volatility core, NAV CSV→index CLI, quant-DI registry/liquidation filter, fund-return/index CSV outputs, and quant AUM streaming/CSV/JSON outputs ported | Remaining file workflows, other AUM workflows, Plotly output, schemas/idempotency/error handling, seeded file fixtures and pandas missing/duplicate-date parity; real source data was unavailable for some ports |
 | `strategies/indicators/*` | Nine technical-indicator cores, trend strength, carry ratio, EWMA volatility file workflow, rolling mode, EWMA correlation/covariance ported; hedge-fund index vs CDI raw and 63-row smoothed signal CSV workflow ported | Nine technical-indicator cores, trend strength, carry ratio, EWMA volatility file workflow, rolling mode, EWMA correlation/covariance ported; hedge-fund index vs CDI raw and 63-row smoothed signal CSV workflow ported | Determinant and zero-mean Mahalanobis numerical cores added; remaining CSV/plot wrappers, rolling orchestration and broad missing-data parity remain |
 | `strategies/forecasting_returns/*` | Three-asset forecast consensus and forecast-vs-return anomaly CSV workflows ported | Three-asset forecast consensus and forecast-vs-return anomaly CSV workflows ported | XGBoost/model-selection workflows, ROC and Plotly output, date parsing and reproducible evaluation |
@@ -228,12 +228,15 @@ unverified.
   algorithms and generated numerical results still differ from Python.
 
 The generic Frictionless schema model (`Field`, `Resource`, `Dataset`),
-dataset slug normalization, pandas dtype mapping, and optional metadata
-serialization are represented in both target languages. A shared Python-generated
-datapackage fixture checks optional-field omission, resource schema/primary key,
-byte/hash/row statistics, and timestamps. Generic DataFrame-backed CKANPipe
-ingestion/readback and the standalone DataLake helper remain unported; this
-slice does not complete the CKAN subsystem.
+dataset slug normalization, pandas dtype mapping, optional metadata
+serialization, and CKAN persistence/upsert flow are represented in both
+target languages. A shared Python-generated datapackage fixture checks
+optional-field omission, resource schema/primary key, byte/hash/row statistics,
+and timestamps. Pipe tests cover resource readback and idempotent upserts. The
+pipe accepts already serialized bytes; Python DataFrame encoding/decoding,
+exact CSV/JSON/NDJSON byte parity, and parquet support remain open. The
+standalone DataLake path manager is ported and tested.
 
-After the schema-model addition, the complete C++ `make test` suite passed,
-including the new Python datapackage-fixture test and all API contract scripts.
+After the schema, DataLake, and CKAN persistence additions, the complete C++
+`make test` suite passed, including Python fixture/hash checks and all API
+contract scripts.
