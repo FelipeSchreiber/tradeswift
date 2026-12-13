@@ -17,7 +17,9 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Objects;
 import org.apache.commons.csv.CSVFormat;
+import org.apache.commons.csv.CSVParser;
 import org.apache.commons.csv.CSVPrinter;
+import org.apache.commons.csv.CSVRecord;
 
 /** CKAN datapackage/catalog persistence for caller-serialized resource bytes. */
 public final class CkanPipe {
@@ -135,6 +137,70 @@ public final class CkanPipe {
         Path path = datasetDir(ownerOrg, datasetName).resolve(found.path("path").asText());
         try { return Files.readAllBytes(path); }
         catch (IOException ex) { throw new IllegalStateException("Cannot read CKAN resource: " + path, ex); }
+    }
+
+    /** Read scalar CSV/JSON records into typed JSON rows; Parquet requires an external engine. */
+    public ArrayNode readResourceRecords(String ownerOrg, String datasetName, String resourceName) {
+        JsonNode datapackage = loadDatapackage(ownerOrg, datasetName);
+        JsonNode found = null;
+        for (JsonNode candidate : datapackage.path("resources"))
+            if (candidate.path("name").asText().equals(resourceName)) { found = candidate; break; }
+        if (found == null) throw new IllegalArgumentException("Recurso '" + resourceName + "' não existe em " + ownerOrg + "/" + datasetName);
+        Path path = datasetDir(ownerOrg, datasetName).resolve(found.path("path").asText());
+        String format = found.path("format").asText("csv").toLowerCase();
+        try {
+            byte[] bytes = Files.readAllBytes(path);
+            if (format.equals("json") || format.equals("ndjson")) {
+                JsonNode records = JSON.readTree(bytes);
+                if (!records.isArray()) throw new IllegalArgumentException("CKAN records resource must contain a JSON array");
+                return (ArrayNode) records;
+            }
+            if (!format.equals("csv")) throw new IllegalArgumentException("Unsupported table format: " + format);
+            var parser = CSVParser.parse(new String(bytes, java.nio.charset.Charset.forName(found.path("encoding").asText("utf-8"))),
+                    CSVFormat.DEFAULT.builder().setHeader().setSkipHeaderRecord(true).setIgnoreEmptyLines(true).build());
+            try (parser) {
+                List<String> columns = parser.getHeaderNames();
+                List<CSVRecord> rows = parser.getRecords();
+                List<Integer> types = new ArrayList<>();
+                for (int c = 0; c < columns.size(); c++) types.add(inferColumnType(rows, c));
+                ArrayNode result = JSON.createArrayNode();
+                for (CSVRecord row : rows) {
+                    ObjectNode record = JSON.createObjectNode();
+                    for (int c = 0; c < columns.size(); c++) record.set(columns.get(c), typedCsvValue(row.get(c), types.get(c)));
+                    result.add(record);
+                }
+                return result;
+            }
+        } catch (IOException ex) { throw new IllegalStateException("Cannot read CKAN table: " + path, ex); }
+    }
+
+    private static int inferColumnType(List<CSVRecord> rows, int column) {
+        boolean integer = true, numeric = true, bool = true;
+        for (CSVRecord row : rows) {
+            String value = row.get(column);
+            if (isCsvNull(value)) continue;
+            bool &= value.equals("True") || value.equals("False");
+            try { Long.parseLong(value); } catch (NumberFormatException ex) { integer = false; }
+            try { double d = Double.parseDouble(value); numeric &= Double.isFinite(d); } catch (NumberFormatException ex) { numeric = false; }
+        }
+        return bool ? 3 : integer ? 1 : numeric ? 2 : 0;
+    }
+
+    private static JsonNode typedCsvValue(String value, int type) {
+        if (isCsvNull(value)) return JSON.getNodeFactory().nullNode();
+        try {
+            return switch (type) {
+                case 1 -> JSON.getNodeFactory().numberNode(Long.parseLong(value));
+                case 2 -> JSON.getNodeFactory().numberNode(Double.parseDouble(value));
+                case 3 -> JSON.getNodeFactory().booleanNode(value.equals("True"));
+                default -> JSON.getNodeFactory().textNode(value);
+            };
+        } catch (NumberFormatException ex) { return JSON.getNodeFactory().textNode(value); }
+    }
+
+    private static boolean isCsvNull(String value) {
+        return value.isEmpty() || value.equals("NA") || value.equals("N/A") || value.equals("NaN")
+                || value.equals("nan") || value.equals("null") || value.equals("None");
     }
 
     public JsonNode loadCatalog() {

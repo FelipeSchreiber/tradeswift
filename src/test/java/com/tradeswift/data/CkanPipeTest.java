@@ -50,11 +50,18 @@ class CkanPipeTest {
         pipe.ingestCsv(List.of("name", "value", "flag", "missing"), rows, dataset, resource);
         assertArrayEquals(Files.readAllBytes(Path.of("tests/fixtures/ckan-csv/reference.csv")),
                 pipe.readResource("acme", "prices", "bars"));
+        var csvRecords = pipe.readResourceRecords("acme", "prices", "bars");
+        assertEquals(3, csvRecords.size());
+        assertEquals("alpha", csvRecords.get(0).path("name").asText());
+        assertEquals(1.0, csvRecords.get(0).path("value").asDouble());
+        assertEquals(true, csvRecords.get(0).path("flag").asBoolean());
+        assertEquals(true, csvRecords.get(0).path("missing").isNull());
         assertEquals(3, pipe.loadDatapackage("acme", "prices").path("resources").get(0).path("rowcount").asInt());
         byte[] json = Files.readAllBytes(Path.of("tests/fixtures/ckan-csv/reference.json"));
         var jsonResource = new CkanSchema.Resource("bars-json", "bars.json"); jsonResource.format = "json";
         pipe.ingestRecords(List.of("name", "value", "flag", "missing"), rows, dataset, jsonResource);
         assertArrayEquals(json, pipe.readResource("acme", "prices", "bars-json"));
+        assertEquals(1.0, pipe.readResourceRecords("acme", "prices", "bars-json").get(0).path("value").asDouble());
         var ndjsonResource = new CkanSchema.Resource("bars-ndjson", "bars.ndjson"); ndjsonResource.format = "ndjson";
         pipe.ingestRecords(List.of("name", "value", "flag", "missing"), rows, dataset, ndjsonResource);
         assertArrayEquals(json, pipe.readResource("acme", "prices", "bars-ndjson"));
