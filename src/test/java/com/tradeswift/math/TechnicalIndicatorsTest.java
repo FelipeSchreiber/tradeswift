@@ -34,4 +34,21 @@ class TechnicalIndicatorsTest {
         assertEquals(-.5,average.difference()[2],1e-12);
         assertArrayEquals(new int[close.length],TechnicalIndicators.movingAverageSignals(close.length));
     }
+    @Test void macdStochasticAndCciMatchPandasFixtures() {
+        double[] close={10,9,8,7,6,7,8,9,10,9,8,7,8,9,10};
+        var macd=TechnicalIndicators.macd(close,3,5,2);
+        assertEquals(6.9375,macd.fastEma()[4],1e-12);
+        assertEquals(-.5941358024691368,macd.signalLine()[4],1e-12);
+        assertEquals(.05319787379972574,macd.histogram()[5],1e-12);
+        assertArrayEquals(new int[]{0,-1,0,0,0,1,0,0,0,-1,0,0,1,0,0},TechnicalIndicators.macdSignals(macd.histogram()));
+        double[] high=java.util.Arrays.stream(close).map(x->x+1).toArray();
+        double[] low=java.util.Arrays.stream(close).map(x->x-1).toArray();
+        var stochastic=TechnicalIndicators.stochastic(high,low,close,3,2);
+        assertEquals(25,stochastic.percentK()[2],1e-12);assertEquals(45.83333333333333,stochastic.percentD()[5],1e-12);
+        assertEquals(33.33333333333334,stochastic.stochasticSignal()[5],1e-12);
+        assertArrayEquals(new int[]{0,0,0,0,0,1,0,0,0,-1,0,0,1,0,0},TechnicalIndicators.stochasticSignals(stochastic.percentK(),stochastic.percentD()));
+        var cci=TechnicalIndicators.cci(high,low,close,3);
+        assertEquals(-100,cci.cci()[2],1e-10);assertEquals(50,cci.cci()[5],1e-10);
+        assertArrayEquals(new int[]{0,0,0,0,0,1,0,0,0,-1,0,0,1,0,0},TechnicalIndicators.cciSignals(cci.cci(),100));
+    }
 }
