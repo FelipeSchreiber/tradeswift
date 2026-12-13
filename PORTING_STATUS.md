@@ -26,7 +26,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 | `data/lake.py` | `DataLake` root/category creation, `.parquet` asset paths, clear, and representation | `DataLake` root/category creation, `.parquet` asset paths, clear, and representation | Default root/configuration convention differences; data formats are handled by callers |
 | `data/ckan/schema.py`, `data/ckan/pipe.py`, `data/collectors/market/*`, `data/collectors/macro/*` | Frictionless metadata model plus CKAN file materialization, SHA-256/statistics, datapackage/catalog upserts and readback of resource bytes; Binance Spot collector and route ingestion | Same CKAN metadata/persistence functions; Binance Spot collector and route ingestion | Python DataFrame serialization/readback, exact JSON/NDJSON/CSV byte parity, parquet engine, and future macro collectors |
 | `etl/*` | Threshold signal, daily close-return, policy-signal split, first-difference and daily OHLC transforms ported | Threshold signal, daily close-return, policy-signal split, first-difference and daily OHLC transforms ported | Remaining file wrappers, ETL stages, schemas, idempotency and error handling |
-| `strategies/indicators/*` | Nine technical-indicator cores, trend strength, carry ratio, rolling mode, EWMA correlation/covariance, pandas `adjust=False` terminal variance-covariance, rolling determinant, MACD, RSI, Bollinger, Stochastic, CCI, moving-average and ADX signal CSV workflows ported | Same numerical cores and file workflows ported | Determinant/MACD/RSI/Bollinger/Stochastic/CCI/moving-average/ADX chart and PDF rendering, other CSV/plot wrappers and broad missing-data parity remain |
+| `strategies/indicators/*` | Nine technical-indicator cores, trend strength, carry ratio, rolling mode, EWMA correlation/covariance, pandas `adjust=False` terminal variance-covariance, rolling determinant, MACD, RSI, Bollinger, Stochastic, CCI, moving-average, ADX and PSAR signal CSV workflows ported | Same numerical cores and file workflows ported | Determinant/MACD/RSI/Bollinger/Stochastic/CCI/moving-average/ADX/PSAR chart and PDF rendering, other CSV/plot wrappers and broad missing-data parity remain |
 | `strategies/forecasting_returns/*` | Three-asset forecast consensus and forecast-vs-return anomaly CSV workflows ported | Three-asset forecast consensus and forecast-vs-return anomaly CSV workflows ported | XGBoost/model-selection workflows, ROC and Plotly output, date parsing and reproducible evaluation |
 | `lib/strategy_and_portfolio_obj.py` | Signal-return calculation, Strategy/Portfolio models and JSON persistence | Signal-return calculation, Strategy/Portfolio models and JSON persistence | Legacy Python pickle conversion and full pandas missing/non-finite parity |
 | `api/routers/options.py` | Surface, interpolation, local-vol surface and price routes present | Surface, interpolation, local-vol surface and price routes present | Full request/response and seeded numerical parity; malformed input parity |
@@ -189,7 +189,7 @@ Pipe tests verify resource bytes, SHA-256/statistics, readback, and idempotent
 resource/catalog upserts. The pipe accepts already serialized bytes; Python
 DataFrame encoding/decoding, exact CSV/JSON/NDJSON byte parity, and parquet
 support remain open. The standalone DataLake path manager is ported and tested.
-Java 21 `mvn -q test` passed all 174 tests after these additions.
+Java 21 `mvn -q test` passed all 175 tests after these additions.
 
 The deprecated rolling correlation-determinant script now has Java and C++
 file adapters. They inner-join all three `date,Correlation` CSVs with pandas'
@@ -217,3 +217,5 @@ The CCI CSV workflow now writes typical price, mean-deviation CCI, and next-day 
 The moving-average CSV workflow now adds the source 5/21 and 50/200 rolling-average columns and differences. It also preserves the Python runner’s disabled crossover logic, producing a shifted zero signal after the initial missing value. Java matches a pandas fixture with custom windows; PDF rendering remains open.
 
 The ADX CSV workflow now writes directional indicators, ADX strength, signed ADX, and next-day threshold signals. Java and C++ match a pandas fixture with partial rolling windows. That fixture also corrected Java ADX rolling-mean behavior to match pandas `min_periods=1`; Plotly/PDF output remains open.
+
+The PSAR CSV workflow writes the source SAR, trend, derived signal score, and next-day close-vs-SAR signal. Java and C++ match a Python fixture using custom acceleration parameters, including reversals; chart/PDF output remains open.
