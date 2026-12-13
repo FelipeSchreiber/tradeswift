@@ -3,6 +3,7 @@ package com.tradeswift.api;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.tradeswift.math.BlackScholes;
+import com.tradeswift.math.LocalVolSurface;
 import com.tradeswift.math.SmileInterpolation;
 import com.tradeswift.math.VolatilityModels;
 import jakarta.ws.rs.DefaultValue;
@@ -25,11 +26,14 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.TreeMap;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 @Path("/api/binance")
 @Produces(MediaType.APPLICATION_JSON)
 public class BinanceOptionsResource {
+    public static class LocalVolInput { public String underlying="BTCUSDT",method="poly"; public double k=0,T=.25; }
+    public static class BinanceSimInput extends LocalVolInput { public String model="local_vol"; public Double sigma,v0,theta; public double kappa=2,xi=.5,rho=-.5; public int n_paths=20000,n_keep=80; }
     private static final ObjectMapper JSON=new ObjectMapper();
     private static final HttpClient CLIENT=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build();
     private static volatile JsonNode cachedInfo;
@@ -107,6 +111,15 @@ public class BinanceOptionsResource {
         return Response.ok(Map.of("method",method,"underlying",underlying,"spot",spot,"deltas",List.of(.10,.25,.50,.75,.90),"slices",fittedSlices)).build();
     }
 
+    @jakarta.ws.rs.POST @Path("/localvol/surface")
+    public Response localVolSurface(LocalVolInput input){try{var built=buildBinanceLv(input.underlying,input.method);double[] ks=linspace(built.minK(),built.maxK(),41),ts=linspace(built.minT(),built.maxT(),30);List<List<Double>> local=new ArrayList<>(),implied=new ArrayList<>();for(double t:ts){List<Double> lr=new ArrayList<>(),ir=new ArrayList<>();for(double k:ks){lr.add(built.surface().localVol(k,t));ir.add(built.surface().impliedVol(k,t));}local.add(lr);implied.add(ir);}return Response.ok(Map.of("method",built.method(),"ks",toList(ks),"Ts",toList(ts),"local",local,"implied",implied)).build();}catch(Exception e){return binanceError(e);}}
+
+    @jakarta.ws.rs.POST @Path("/localvol/decompose")
+    public Response localVolDecompose(LocalVolInput input){try{var built=buildBinanceLv(input.underlying,input.method);double time=Math.max(built.minT(),Math.min(built.maxT(),input.T));var d=built.surface().decompose(input.k,time);Map<String,Object> out=new LinkedHashMap<>();out.put("method",built.method());out.put("T_min",built.minT());out.put("T_max",built.maxT());out.put("k",d.k());out.put("T",d.time());out.put("w",d.w());out.put("implied_vol",d.impliedVol());out.put("dwdk",d.dwdk());out.put("d2wdk2",d.d2wdk2());out.put("dwdT",d.dwdT());out.put("term_skew",d.termSkew());out.put("term_quartic",d.termQuartic());out.put("term_curv",d.termCurvature());out.put("denom",d.denominator());out.put("v_loc",d.localVariance());out.put("sigma_lv",d.localVol());return Response.ok(out).build();}catch(Exception e){return binanceError(e);}}
+
+    @jakarta.ws.rs.POST @Path("/simulate")
+    public Response simulate(BinanceSimInput input){try{var built=buildBinanceLv(input.underlying,input.method);String model=List.of("gbm","slv").contains(input.model)?input.model:"local_vol";var s=built.surface().simulatePaths(model,input.T,input.sigma,input.v0,input.kappa,input.theta,input.xi,input.rho,input.n_paths,input.n_keep,60,7);List<List<Double>> paths=s.paths();return Response.ok(Map.of("t",s.times(),"paths",paths,"ST",Map.of("x",s.terminalX(),"density",s.terminalDensity()),"mean",s.mean(),"std",s.standardDeviation(),"F",s.forward(),"model",input.model,"method",built.method(),"T",input.T)).build();}catch(Exception e){return binanceError(e);}}
+
     private synchronized JsonNode exchangeInfo()throws Exception{long now=System.nanoTime();if(cachedInfo!=null&&now-cacheTime<Duration.ofSeconds(300).toNanos())return cachedInfo;cachedInfo=get(eapi+"/eapi/v1/exchangeInfo");cacheTime=now;return cachedInfo;}
     private Map<String,Object> check(String name,String url,boolean system){long start=System.nanoTime();try{JsonNode response=get(url);double latency=(System.nanoTime()-start)/1e6;boolean ok=system?response.path("status").asInt(-1)==0:true;Map<String,Object> item=new LinkedHashMap<>();item.put("service",name);item.put("ok",ok);item.put("latency_ms",system?null:Math.round(latency*10)/10.0);item.put("detail",system?response.path("msg").asText(""):"operacional");return item;}catch(Exception e){Map<String,Object> item=new LinkedHashMap<>();item.put("service",name);item.put("ok",false);item.put("latency_ms",null);item.put("detail",e.getMessage()==null?e.getClass().getSimpleName():e.getMessage());return item;}}
     private static int sliceEnd(int size,int count){return count>=0?Math.min(size,count):Math.max(0,size+count);}
@@ -114,6 +127,22 @@ public class BinanceOptionsResource {
     private static Double price(JsonNode value){try{double v=value==null?Double.NaN:Double.parseDouble(value.asText());return v>0&&Double.isFinite(v)?v:null;}catch(Exception ignored){return null;}}
     private record Point(double k,double iv){}
     private record Slice(String tenor,double time,List<Point> points){}
+    private record BuiltLocalVol(LocalVolSurface surface,String method,double minK,double maxK,double minT,double maxT){}
+    private BuiltLocalVol buildBinanceLv(String underlying,String requested)throws Exception{
+        String method=List.of("linear","spline","poly","svi","sabr").contains(requested)?requested:"poly";var response=surface(underlying);if(response.getStatus()!=200)throw new IllegalStateException("Binance EAPI: surface request failed");
+        @SuppressWarnings("unchecked") Map<String,Object> surf=(Map<String,Object>)response.getEntity();double spot=((Number)surf.get("spot")).doubleValue();
+        @SuppressWarnings("unchecked") List<Double> grid=(List<Double>)surf.get("ks");@SuppressWarnings("unchecked") List<Double> times=(List<Double>)surf.get("Ts");
+        @SuppressWarnings("unchecked") List<Map<String,Object>> rows=(List<Map<String,Object>>)surf.get("points");TreeMap<String,List<Map<String,Object>>> groups=new TreeMap<>();for(var row:rows)groups.computeIfAbsent((String)row.get("tenor"),ignored->new ArrayList<>()).add(row);
+        List<LocalVolSurface.Slice> slices=new ArrayList<>();double minT=Double.POSITIVE_INFINITY,maxT=0;
+        for(var entry:groups.entrySet()){var points=entry.getValue().stream().sorted(Comparator.comparingDouble(p->((Number)p.get("k")).doubleValue())).toList();if(points.size()<3)continue;double[] k=points.stream().mapToDouble(p->((Number)p.get("k")).doubleValue()).toArray(),iv=points.stream().mapToDouble(p->((Number)p.get("iv")).doubleValue()).toArray(),strikes=points.stream().mapToDouble(p->((Number)p.get("K")).doubleValue()).toArray();double t=((Number)points.getFirst().get("T")).doubleValue();java.util.function.DoubleUnaryOperator vol;
+            if(method.equals("svi")){var p=VolatilityModels.fitSviSlice(k,iv,t).params();vol=x->VolatilityModels.sviImpliedVol(x,t,p);}
+            else if(method.equals("sabr")){var p=VolatilityModels.fitSabrSlice(spot,strikes,iv,t,.5).params();vol=x->VolatilityModels.sabrVol(spot,spot*Math.exp(x),t,p);}
+            else vol=SmileInterpolation.fit(k,iv,method).volatility();slices.add(new LocalVolSurface.Slice(t,x->{double v=Math.max(vol.applyAsDouble(x),1e-8);return v*v*t;}));minT=Math.min(minT,t);maxT=Math.max(maxT,t);
+        }
+        if(slices.isEmpty()||times.isEmpty()||grid.isEmpty())throw new IllegalStateException("Binance: sem cotações de opções válidas");return new BuiltLocalVol(new LocalVolSurface(slices,spot,0,0),method,grid.getFirst(),grid.getLast(),minT,maxT);
+    }
+    private static Response binanceError(Exception e){return Response.status(502).entity(Map.of("detail","Binance EAPI: "+(e.getMessage()==null?e.getClass().getSimpleName():e.getMessage()))).build();}
+    private static List<Double> toList(double[] values){List<Double> out=new ArrayList<>(values.length);for(double x:values)out.add(x);return out;}
     private record DeltaK(double delta,double k){}
     private static Double deltaK(List<DeltaK> points,double target){if(points.isEmpty()||target<points.getFirst().delta()||target>points.getLast().delta())return null;for(int i=1;i<points.size();i++)if(target<=points.get(i).delta()){var a=points.get(i-1);var b=points.get(i);double w=(target-a.delta())/(b.delta()-a.delta());return a.k()*(1-w)+b.k()*w;}return points.getLast().k();}
     private static double curveAt(List<Map<String,Object>> curve,double x){for(int i=1;i<curve.size();i++){double x1=((Number)curve.get(i).get("k")).doubleValue();if(x<=x1){double x0=((Number)curve.get(i-1).get("k")).doubleValue(),y0=((Number)curve.get(i-1).get("iv")).doubleValue(),y1=((Number)curve.get(i).get("iv")).doubleValue();return y0+(x-x0)*(y1-y0)/(x1-x0);}}return ((Number)curve.getLast().get("iv")).doubleValue();}
