@@ -2,6 +2,7 @@ package com.tradeswift.api;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.tradeswift.math.BlackScholes;
 import jakarta.ws.rs.DefaultValue;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
@@ -62,9 +63,34 @@ public class BinanceOptionsResource {
         }catch(Exception e){return Response.status(502).entity(Map.of("detail","Binance EAPI: "+e.getMessage())).build();}
     }
 
+    @GET @Path("/options/surface")
+    public Response surface(@QueryParam("underlying") @DefaultValue("BTCUSDT") String underlying){
+        var response=chain(underlying,14,16);if(response.getStatus()!=200)return Response.status(502).entity(response.getEntity()).build();
+        @SuppressWarnings("unchecked") Map<String,Object> chain=(Map<String,Object>)response.getEntity();double spot=((Number)chain.get("spot")).doubleValue();
+        double now=chain.get("time") instanceof Number n?n.doubleValue():0;double yearMs=365.0*24*3600*1000;List<Map<String,Object>> points=new ArrayList<>();List<Slice> slices=new ArrayList<>();
+        @SuppressWarnings("unchecked") List<Map<String,Object>> expiries=(List<Map<String,Object>>)chain.get("expiries");
+        for(var expiry:expiries){double time=(((Number)expiry.get("expiry")).doubleValue()-now)/yearMs;if(time<1.0/365)continue;String tenor=(String)expiry.get("expiry_label");
+            @SuppressWarnings("unchecked") List<Map<String,Object>> rows=(List<Map<String,Object>>)expiry.get("rows");List<Point> current=new ArrayList<>();
+            for(var row:rows){double strike=((Number)row.get("strike")).doubleValue();String option=strike<spot?"put":"call";
+                @SuppressWarnings("unchecked") Map<String,Object> quote=(Map<String,Object>)row.get(option);Object midObject=quote.get("mid");if(!(midObject instanceof Number))continue;double mid=((Number)midObject).doubleValue();if(!(mid>0))continue;
+                double iv=BlackScholes.impliedVol(mid,spot,strike,time,0,0,option);if(!Double.isFinite(iv)||!(iv>0))continue;double k=Math.log(strike/spot);
+                Map<String,Object> point=new LinkedHashMap<>();point.put("tenor",tenor);point.put("T",time);point.put("F",spot);point.put("k",round(k,6));point.put("K",round(strike,4));point.put("option",option);point.put("price",round(mid,5));point.put("iv",round(iv,6));points.add(point);current.add(new Point(k,iv));
+            }
+            current.sort(Comparator.comparingDouble(Point::k));if(current.size()>=3)slices.add(new Slice(tenor,time,current));
+        }
+        double min=slices.stream().flatMap(s->s.points().stream()).mapToDouble(Point::k).min().orElse(-.2),max=slices.stream().flatMap(s->s.points().stream()).mapToDouble(Point::k).max().orElse(.2);double[] grid=linspace(min,max,61);List<Double> ks=new ArrayList<>();for(double k:grid)ks.add(round(k,4));
+        List<Double> times=new ArrayList<>();List<List<Double>> z=new ArrayList<>();List<String> tenors=new ArrayList<>();for(var slice:slices){times.add(slice.time());tenors.add(slice.tenor());List<Double> row=new ArrayList<>();for(double k:grid)row.add(interpolate(slice.points(),k));z.add(row);}
+        Map<String,Object> out=new LinkedHashMap<>();out.put("underlying",underlying);out.put("spot",spot);out.put("ks",ks);out.put("Ts",times);out.put("z",z);out.put("tenors",tenors);out.put("points",points);return Response.ok(out).build();
+    }
+
     private synchronized JsonNode exchangeInfo()throws Exception{long now=System.nanoTime();if(cachedInfo!=null&&now-cacheTime<Duration.ofSeconds(300).toNanos())return cachedInfo;cachedInfo=get(eapi+"/eapi/v1/exchangeInfo");cacheTime=now;return cachedInfo;}
     private Map<String,Object> check(String name,String url,boolean system){long start=System.nanoTime();try{JsonNode response=get(url);double latency=(System.nanoTime()-start)/1e6;boolean ok=system?response.path("status").asInt(-1)==0:true;Map<String,Object> item=new LinkedHashMap<>();item.put("service",name);item.put("ok",ok);item.put("latency_ms",system?null:Math.round(latency*10)/10.0);item.put("detail",system?response.path("msg").asText(""):"operacional");return item;}catch(Exception e){Map<String,Object> item=new LinkedHashMap<>();item.put("service",name);item.put("ok",false);item.put("latency_ms",null);item.put("detail",e.getMessage()==null?e.getClass().getSimpleName():e.getMessage());return item;}}
     private static int sliceEnd(int size,int count){return count>=0?Math.min(size,count):Math.max(0,size+count);}
     private static JsonNode get(String url)throws Exception{var request=HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(12)).header("User-Agent","tradeswift").GET().build();var response=CLIENT.send(request,HttpResponse.BodyHandlers.ofString());if(response.statusCode()<200||response.statusCode()>=300)throw new IllegalStateException("HTTP "+response.statusCode()+" from "+url);return JSON.readTree(response.body());}
     private static Double price(JsonNode value){try{double v=value==null?Double.NaN:Double.parseDouble(value.asText());return v>0&&Double.isFinite(v)?v:null;}catch(Exception ignored){return null;}}
+    private record Point(double k,double iv){}
+    private record Slice(String tenor,double time,List<Point> points){}
+    private static double interpolate(List<Point> points,double x){if(x<=points.getFirst().k())return points.getFirst().iv();if(x>=points.getLast().k())return points.getLast().iv();for(int i=1;i<points.size();i++)if(x<=points.get(i).k()){var a=points.get(i-1);var b=points.get(i);double w=(x-a.k())/(b.k()-a.k());return a.iv()*(1-w)+b.iv()*w;}return points.getLast().iv();}
+    private static double[] linspace(double a,double b,int n){double[]out=new double[n];for(int i=0;i<n;i++)out[i]=i==n-1?b:a+(b-a)*i/(n-1);return out;}
+    private static double round(double v,int scale){double factor=Math.pow(10,scale);return Math.rint(v*factor)/factor;}
 }
