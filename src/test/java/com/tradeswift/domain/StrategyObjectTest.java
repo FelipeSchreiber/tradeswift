@@ -11,6 +11,22 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 class StrategyObjectTest {
+    @Test void jsonParserAppliesDefaultsAliasesAndRejectsExtraFields() {
+        var parsed = StrategyObject.fromJson("""
+                {"id":"s","name":"S","model":"M","params":{"k":"1.25"},
+                 "returns":[{"date":"2025-01-02","ret":0.01},
+                            {"date":"2025-01-03T00:00:00","return":-0.02}]}
+                """);
+        assertEquals("", parsed.description());
+        assertEquals(Map.of("k", 1.25), parsed.params());
+        assertEquals("2025-01-02", parsed.toMap().get("returns") instanceof List<?> rows
+                ? ((Map<?, ?>) rows.get(0)).get("date") : null);
+        assertThrows(IllegalArgumentException.class, () -> StrategyObject.fromJson("""
+                {"id":"s","name":"S","model":"M","returns":[
+                  {"date":"2025-01-02","return":0},{"date":"2025-01-03","return":0}],"extra":1}
+                """));
+    }
+
     @Test void builderSerializationTableAndValidationMatchPythonContract() {
         var strategy = StrategyObject.makeStrategy("s", "S", "M", "", Map.of("k", 1),
                 List.of(LocalDate.parse("2025-01-02"), LocalDate.parse("2025-01-03"), LocalDate.parse("2025-01-06")),

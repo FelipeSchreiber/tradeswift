@@ -46,7 +46,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 
 ## Current limitations
 
-This ledger is an initial source-tree inventory, not a claim that every file has been fully compared. Latest Java 21 `mvn -q test` passed all 155 tests, including reusable strategy-object coverage, the paginated Binance collector, and pandas `adjust=False` EWMA variance-covariance fixtures. Latest C++ `make test` passed with paginated Binance, EWMA, and daily-informe fixtures.
+This ledger is an initial source-tree inventory, not a claim that every file has been fully compared. Latest Java 21 `mvn -q test` passed all 156 tests, including reusable strategy-object parsing, the paginated Binance collector, and pandas `adjust=False` EWMA variance-covariance fixtures. Latest C++ `make test` passed with strategy-object parsing, paginated Binance, EWMA, and daily-informe fixtures.
 
 Java and C++ Black-Scholes pricing now accept arbitrary-rank array inputs for
 the four array-capable `gk_price` arguments, including NumPy-style trailing-axis

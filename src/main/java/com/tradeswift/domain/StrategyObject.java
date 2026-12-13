@@ -56,6 +56,71 @@ public record StrategyObject(String id, String name, String model, String descri
         return new StrategyObject(id, name, model, description, numericParams, points);
     }
 
+    /** Parse the public JSON contract, including Python model defaults and the {@code ret} input alias. */
+    public static StrategyObject fromJson(String source) {
+        try {
+            JsonNode root = JSON.readTree(source);
+            if (root == null || !root.isObject()) throw new IllegalArgumentException("strategy must be an object");
+            rejectExtras(root, List.of("id", "name", "model", "description", "params", "returns"));
+            String id = requiredText(root, "id");
+            String name = requiredText(root, "name");
+            String model = requiredText(root, "model");
+            String description = root.has("description") ? text(root.get("description"), "description") : "";
+            Map<String, Double> params = new LinkedHashMap<>();
+            JsonNode rawParams = root.get("params");
+            if (rawParams != null) {
+                if (!rawParams.isObject()) throw new IllegalArgumentException("params must be an object");
+                rawParams.fields().forEachRemaining(entry -> params.put(entry.getKey(), numeric(entry.getValue())));
+            }
+            JsonNode rawReturns = root.get("returns");
+            if (rawReturns == null || !rawReturns.isArray()) throw new IllegalArgumentException("returns must be an array");
+            List<ReturnPoint> points = new ArrayList<>(rawReturns.size());
+            rawReturns.forEach(point -> {
+                if (!point.isObject()) throw new IllegalArgumentException("return point must be an object");
+                rejectExtras(point, List.of("date", "return", "ret"));
+                if (point.has("return") && point.has("ret")) throw new IllegalArgumentException("return alias provided twice");
+                JsonNode rawDate = point.get("date");
+                if (rawDate == null || !rawDate.isTextual()) throw new IllegalArgumentException("date must be a string");
+                String dateText = rawDate.textValue();
+                LocalDate date;
+                try { date = LocalDate.parse(dateText); }
+                catch (RuntimeException dateError) {
+                    date = LocalDateTime.parse(dateText).toLocalDate();
+                }
+                JsonNode rawValue = point.has("return") ? point.get("return") : point.get("ret");
+                if (rawValue == null) throw new IllegalArgumentException("return is required");
+                points.add(new ReturnPoint(date, numeric(rawValue)));
+            });
+            return new StrategyObject(id, name, model, description, params, points);
+        } catch (IOException error) {
+            throw new IllegalArgumentException("invalid strategy JSON", error);
+        }
+    }
+
+    private static void rejectExtras(JsonNode object, List<String> allowed) {
+        object.fieldNames().forEachRemaining(field -> {
+            if (!allowed.contains(field)) throw new IllegalArgumentException("extra field: " + field);
+        });
+    }
+
+    private static String requiredText(JsonNode object, String field) {
+        JsonNode value = object.get(field);
+        if (value == null) throw new IllegalArgumentException(field + " is required");
+        return text(value, field);
+    }
+
+    private static String text(JsonNode value, String field) {
+        if (!value.isTextual()) throw new IllegalArgumentException(field + " must be a string");
+        return value.textValue();
+    }
+
+    private static double numeric(JsonNode value) {
+        if (value.isNumber()) return value.doubleValue();
+        if (value.isBoolean()) return value.booleanValue() ? 1.0 : 0.0;
+        if (value.isTextual()) return Double.parseDouble(value.textValue().trim().replaceAll("(?<=\\d)_(?=\\d)", ""));
+        throw new IllegalArgumentException("value must be numeric");
+    }
+
     /** JSON-mode serialization uses the public alias {@code return}, never the Java field name. */
     public Map<String, Object> toMap() {
         Map<String, Object> result = new LinkedHashMap<>();
