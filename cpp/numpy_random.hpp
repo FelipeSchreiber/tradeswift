@@ -10,6 +10,7 @@ class NumpyRandom {
   explicit NumpyRandom(std::uint64_t seed);
   std::uint64_t next_uint64();
   double uniform();
+  double standard_exponential();
   double normal();
 
  private:

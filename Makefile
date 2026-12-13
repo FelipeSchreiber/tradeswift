@@ -48,7 +48,7 @@ CVM_BALANCE_COLLECTOR_TEST := $(BUILD_DIR)/cvm-balance-collector-test
 CVM_BALANCE_COLLECTOR_CLI := $(BUILD_DIR)/cvm-balance-collector
 IBOV_TICKER_MAP_CLI := $(BUILD_DIR)/ibov-ticker-map
 MATH_SOURCES := cpp/black_scholes.cpp cpp/volatility_models.cpp cpp/local_vol_surface.cpp cpp/log_spot_simulation.cpp cpp/numpy_random.cpp cpp/market_surface.cpp cpp/smile_interpolation.cpp cpp/backtest_engine.cpp cpp/ewma_volatility.cpp
-MATH_HEADERS := cpp/black_scholes.hpp cpp/volatility_models.hpp cpp/local_vol_surface.hpp cpp/log_spot_simulation.hpp cpp/numpy_random.hpp cpp/market_surface.hpp cpp/smile_interpolation.hpp cpp/backtest_engine.hpp cpp/ewma_volatility.hpp
+MATH_HEADERS := cpp/black_scholes.hpp cpp/volatility_models.hpp cpp/local_vol_surface.hpp cpp/log_spot_simulation.hpp cpp/numpy_random.hpp cpp/numpy_exponential_tables.hpp cpp/market_surface.hpp cpp/smile_interpolation.hpp cpp/backtest_engine.hpp cpp/ewma_volatility.hpp
 
 .PHONY: all test clean ibov-ticker-map
 
@@ -145,7 +145,7 @@ $(SIMULATION_TEST): tests/log_spot_simulation_test.cpp $(MATH_SOURCES) $(MATH_HE
 	mkdir -p $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) tests/log_spot_simulation_test.cpp $(MATH_SOURCES) -o $@
 
-$(RANDOM_TEST): tests/numpy_random_test.cpp cpp/numpy_random.cpp cpp/numpy_random.hpp
+$(RANDOM_TEST): tests/numpy_random_test.cpp cpp/numpy_random.cpp cpp/numpy_random.hpp cpp/numpy_exponential_tables.hpp
 	mkdir -p $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) tests/numpy_random_test.cpp cpp/numpy_random.cpp -o $@
 
@@ -161,9 +161,9 @@ $(STRATEGY_TEST): tests/strategy_simulation_test.cpp tests/fixtures/strategies-g
 	mkdir -p $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) tests/strategy_simulation_test.cpp cpp/strategy_simulation.cpp cpp/numpy_random.cpp -o $@
 
-$(PORTFOLIO_OPT_TEST): tests/portfolio_optimizer_test.cpp cpp/portfolio_optimizer.cpp cpp/portfolio_optimizer.hpp
+$(PORTFOLIO_OPT_TEST): tests/portfolio_optimizer_test.cpp cpp/portfolio_optimizer.cpp cpp/portfolio_optimizer.hpp cpp/numpy_random.cpp cpp/numpy_random.hpp cpp/numpy_exponential_tables.hpp
 	mkdir -p $(BUILD_DIR)
-	$(CXX) $(CXXFLAGS) tests/portfolio_optimizer_test.cpp cpp/portfolio_optimizer.cpp -o $@
+	$(CXX) $(CXXFLAGS) tests/portfolio_optimizer_test.cpp cpp/portfolio_optimizer.cpp cpp/numpy_random.cpp -o $@
 
 $(BACKTEST_TEST): tests/backtest_engine_test.cpp cpp/backtest_engine.cpp cpp/backtest_engine.hpp
 	mkdir -p $(BUILD_DIR)
@@ -221,9 +221,9 @@ $(BUILD_DIR)/signal-data-gather: cpp/signal_data_gatherer_cli.cpp cpp/signal_dat
 	mkdir -p $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) cpp/signal_data_gatherer_cli.cpp cpp/signal_data_gatherer.cpp -o $@
 
-$(STRATEGY_ALLOCATION_TEST): tests/strategy_allocation_test.cpp cpp/strategy_allocation.cpp cpp/strategy_allocation.hpp cpp/strategy_portfolio.cpp cpp/strategy_portfolio.hpp cpp/portfolio_optimizer.cpp cpp/portfolio_optimizer.hpp third_party/nlohmann/json.hpp
+$(STRATEGY_ALLOCATION_TEST): tests/strategy_allocation_test.cpp cpp/strategy_allocation.cpp cpp/strategy_allocation.hpp cpp/strategy_portfolio.cpp cpp/strategy_portfolio.hpp cpp/portfolio_optimizer.cpp cpp/portfolio_optimizer.hpp cpp/numpy_random.cpp cpp/numpy_random.hpp cpp/numpy_exponential_tables.hpp third_party/nlohmann/json.hpp
 	mkdir -p $(BUILD_DIR)
-	$(CXX) $(CXXFLAGS) tests/strategy_allocation_test.cpp cpp/strategy_allocation.cpp cpp/strategy_portfolio.cpp cpp/portfolio_optimizer.cpp -o $@
+	$(CXX) $(CXXFLAGS) tests/strategy_allocation_test.cpp cpp/strategy_allocation.cpp cpp/strategy_portfolio.cpp cpp/portfolio_optimizer.cpp cpp/numpy_random.cpp -o $@
 
 $(FINANCIAL_UTILS_TEST): tests/cvm_financial_utils_test.cpp cpp/cvm_financial_utils.cpp cpp/cvm_financial_utils.hpp
 	mkdir -p $(BUILD_DIR)

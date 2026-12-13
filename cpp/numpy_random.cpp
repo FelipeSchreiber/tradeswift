@@ -1,4 +1,5 @@
 #include "numpy_random.hpp"
+#include "numpy_exponential_tables.hpp"
 
 #include <cmath>
 #include <limits>
@@ -109,6 +110,20 @@ std::uint64_t NumpyRandom::next_uint64() {
 
 double NumpyRandom::uniform() {
   return static_cast<double>(next_uint64() >> 11) * 0x1.0p-53;
+}
+
+double NumpyRandom::standard_exponential() {
+  for (;;) {
+    std::uint64_t bits = next_uint64() >> 3;
+    const auto index = static_cast<std::size_t>(bits & 0xffU);
+    bits >>= 8;
+    const double value = static_cast<double>(bits) * kWe_Double[index];
+    if (bits < kKe_Double[index]) return value;
+    if (index == 0) return kZigguratExpR - std::log1p(-uniform());
+    if ((kFe_Double[index - 1] - kFe_Double[index]) * uniform() +
+            kFe_Double[index] < std::exp(-value))
+      return value;
+  }
 }
 
 double NumpyRandom::normal() {

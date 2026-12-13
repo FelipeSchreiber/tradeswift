@@ -17,6 +17,13 @@ int main() {
       0.9405647163912139, -1.9510351886538364, -1.302179506862318};
   tradeswift::NumpyRandom normal(42);
   for (double value : normals) assert(std::abs(normal.normal() - value) < 1e-13);
+  const std::array<double, 12> exponentials = {
+      2.4042086039659947, 2.3361896558244535, 2.384760999874255,
+      0.2797942898515832, 0.08643739969837702, 1.4526605157061507,
+      1.4099606942575735, 3.1242959565494974, 0.0792941971835091,
+      1.0465608465431644, 0.07043630679780821, 1.0890236280239596};
+  tradeswift::NumpyRandom exponential(42);
+  for (double value : exponentials) assert(std::abs(exponential.standard_exponential() - value) < 1e-14);
   tradeswift::NumpyRandom large(4294967296ULL);
   assert(large.next_uint64() == 0xe3c5ebe285ac1625ULL);
   tradeswift::NumpyRandom rejection(42);

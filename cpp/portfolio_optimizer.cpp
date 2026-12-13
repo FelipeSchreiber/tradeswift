@@ -1,4 +1,5 @@
 #include "portfolio_optimizer.hpp"
+#include "numpy_random.hpp"
 #include <algorithm>
 #include <cmath>
 #include <numeric>
@@ -16,9 +17,9 @@ std::vector<double> combine(const std::vector<std::vector<double>>& r,const std:
  for(std::size_t i=0;i<r.size();++i)for(std::size_t j=0;j<w.size();++j)p[i]+=r[i][j]*w[j];
  return p;
 }
-std::vector<double> random_weights(std::mt19937_64& gen,std::size_t n){
- std::gamma_distribution<double> gamma(1.0,1.0);std::vector<double>w(n);double s=0;
- for(auto&x:w){x=gamma(gen);s+=x;}for(auto&x:w)x/=s;return w;
+std::vector<double> random_weights(NumpyRandom& rng,std::size_t n){
+ std::vector<double>w(n);double s=0;
+ for(auto&x:w){x=rng.standard_exponential();s+=x;}for(auto&x:w)x/=s;return w;
 }
 std::vector<double> softmax(const std::vector<double>& logits){const auto maximum=*std::max_element(logits.begin(),logits.end());std::vector<double>w(logits.size());double sum=0;for(std::size_t i=0;i<w.size();++i){w[i]=std::exp(logits[i]-maximum);sum+=w[i];}for(auto&x:w)x/=sum;return w;}
 std::vector<double> solve(std::vector<std::vector<double>> a){
@@ -117,8 +118,9 @@ PortfolioOptimizationResult optimize_portfolio(const std::vector<std::vector<dou
  PortfolioOptimizationResult out;out.weights.assign(n,1.0/n);out.evaluations=0;double best=0;bool has_best=false;
  auto evaluate=[&](const std::vector<double>&w){auto m=portfolio_metrics(combine(r,w));++out.evaluations;const double v=m.at(metric);if(!has_best||better(v,best,direction)){has_best=true;best=v;out.weights=w;out.metrics=std::move(m);out.history.push_back({out.evaluations,v});}return direction=="higher"?-v:v;};
  std::mt19937_64 gen(seed);
+ NumpyRandom numpy_rng(seed);
  if(algorithm=="equal_weight"){evaluate(out.weights);}
- else if(algorithm=="random_search"){for(std::size_t i=0;i<iterations;++i)evaluate(random_weights(gen,n));}
+ else if(algorithm=="random_search"){for(std::size_t i=0;i<iterations;++i)evaluate(random_weights(numpy_rng,n));}
  else if(algorithm=="min_variance"||algorithm=="max_sharpe"){
    auto weights=analytic(r,algorithm);const double sum=std::accumulate(weights.begin(),weights.end(),0.0);
    if(std::abs(sum)>1e-12)for(auto&weight:weights)weight/=sum;
@@ -127,7 +129,7 @@ PortfolioOptimizationResult optimize_portfolio(const std::vector<std::vector<dou
  }
  else if(algorithm=="slsqp"){
    const std::size_t restarts=6,maxiter=200;
-   for(std::size_t restart=0;restart<restarts;++restart)sqp_search(random_weights(gen,n),evaluate,maxiter);
+   for(std::size_t restart=0;restart<restarts;++restart)sqp_search(random_weights(numpy_rng,n),evaluate,maxiter);
  }
  else {
    const std::size_t population_size=std::max<std::size_t>(5,15*n);

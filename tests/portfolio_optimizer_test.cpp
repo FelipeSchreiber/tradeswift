@@ -10,6 +10,9 @@ int main(){
  auto b=tradeswift::optimize_portfolio(r,"ann_return","higher","random_search",42,50);
  assert(a.weights==b.weights&&a.evaluations==50);
  assert(std::abs(a.weights[0]+a.weights[1]-1)<1e-12);
+ const auto numpy_search=tradeswift::optimize_portfolio(r,"sharpe","higher","random_search",42,50);
+ assert(std::abs(numpy_search.weights[0]-.04440664761639673)<1e-12&&std::abs(numpy_search.weights[1]-.9555933523836033)<1e-12);
+ assert(std::abs(numpy_search.metrics.at("sharpe")-76.93168700663112)<1e-10&&numpy_search.evaluations==50);
  auto baseline=tradeswift::optimize_portfolio(r,"sharpe","higher","equal_weight");
  assert(baseline.evaluations==1&&std::abs(baseline.weights[0]-.5)<1e-12);
  const std::vector<std::vector<double>> analytical_returns={{.01,.03},{-.02,.01},{.04,-.01},{0,.02},{-.01,.04},{.02,0}};

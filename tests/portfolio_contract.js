@@ -114,6 +114,14 @@ async function main() {
   assert.equal(analyticalFixture.status, 200);
   assert.ok(Math.abs(analyticalFixture.body.results[0].weights[0]-0.5423845880853169) < 2e-6);
   assert.ok(Math.abs(analyticalFixture.body.results[1].weights[0]-0.3431956358295728) < 2e-6);
+  const randomSearchFixture = await request(target, '/api/portfolio-opt/optimize', {
+    method:'POST', headers:{'content-type':'application/json'},
+    body:JSON.stringify({metric:'sharpe',algorithms:['random_search'],seed:7,n_assets:2,n:60})
+  });
+  assert.equal(randomSearchFixture.status, 200);
+  assert.ok(Math.abs(randomSearchFixture.body.results[0].weights[0]-0.9999442042479625) < 2e-12);
+  assert.ok(Math.abs(randomSearchFixture.body.results[0].objective-(-2.529136532503171)) < 2e-10);
+  assert.equal(randomSearchFixture.body.results[0].n_eval, 4000);
   const tooShortRun = await request(target, '/api/portfolio-opt/optimize', {
     method:'POST', headers:{'content-type':'application/json'},
     body:JSON.stringify({metric:'sharpe',algorithms:['equal_weight'],n_assets:2,n:59})

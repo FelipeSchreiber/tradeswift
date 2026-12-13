@@ -84,7 +84,7 @@ column selection rather than assuming a single `predicted` field.
 Focused C++ tests now cover extra numeric columns, duplicate-date Cartesian
 joins, per-asset index formatting, and date ordering.
 
-The optimizer cores are not verified as Python-equivalent. Java and C++ now offer all six catalog algorithms in the simulated endpoint. SLSQP is implemented as a finite-difference, BFGS sequential-quadratic search with simplex projection; differential evolution uses seeded deferred generations and SLSQP-style polishing. NumPy/SciPy RNG streams and SciPy's SLSQP/Sobol initialization are not replicated, and numerical fixture parity remains. The matrix-based experimental API remains at `/api/experimental/portfolio-opt/optimize`. Analytic covariance methods can differ from NumPy pseudoinverse behavior. SVI/SABR slice fits now use bounded damped least squares; SVI fit parameters can differ from SciPy's trust-region reflective solver even when fitted-vol RMSE is comparable. The shared options API routes and all five local-vol method selections are present, but seeded response fixtures and edge-case parity remain. CVM fund ordering is deterministic but differs from pandas for ties; a limit cutting a tie can select different funds.
+The optimizer cores are not verified as Python-equivalent. Java and C++ now offer all six catalog algorithms in the simulated endpoint. Random-search Dirichlet draws and SLSQP restart initialization use NumPy PCG64 `standard_exponential`; seeded fixtures match for the random-search result. SLSQP is implemented as a finite-difference, BFGS sequential-quadratic search with simplex projection; differential evolution uses seeded deferred generations and SLSQP-style polishing. DE RNG, SciPy's Sobol initialization, solver stopping/convergence histories, and full numerical parity remain. The matrix-based experimental API remains at `/api/experimental/portfolio-opt/optimize`. Analytic covariance methods can differ from NumPy pseudoinverse behavior. SVI/SABR slice fits now use bounded damped least squares; SVI fit parameters can differ from SciPy's trust-region reflective solver even when fitted-vol RMSE is comparable. The shared options API routes and all five local-vol method selections are present, but seeded response fixtures and edge-case parity remain. CVM fund ordering is deterministic but differs from pandas for ties; a limit cutting a tie can select different funds.
 
 Python-generated covariance fixtures revealed that the analytical portfolio
 candidates must normalize the inverse-covariance solution before projecting
@@ -147,7 +147,7 @@ persistence shared in shape with Java. `lib/strategy_pickle_to_json.py` converts
 trusted legacy Strategy pickles to that JSON schema; its Python unit test passes.
 The Java and C++ runtimes do not load pickle bytes.
 
-Latest full acceptance run (2026-12-13): Java 21 `mvn -q test` passed all 147
+Latest full acceptance run (2026-12-13): Java 21 `mvn -q test` passed all 149
 tests and C++ `make test` passed after correcting the legacy `/api/price`
 contract. C++ exercised HTTP hardening, API contracts, allocation, daily-return
 CSV, forecast consensus and anomaly workflows, signal data gatherer, and the CVM
@@ -172,14 +172,15 @@ unverified.
 - Added deterministic tests against a four-observation return vector for the added statistics.
 - The 12-item metric *selection* catalog remains unchanged because it mirrors `src/portfolio_opt.py::METRICS`; the additional seven fields are returned as diagnostics, not selectable optimization objectives.
 - Edge cases with zero downside produce infinite Omega in the mathematical definition; constant-return skew/kurtosis are undefined (NaN), matching SciPy semantics. JSON transport behavior for these non-finite edge cases still needs explicit parity tests.
-- The optimizer still does not implement SLSQP or differential evolution, Python `default_rng` Dirichlet draws, or full six-algorithm dashboard parity.
+- This historical note is superseded by the six-algorithm section below: SLSQP and differential evolution are now implemented locally, and the NumPy PCG64 exponential generator is used for Dirichlet samples. Solver parity and DE initialization/RNG parity are incomplete.
 
 ### Six optimizer algorithms available
 
 - Java and C++ now accept the six Python catalog IDs and default simulated comparisons to all six.
 - Added constrained local optimization using finite-difference gradients, BFGS Hessian updates and simplex projection, plus deferred-generation differential evolution with a local polish stage.
 - Added deterministic long-only/result-shape tests and API coverage confirming the six default algorithm IDs.
-- These are not SciPy numerical reproductions: the SLSQP constrained subproblem and stopping criteria differ, DE uses a seeded pseudorandom population instead of SciPy's Sobol initialization, and RNG streams differ. Python-generated objective/weight fixtures and convergence parity remain acceptance work.
+- These are not SciPy numerical reproductions: the SLSQP constrained subproblem and stopping criteria differ, DE uses a seeded pseudorandom population instead of SciPy's Sobol initialization, and the DE RNG stream differs. A Python-generated random-search objective/weight fixture now matches; broader objective/weight fixtures and convergence parity remain acceptance work.
+- The NumPy 2.2.6 PCG64 exponential Ziggurat stream is ported in C++ and checked against 12 Python-generated values for seed 42. Random search and SLSQP restarts use this stream. The seed-7 simulated random-search fixture (2 assets, 60 observations, 4,000 evaluations) passes in the public route.
 
 
 ### Continuous integration and latest edge-case work
