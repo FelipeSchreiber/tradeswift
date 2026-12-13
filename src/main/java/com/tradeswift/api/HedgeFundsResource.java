@@ -7,12 +7,16 @@ import jakarta.ws.rs.core.MediaType;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.apache.commons.csv.CSVFormat;
+import org.apache.commons.csv.CSVRecord;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.logging.Logger;
 
@@ -25,11 +29,76 @@ public class HedgeFundsResource {
     String directory;
 
     private record Point(LocalDate date, double value) {}
+    private record CsvData(Set<String> columns, List<CSVRecord> rows) {}
 
     @GET
     @Path("/hedge-funds/aum-time-series")
     public Map<String, Object> aumTimeSeries() throws IOException {
         return aumTimeSeries(java.nio.file.Path.of(directory, "index_master_aum_weighted_pct.csv"));
+    }
+
+    @GET
+    @Path("/hedge-funds/top-quant-funds")
+    public Map<String, Object> topQuantFunds() throws IOException {
+        return performance(java.nio.file.Path.of(directory), "top_funds_quant.csv", "Top Quant Funds");
+    }
+
+    @GET
+    @Path("/hedge-funds/selected-quant-funds")
+    public Map<String, Object> selectedQuantFunds() throws IOException {
+        return performance(java.nio.file.Path.of(directory), "selected_funds_quant.csv", "Selected Quant Funds");
+    }
+
+    @GET
+    @Path("/hedge-funds/all-quant-funds")
+    public Map<String, Object> allQuantFunds() throws IOException {
+        return performance(java.nio.file.Path.of(directory), "all_funds_quant.csv", "All Quant Funds");
+    }
+
+    @GET
+    @Path("/hedge-funds/industry-funds")
+    public Map<String, Object> industryFunds() throws IOException {
+        return performance(java.nio.file.Path.of(directory), "top_funds_industry.csv", "Industry Funds");
+    }
+
+    static Map<String, Object> performance(java.nio.file.Path directory, String file, String title) throws IOException {
+        CsvData funds = readCsv(directory.resolve(file));
+        java.nio.file.Path cdiPath = directory.resolve("cdi_data.csv");
+        CsvData cdi = readCsv(cdiPath);
+        if (funds.rows().isEmpty()) return Map.of("title", title, "series", Map.of());
+        if (!Files.exists(cdiPath)) throw new NoSuchFileException(cdiPath.toString());
+        if (!funds.columns().containsAll(Set.of("DT_COMPTC", "fund_name", "same_base_VL_QUOTA"))
+                || !cdi.columns().containsAll(Set.of("data_90200", "indice_di_90200")))
+            throw new IllegalArgumentException("missing fund performance CSV columns");
+        Map<String, List<Point>> groups = new LinkedHashMap<>();
+        for (var row : funds.rows())
+            groups.computeIfAbsent(row.get("fund_name"), ignored -> new ArrayList<>())
+                    .add(point(row, "DT_COMPTC", "same_base_VL_QUOTA"));
+        List<Point> cdiPoints = new ArrayList<>();
+        for (var row : cdi.rows()) cdiPoints.add(point(row, "data_90200", "indice_di_90200"));
+        groups.put("CDI", cdiPoints);
+        Map<String, Object> result = new LinkedHashMap<>();
+        groups.forEach((name, points) -> {
+            points.sort(Comparator.comparing(Point::date));
+            result.put(name, Map.of("dates", points.stream().map(p -> p.date().toString()).toList(),
+                    "values", points.stream().map(Point::value).toList()));
+        });
+        return Map.of("title", title + " Performance", "series", result);
+    }
+
+    private static Point point(CSVRecord row, String dateColumn, String valueColumn) {
+        double value = Double.parseDouble(row.get(valueColumn));
+        if (!Double.isFinite(value)) throw new IllegalArgumentException("non-finite fund performance");
+        return new Point(LocalDate.parse(row.get(dateColumn)), value);
+    }
+
+    private static CsvData readCsv(java.nio.file.Path path) throws IOException {
+        if (!Files.exists(path)) return new CsvData(Set.of(), List.of());
+        try (var reader = Files.newBufferedReader(path, StandardCharsets.UTF_8);
+                var csv = CSVFormat.DEFAULT.builder().setHeader().setSkipHeaderRecord(true)
+                        .setAllowMissingColumnNames(true).build().parse(reader)) {
+            return new CsvData(Set.copyOf(csv.getHeaderMap().keySet()), csv.getRecords());
+        }
     }
 
     static Map<String, Object> aumTimeSeries(java.nio.file.Path path) throws IOException {

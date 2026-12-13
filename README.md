@@ -7,6 +7,8 @@ This is a **partial** Java 21 / Quarkus rewrite. `GET /api/health`,
 `GET /api/portfolio-opt/assets`, `GET /api/evaluation/cvm-funds` and
 `GET /api/evaluation/cvm-fund`, and `GET /api/hedge-funds/aum-time-series` are implemented. Portfolio optimization itself
 is not implemented.
+The hedge-fund top, selected, all, and industry performance endpoints are also
+available.
 The experimental matrix-based optimizer is available separately at
 `POST /api/experimental/portfolio-opt/optimize`; its contract and algorithms
 do not match the Python portfolio optimization API. It supports equal-weight,
@@ -78,6 +80,12 @@ The AUM endpoint reads `index_master_aum_weighted_pct.csv` from
 `TRADESWIFT_HEDGE_FUNDS_DIRECTORY`. Mount the directory into the container to
 use external data. An absent file or required columns yields the original
 empty-series response.
+
+The hedge-fund performance endpoints use the same directory. The image includes
+`top_funds_quant.csv` and `cdi_data.csv`; mount the other source CSV files when
+available. Dates currently require ISO `YYYY-MM-DD`; duplicate dates retain file
+order, which can differ from pandas sorting. CSV parsing and error details can
+differ for malformed data.
 
 `POST /api/evaluation/evaluate` accepts an object with string `id`, `name`,
 and `model`, optional `description` and numeric `params`, and at least two

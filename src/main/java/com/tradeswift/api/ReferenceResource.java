@@ -119,6 +119,10 @@ public class ReferenceResource {
                     || "/api/evaluation/strategies/".equals(path) || "/api/portfolio-opt/catalog/".equals(path)
                     || "/api/portfolio-opt/assets/".equals(path) || "/api/evaluation/cvm-funds/".equals(path)
                     || "/api/evaluation/cvm-fund/".equals(path) || "/api/hedge-funds/aum-time-series/".equals(path)
+                    || "/api/hedge-funds/top-quant-funds/".equals(path)
+                    || "/api/hedge-funds/selected-quant-funds/".equals(path)
+                    || "/api/hedge-funds/all-quant-funds/".equals(path)
+                    || "/api/hedge-funds/industry-funds/".equals(path)
                     || "/api/experimental/portfolio-opt/optimize/".equals(path)) {
                 String url = request.getUriInfo().getRequestUri().toASCIIString();
                 int query = url.indexOf('?');
@@ -130,6 +134,10 @@ public class ReferenceResource {
                     || "/api/evaluation/schema".equals(path) || "/api/evaluation/strategies".equals(path)
                     || "/api/evaluation/cvm-funds".equals(path) || "/api/evaluation/cvm-fund".equals(path)
                     || "/api/hedge-funds/aum-time-series".equals(path)
+                    || "/api/hedge-funds/top-quant-funds".equals(path)
+                    || "/api/hedge-funds/selected-quant-funds".equals(path)
+                    || "/api/hedge-funds/all-quant-funds".equals(path)
+                    || "/api/hedge-funds/industry-funds".equals(path)
                     || "/api/portfolio-opt/catalog".equals(path) || "/api/portfolio-opt/assets".equals(path))
                     && !"GET".equals(request.getMethod()))
                     || ("/api/experimental/portfolio-opt/optimize".equals(path) && !"POST".equals(request.getMethod()))
