@@ -21,7 +21,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 | `backtest_engine/backtest_engine.py` | Backtest return/equity core | Backtest return/equity core | CSV ingestion, duplicate dates, Plotly output, and full input edge-case parity |
 | `src/cvm_funds.py` and `api/routers/hedge_funds.py` | CVM routes, AUM, fund table and four performance routes | CVM routes, AUM, fund table and four performance routes | CSV/date edge cases, pandas ordering and rounding parity |
 | `data/collectors/cvm/*` | Not ported | Not ported | CVM ingestion, schemas, retry/cache, data validation |
-| `data/processors/cvm_balancos/*` | Not ported | Not ported | Balance sheet and income statement time series |
+| `data/processors/cvm_balancos/*` | Shared description, period, scale, refiling and account-classification utilities ported | Shared description, period, scale, refiling and account-classification utilities ported | Balance-sheet and income-statement series builders and CSV ingestion remain |
 | `data/processors/funds/*` | Not ported | Not ported | AUM, fund classification, master-feeder and category series |
 | `data/collectors/market/*`, `data/collectors/macro/*` | Not ported | Not ported | Market/macro ingestion interfaces and fixtures |
 | `etl/*` | Threshold signal, daily close-return, policy-signal split, first-difference and daily OHLC transforms ported | Threshold signal, daily close-return, policy-signal split, first-difference and daily OHLC transforms ported | Remaining file wrappers, ETL stages, schemas, idempotency and error handling |
@@ -84,9 +84,10 @@ signal-to-return calculations, cumulative-return calculations, and JSON
 persistence shared in shape with C++. Python pickle files still need a
 conversion path; pickle bytes are not a portable Java/C++ interchange format.
 
-Latest acceptance run: `mvn clean verify` passed on Java 21 after adding
-daily-return, policy-signal, first-difference and daily OHLC ETL coverage. Live
-Binance access and byte-for-byte pandas CSV/hash parity remain unverified.
+Latest Java acceptance run: `mvn clean verify` passed on Java 21 with the daily
+ETL transforms; `mvn test` passed after adding CVM financial normalization and
+account-classification utilities. Live Binance access and byte-for-byte pandas
+CSV/hash parity remain unverified.
 
 ## Portfolio optimization slice (experimental; parity incomplete)
 
