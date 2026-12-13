@@ -1,0 +1,25 @@
+package com.tradeswift.forecast;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import java.nio.file.Files;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import java.nio.file.Path;
+
+class ForecastConsensusTest {
+    @TempDir Path temp;
+
+    @Test void alignsDatesCountsAvailablePredictionsAndWritesCompleteConsensusRows() throws Exception {
+        Path di=temp.resolve("di.csv"), ibov=temp.resolve("ibov.csv"), usd=temp.resolve("usd.csv"), out=temp.resolve("out/consensus.csv");
+        Files.writeString(di,"date,predicted\n2024-01-02,1\n2024-01-01,1\n");
+        Files.writeString(ibov,"date,predicted\n2024-01-01,1\n2024-01-02,0\n");
+        Files.writeString(usd,"date,predicted\n2024-01-01,1\n");
+        var rows=ForecastConsensus.run(di,ibov,usd,out);
+        assertEquals(2, rows.size());
+        assertEquals("2024-01-01", rows.getFirst().date());
+        assertEquals(3, rows.getFirst().count());
+        assertEquals(1, rows.getFirst().signal());
+        assertEquals(2, rows.get(1).count());
+        assertEquals("date,count,sum,signal\n2024-01-01,3,3.0,1\n", Files.readString(out).replace("\r\n", "\n"));
+    }
+}
