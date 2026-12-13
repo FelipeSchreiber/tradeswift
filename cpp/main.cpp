@@ -28,6 +28,7 @@
 #include "options_api.hpp"
 #include "portfolio_api.hpp"
 #include "strategy_simulation.hpp"
+#include "data_catalog.hpp"
 
 namespace {
 
@@ -490,7 +491,8 @@ Response route_request(const Request& request, unsigned short port) {
       path == "/api/hedge-funds/selected-quant-funds/" || path == "/api/hedge-funds/all-quant-funds/" ||
       path == "/api/hedge-funds/industry-funds/" ||
       path == "/api/portfolio-opt/catalog/" || path == "/api/portfolio-opt/assets/" ||
-      path == "/api/experimental/portfolio-opt/optimize/") {
+      path == "/api/experimental/portfolio-opt/optimize/" ||
+      (path.size() > 1 && path.back() == '/' && tradeswift::is_data_catalog_path(path))) {
     const auto host = request.header("host");
     const std::string fallback_host =
         "127.0.0.1:" + std::to_string(port);
@@ -512,6 +514,13 @@ Response route_request(const Request& request, unsigned short port) {
     response = json_response(200, "OK", kStubHealth);
   } else if (request.method == "GET" && path == "/api/defaults") {
     response = json_response(200, "OK", kDefaults);
+  } else if (tradeswift::is_data_catalog_path(path)) {
+    const auto result = tradeswift::data_catalog_route(request.method, path, query);
+    response = {result.status,
+        result.status == 200 ? "OK" : result.status == 400 ? "Bad Request" :
+        result.status == 404 ? "Not Found" : result.status == 422 ? "Unprocessable Entity" :
+        result.status == 501 ? "Not Implemented" : result.status == 405 ? "Method Not Allowed" :
+        "Internal Server Error", result.body, "application/json", {}};
   } else if (request.method == "GET" && path == "/api/evaluation/schema") {
     response = json_response(200, "OK", kStrategySchema);
   } else if (request.method == "GET" &&
