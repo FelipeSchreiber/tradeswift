@@ -4,9 +4,38 @@
 #include <cmath>
 #include <deque>
 #include <map>
+#include <numeric>
 #include <stdexcept>
+#include <limits>
 
 namespace tradeswift::funds {
+double calculate_information_ratio(const std::vector<FundReturn>& fund,
+                                   const std::vector<FundReturn>& benchmark,
+                                   bool only_positive,bool only_negative,
+                                   const std::vector<ComparisonReturn>& comparison) {
+  std::map<std::string,std::vector<double>> benchmark_by_date,comparison_by_date;
+  for(const auto& row:benchmark)if(row.percentage_change&&!std::isnan(*row.percentage_change))benchmark_by_date[row.date].push_back(*row.percentage_change);
+  for(const auto& row:comparison)if(row.value&&!std::isnan(*row.value))comparison_by_date[row.date].push_back(*row.value);
+  std::vector<double> active;double fund_sum=0,benchmark_sum=0;
+  for(const auto& row:fund){
+    if(!row.percentage_change||std::isnan(*row.percentage_change))continue;
+    const auto matches=benchmark_by_date.find(row.date);if(matches==benchmark_by_date.end())continue;
+    for(double value:matches->second){
+      if(only_positive&&!(value>0))continue;
+      if(only_negative&&!(value<0))continue;
+      if(!comparison.empty()){
+        const auto comparisons=comparison_by_date.find(row.date);if(comparisons==comparison_by_date.end())continue;
+        for(double condition:comparisons->second)if(condition<0){active.push_back(*row.percentage_change-value);fund_sum+=*row.percentage_change;benchmark_sum+=value;}
+      }else{active.push_back(*row.percentage_change-value);fund_sum+=*row.percentage_change;benchmark_sum+=value;}
+    }
+  }
+  if(active.empty())return std::numeric_limits<double>::quiet_NaN();
+  const double n=static_cast<double>(active.size()),difference_mean=std::accumulate(active.begin(),active.end(),0.0)/n;
+  double squared=0;for(double value:active)squared+=(value-difference_mean)*(value-difference_mean);
+  const double tracking_error=active.size()<2?std::numeric_limits<double>::quiet_NaN():std::sqrt(squared/(n-1))*std::sqrt(252.0);
+  return ((fund_sum/n)*252.0-(benchmark_sum/n)*252.0)/tracking_error;
+}
+
 std::vector<TreatedIndex> treat_index(const std::vector<IndexValue>& input,
                                       const std::string& baseline_date,
                                       const std::optional<std::string>& remove_after_inclusive) {

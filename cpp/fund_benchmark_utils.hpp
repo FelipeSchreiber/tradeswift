@@ -8,10 +8,16 @@ namespace tradeswift::funds {
 struct IndexValue { std::string date; std::optional<double> value; };
 struct TreatedIndex { std::string date; std::optional<double> value, same_base_value, percentage_change; };
 struct FundReturn { std::string date; std::optional<double> percentage_change; };
+struct ComparisonReturn { std::string date; std::optional<double> value; };
 struct CdiRate { std::string date; std::optional<double> daily_return; };
 struct ExcessReturn { std::string date; std::optional<double> value; };
 struct NavValue { std::string cnpj, date; std::optional<double> aum; };
 struct NavVariation { std::string cnpj, date; std::optional<double> aum, three_month_variation; };
+
+double calculate_information_ratio(const std::vector<FundReturn>& fund,
+                                   const std::vector<FundReturn>& benchmark,
+                                   bool only_positive = false, bool only_negative = false,
+                                   const std::vector<ComparisonReturn>& comparison = {});
 
 std::vector<TreatedIndex> treat_index(const std::vector<IndexValue>& rows,
                                       const std::string& baseline_date,

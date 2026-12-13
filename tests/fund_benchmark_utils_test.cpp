@@ -19,5 +19,12 @@ int main() {
   for(int i=0;i<64;++i)nav.push_back({"A","2024-01-01",static_cast<double>(i)});
   const auto variations=tradeswift::funds::calculate_three_month_variation(nav);
   assert(*variations[62].three_month_variation==62.0&&*variations[63].three_month_variation==62.0);
+  const auto information=tradeswift::funds::calculate_information_ratio(
+      {{"2024-01-01",.02},{"2024-01-02",.02},{"2024-01-03",-.01}},
+      {{"2024-01-01",.01},{"2024-01-02",0.0},{"2024-01-03",-.02},{"2024-01-04",.50}});
+  assert(std::abs(information-(.04/3*252/std::sqrt(.0001/3*252)))<1e-10);
+  assert(std::isnan(tradeswift::funds::calculate_information_ratio(
+      {{"2024-01-01",.02},{"2024-01-02",.02},{"2024-01-03",-.01}},
+      {{"2024-01-01",.01},{"2024-01-02",0.0},{"2024-01-03",-.02}},true,false)));
   std::cout<<"Fund benchmark utility tests passed\n";
 }
