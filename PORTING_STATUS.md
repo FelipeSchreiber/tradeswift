@@ -46,3 +46,11 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 ## Current limitations
 
 This ledger is an initial source-tree inventory, not a claim that every file has been fully compared. Test files exist in both target branches, but build/test execution has not been verified by this migration assistant.
+
+
+## Portfolio optimization slice (implemented, not yet wired to HTTP)
+
+- Added `PortfolioOptimizer` with the 12 Python metric identifiers, portfolio metric calculations, long-only simplex projection, equal-weight baseline, seeded Monte Carlo search, and covariance-based minimum-variance / maximum-Sharpe candidates.
+- Added JUnit coverage for simplex constraints, deterministic search, and invalid inputs.
+- SLSQP and differential evolution are intentionally not advertised as implemented; these require dedicated solver implementations and parity tests.
+- Build/test execution has not been performed in this environment.
