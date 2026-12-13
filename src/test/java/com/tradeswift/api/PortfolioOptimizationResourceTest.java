@@ -36,4 +36,16 @@ class PortfolioOptimizationResourceTest {
                 .body("{\"returns\":[[0.01],[0.02]],\"iterations\":\"bad\"}")
                 .post("/api/experimental/portfolio-opt/optimize").statusCode());
     }
+
+    @Test
+    void routesExperimentalOptimizer() {
+        var path = "/api/experimental/portfolio-opt/optimize";
+        var redirect = given().redirects().follow(false).queryParam("x", "1")
+                .post(path + "/");
+        assertEquals(307, redirect.statusCode());
+        assertTrue(redirect.header("Location").endsWith(path + "?x=1"));
+        var method = given().get(path);
+        assertEquals(405, method.statusCode());
+        assertEquals("POST", method.header("Allow"));
+    }
 }

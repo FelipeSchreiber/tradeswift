@@ -1,1 +1,90 @@
-{"metrics":[{"id":"sharpe","label":"Sharpe","default_direction":"higher"},{"id":"sortino","label":"Sortino","default_direction":"higher"},{"id":"calmar","label":"Calmar","default_direction":"higher"},{"id":"ann_return","label":"Retorno a.a.","default_direction":"higher"},{"id":"total_return","label":"Retorno total","default_direction":"higher"},{"id":"hit_ratio","label":"Hit ratio","default_direction":"higher"},{"id":"ann_vol","label":"Vol a.a.","default_direction":"lower"},{"id":"max_drawdown","label":"Max Drawdown","default_direction":"higher"},{"id":"mdd_vol","label":"MoV (DD/vol)","default_direction":"lower"},{"id":"var","label":"VaR 95%","default_direction":"higher"},{"id":"cvar","label":"CVaR 95%","default_direction":"higher"},{"id":"worst","label":"Pior retorno","default_direction":"higher"}],"algorithms":[{"id":"equal_weight","label":"Pesos iguais (1/N, baseline)"},{"id":"min_variance","label":"Mín. Variância (analítico)"},{"id":"max_sharpe","label":"Máx. Sharpe / tangência (analítico)"},{"id":"slsqp","label":"SLSQP (SQP, gradiente + restrição)"},{"id":"differential_evolution","label":"Evolução Diferencial (global)"},{"id":"random_search","label":"Busca aleatória (Monte Carlo)"}]}
+{
+  "metrics": [
+    {
+      "id": "sharpe",
+      "label": "Sharpe",
+      "default_direction": "higher"
+    },
+    {
+      "id": "sortino",
+      "label": "Sortino",
+      "default_direction": "higher"
+    },
+    {
+      "id": "calmar",
+      "label": "Calmar",
+      "default_direction": "higher"
+    },
+    {
+      "id": "ann_return",
+      "label": "Retorno a.a.",
+      "default_direction": "higher"
+    },
+    {
+      "id": "total_return",
+      "label": "Retorno total",
+      "default_direction": "higher"
+    },
+    {
+      "id": "hit_ratio",
+      "label": "Hit ratio",
+      "default_direction": "higher"
+    },
+    {
+      "id": "ann_vol",
+      "label": "Vol a.a.",
+      "default_direction": "lower"
+    },
+    {
+      "id": "max_drawdown",
+      "label": "Max Drawdown",
+      "default_direction": "higher"
+    },
+    {
+      "id": "mdd_vol",
+      "label": "MoV (DD/vol)",
+      "default_direction": "lower"
+    },
+    {
+      "id": "var",
+      "label": "VaR 95%",
+      "default_direction": "higher"
+    },
+    {
+      "id": "cvar",
+      "label": "CVaR 95%",
+      "default_direction": "higher"
+    },
+    {
+      "id": "worst",
+      "label": "Pior retorno",
+      "default_direction": "higher"
+    }
+  ],
+  "algorithms": [
+    {
+      "id": "equal_weight",
+      "label": "Pesos iguais (1/N, baseline)"
+    },
+    {
+      "id": "min_variance",
+      "label": "Mín. Variância (analítico)"
+    },
+    {
+      "id": "max_sharpe",
+      "label": "Máx. Sharpe / tangência (analítico)"
+    },
+    {
+      "id": "slsqp",
+      "label": "SLSQP (SQP, gradiente + restrição)"
+    },
+    {
+      "id": "differential_evolution",
+      "label": "Evolução Diferencial (global)"
+    },
+    {
+      "id": "random_search",
+      "label": "Busca aleatória (Monte Carlo)"
+    }
+  ]
+}

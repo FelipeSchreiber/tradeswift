@@ -118,7 +118,8 @@ public class ReferenceResource {
                     || "/api/observed-vol/".equals(path) || "/api/evaluation/schema/".equals(path)
                     || "/api/evaluation/strategies/".equals(path) || "/api/portfolio-opt/catalog/".equals(path)
                     || "/api/portfolio-opt/assets/".equals(path) || "/api/evaluation/cvm-funds/".equals(path)
-                    || "/api/evaluation/cvm-fund/".equals(path) || "/api/hedge-funds/aum-time-series/".equals(path)) {
+                    || "/api/evaluation/cvm-fund/".equals(path) || "/api/hedge-funds/aum-time-series/".equals(path)
+                    || "/api/experimental/portfolio-opt/optimize/".equals(path)) {
                 String url = request.getUriInfo().getRequestUri().toASCIIString();
                 int query = url.indexOf('?');
                 int slash = (query < 0 ? url.length() : query) - 1;
@@ -131,12 +132,13 @@ public class ReferenceResource {
                     || "/api/hedge-funds/aum-time-series".equals(path)
                     || "/api/portfolio-opt/catalog".equals(path) || "/api/portfolio-opt/assets".equals(path))
                     && !"GET".equals(request.getMethod()))
+                    || ("/api/experimental/portfolio-opt/optimize".equals(path) && !"POST".equals(request.getMethod()))
                     || (("/api/evaluation/evaluate".equals(path) || "/api/surface".equals(path)
                             || "/api/observed-vol".equals(path))
                         && !"POST".equals(request.getMethod()))) {
                 request.abortWith(Response.status(405).header("Allow",
                         "/api/evaluation/evaluate".equals(path) || "/api/surface".equals(path)
-                                || "/api/observed-vol".equals(path) ? "POST" : "GET")
+                                || "/api/observed-vol".equals(path) || "/api/experimental/portfolio-opt/optimize".equals(path) ? "POST" : "GET")
                         .type(MediaType.APPLICATION_JSON_TYPE)
                         .entity(Map.of("detail", "Method Not Allowed")).build());
             }
