@@ -6,6 +6,7 @@
 
 int main() {
   using namespace tradeswift::technical_indicators;
+  assert((create_signal_column({47,48,49,50,51,52,53,NAN},50,2)==std::vector<int>{-1,0,0,0,0,0,1,0}));
   const auto values=rsi({10,9,8,7,6,7,8,9,10,9,8,7,8,9,10},3);
   const double expected[]={NAN,NAN,0,0,0,100.0/3,200.0/3,100,100,200.0/3,100.0/3,0,100.0/3,200.0/3,100};
   assert(values.size()==std::size(expected));

@@ -25,6 +25,9 @@ struct TrendStrengthResult {
   std::vector<std::string> columns;
   std::vector<std::vector<double>> values;
 };
+std::vector<int> create_signal_column(const std::vector<double>& values,
+                                      double threshold,
+                                      double distance_to_zero = 0.0);
 
 std::vector<double> rsi(const std::vector<double>& close, std::size_t window = 14);
 std::vector<int> rsi_signals(const std::vector<double>& rsi,

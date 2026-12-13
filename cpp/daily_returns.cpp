@@ -1,0 +1,66 @@
+#include "daily_returns.hpp"
+
+#include "csv.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <fstream>
+#include <iterator>
+#include <stdexcept>
+#include <string>
+
+namespace tradeswift::etl {
+namespace {
+std::string quote_csv(const std::string& value) {
+  if (value.find_first_of(",\"\r\n") == std::string::npos) return value;
+  std::string result = "\"";
+  for (char ch : value) { if (ch == '"') result.push_back('"'); result.push_back(ch); }
+  result.push_back('"');
+  return result;
+}
+}
+
+std::vector<ReturnPoint> calculate_daily_returns(const std::vector<PricePoint>& prices) {
+  std::vector<ReturnPoint> returns;
+  std::optional<double> previous;
+  for (const auto& point : prices) {
+    auto close = point.close;
+    if (close && std::isnan(*close)) close.reset();
+    const auto effective = close ? close : previous;
+    if (previous && effective) {
+      const double value = *effective / *previous - 1.0;
+      if (!std::isnan(value)) returns.push_back({point.date, value});
+    }
+    if (effective) previous = effective;
+  }
+  return returns;
+}
+
+PolicySignalFiles split_policy_signals(const std::filesystem::path& input_path,
+                                       const std::filesystem::path& output_directory) {
+  std::ifstream input(input_path, std::ios::binary);
+  if (!input) throw std::runtime_error("cannot read policy CSV: " + input_path.string());
+  const std::string content((std::istreambuf_iterator<char>(input)), {});
+  const auto rows = parse_csv(content);
+  if (rows.empty()) throw std::invalid_argument("Input CSV must contain date, copom, and fomc columns");
+  auto locate = [&](const std::string& name) {
+    const auto found = std::find(rows.front().begin(), rows.front().end(), name);
+    if (found == rows.front().end()) throw std::invalid_argument("Input CSV must contain date, copom, and fomc columns");
+    return static_cast<std::size_t>(found - rows.front().begin());
+  };
+  const auto date_column = locate("date"), copom_column = locate("copom"), fomc_column = locate("fomc");
+  std::filesystem::create_directories(output_directory);
+  PolicySignalFiles result{output_directory / "copom_data.csv", output_directory / "fomc_data.csv"};
+  std::ofstream copom(result.copom, std::ios::binary), fomc(result.fomc, std::ios::binary);
+  if (!copom || !fomc) throw std::runtime_error("cannot write policy signal files");
+  copom << "date,signal\n"; fomc << "date,signal\n";
+  for (std::size_t i=1;i<rows.size();++i) {
+    const auto& row = rows[i];
+    if (row.size() <= std::max({date_column,copom_column,fomc_column}))
+      throw std::invalid_argument("malformed policy CSV row");
+    copom << quote_csv(row[date_column]) << ',' << quote_csv(row[copom_column]) << '\n';
+    fomc << quote_csv(row[date_column]) << ',' << quote_csv(row[fomc_column]) << '\n';
+  }
+  return result;
+}
+}

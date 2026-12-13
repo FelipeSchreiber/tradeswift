@@ -24,7 +24,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 | `data/processors/cvm_balancos/*` | Not ported | Not ported | Balance sheet and income statement time series |
 | `data/processors/funds/*` | Not ported | Not ported | AUM, fund classification, master-feeder and category series |
 | `data/collectors/market/*`, `data/collectors/macro/*` | Not ported | Not ported | Market/macro ingestion interfaces and fixtures |
-| `etl/*` | Not ported | Not ported | ETL stages, schemas, idempotency and error handling |
+| `etl/*` | Threshold signal, daily close-return, and policy-signal file transforms ported | Threshold signal, daily close-return, and policy-signal file transforms ported | Remaining file wrappers, ETL stages, schemas, idempotency and error handling |
 | `strategies/indicators/*` | Nine technical-indicator cores, trend strength, carry ratio, rolling mode, EWMA correlation/covariance ported | Nine technical-indicator cores, trend strength, carry ratio, rolling mode, EWMA correlation/covariance ported | Determinant and zero-mean Mahalanobis numerical cores added; CSV/plot wrappers, rolling orchestration and broad missing-data parity remain |
 | `strategies/forecasting_returns/*` | Not ported | Not ported | Model pipeline, feature engineering and reproducible evaluation |
 | `lib/strategy_and_portfolio_obj.py` | Signal-return calculation, Strategy/Portfolio models and JSON persistence | Signal-return calculation, Strategy/Portfolio models and JSON persistence | Legacy Python pickle conversion and full pandas missing/non-finite parity |

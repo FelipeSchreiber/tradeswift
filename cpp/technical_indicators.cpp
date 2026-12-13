@@ -8,6 +8,17 @@
 
 namespace tradeswift::technical_indicators {
 
+std::vector<int> create_signal_column(const std::vector<double>& values,
+                                      double threshold,
+                                      double distance_to_zero){
+  std::vector<int> signals(values.size(),0);
+  for(std::size_t i=0;i<values.size();++i){
+    if(values[i]>threshold+distance_to_zero)signals[i]=1;
+    else if(values[i]<threshold-distance_to_zero)signals[i]=-1;
+  }
+  return signals;
+}
+
 std::vector<double> rsi(const std::vector<double>& close, std::size_t window) {
   if (window == 0) throw std::invalid_argument("window must be positive");
   std::vector<double> gain(close.size(), 0), loss(close.size(), 0);
