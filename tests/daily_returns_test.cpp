@@ -27,6 +27,16 @@ int main() {
   };
   assert(read(split.copom) == "date,signal\n2024-01-01,1\n2024-02-01,0\n");
   assert(read(split.fomc) == "date,signal\n2024-01-01,0\n2024-02-01,-1\n");
+  const auto prices_path = root / "prices.csv", returns_path = root / "returns" / "daily.csv";
+  { std::ofstream out(prices_path); out << "date,O,H,L,C\n2025-01-01,1,1,1,100\n2025-01-02,1,1,1,110\n2025-01-03,1,1,1,\n2025-01-04,1,1,1,121\n"; }
+  const auto file_returns = tradeswift::etl::calculate_daily_returns_csv(prices_path, returns_path);
+  assert(file_returns.size() == 3 && file_returns[0].date == "2025-01-02");
+  assert(read(returns_path) == "date,return\n2025-01-02,0.10000000000000009\n2025-01-03,0\n2025-01-04,0.10000000000000009\n");
+  const auto asset_dir = root / "asset-data";
+  std::filesystem::create_directories(asset_dir);
+  { std::ofstream out(asset_dir / "price_data_ibov.csv"); out << "date,C\n2025-01-01,100\n2025-01-02,105\n"; }
+  const auto asset_returns = tradeswift::etl::calculate_daily_returns_asset(asset_dir, "ibov");
+  assert(asset_returns.size() == 1 && std::filesystem::exists(asset_dir / "returns_data_ibov.csv"));
   using tradeswift::etl::DifferenceRow;
   const auto differences = tradeswift::etl::first_difference({
       {"d0", {{"a", 4.0}, {"b", 1.0}}},

@@ -117,6 +117,10 @@ $(DAILY_RETURNS_TEST): tests/daily_returns_test.cpp cpp/daily_returns.cpp cpp/da
 	mkdir -p $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) tests/daily_returns_test.cpp cpp/daily_returns.cpp -o $@
 
+$(BUILD_DIR)/daily-returns: cpp/daily_returns_cli.cpp cpp/daily_returns.cpp cpp/daily_returns.hpp cpp/csv.hpp
+	mkdir -p $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) cpp/daily_returns_cli.cpp cpp/daily_returns.cpp -o $@
+
 $(FINANCIAL_UTILS_TEST): tests/cvm_financial_utils_test.cpp cpp/cvm_financial_utils.cpp cpp/cvm_financial_utils.hpp
 	mkdir -p $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) tests/cvm_financial_utils_test.cpp cpp/cvm_financial_utils.cpp -o $@

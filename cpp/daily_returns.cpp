@@ -5,10 +5,12 @@
 #include <algorithm>
 #include <cmath>
 #include <fstream>
+#include <iomanip>
 #include <iterator>
 #include <stdexcept>
 #include <string>
 #include <map>
+#include <cctype>
 
 namespace tradeswift::etl {
 namespace {
@@ -35,6 +37,57 @@ std::vector<ReturnPoint> calculate_daily_returns(const std::vector<PricePoint>& 
     if (effective) previous = effective;
   }
   return returns;
+}
+
+std::vector<ReturnPoint> calculate_daily_returns_csv(const std::filesystem::path& input_path,
+                                                     const std::filesystem::path& output_path) {
+  std::ifstream input(input_path, std::ios::binary);
+  if (!input) throw std::runtime_error("cannot read price CSV: " + input_path.string());
+  const std::string content((std::istreambuf_iterator<char>(input)), {});
+  const auto rows = parse_csv(content);
+  if (rows.empty()) throw std::invalid_argument("Price CSV must contain date and C columns");
+  const auto date_it = std::find(rows.front().begin(), rows.front().end(), "date");
+  const auto close_it = std::find(rows.front().begin(), rows.front().end(), "C");
+  if (date_it == rows.front().end() || close_it == rows.front().end())
+    throw std::invalid_argument("Price CSV must contain date and C columns");
+  const auto date_column = static_cast<std::size_t>(date_it - rows.front().begin());
+  const auto close_column = static_cast<std::size_t>(close_it - rows.front().begin());
+  std::vector<PricePoint> prices;
+  for (std::size_t i = 1; i < rows.size(); ++i) {
+    if (rows[i].size() <= std::max(date_column, close_column)) throw std::invalid_argument("malformed price CSV row");
+    std::string date = rows[i][date_column];
+    if (date.size() >= 10 && date[4] == '-' && date[7] == '-') date.resize(10);
+    const std::string raw = rows[i][close_column];
+    std::optional<double> close;
+    std::string lowered = raw;
+    std::transform(lowered.begin(), lowered.end(), lowered.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    if (!raw.empty() && lowered != "nan" && lowered != "na") {
+      try {
+        std::size_t used = 0;
+        const double value = std::stod(raw, &used);
+        if (used != raw.size()) throw std::runtime_error("Invalid close value: " + raw);
+        close = value;
+      } catch (const std::invalid_argument&) { throw std::runtime_error("Invalid close value: " + raw); }
+      catch (const std::out_of_range&) { throw std::runtime_error("Invalid close value: " + raw); }
+    }
+    prices.push_back({date, close});
+  }
+  auto returns = calculate_daily_returns(prices);
+  if (output_path.has_parent_path()) std::filesystem::create_directories(output_path.parent_path());
+  std::ofstream output(output_path, std::ios::binary);
+  if (!output) throw std::runtime_error("cannot write returns CSV: " + output_path.string());
+  output << "date,return\n" << std::setprecision(17);
+  for (const auto& point : returns) output << quote_csv(point.date) << ',' << point.value << '\n';
+  return returns;
+}
+
+std::vector<ReturnPoint> calculate_daily_returns_asset(const std::filesystem::path& directory,
+                                                       const std::string& asset) {
+  if (asset.empty() || !std::all_of(asset.begin(), asset.end(), [](unsigned char c) {
+        return std::isalnum(c) || c == '_' || c == '-';
+      })) throw std::invalid_argument("Invalid asset name: " + asset);
+  return calculate_daily_returns_csv(directory / ("price_data_" + asset + ".csv"),
+                                     directory / ("returns_data_" + asset + ".csv"));
 }
 
 PolicySignalFiles split_policy_signals(const std::filesystem::path& input_path,

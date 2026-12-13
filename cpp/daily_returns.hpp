@@ -17,6 +17,10 @@ struct ReturnPoint {
 };
 
 std::vector<ReturnPoint> calculate_daily_returns(const std::vector<PricePoint>& prices);
+std::vector<ReturnPoint> calculate_daily_returns_csv(const std::filesystem::path& input,
+                                                     const std::filesystem::path& output);
+std::vector<ReturnPoint> calculate_daily_returns_asset(const std::filesystem::path& directory,
+                                                       const std::string& asset);
 
 struct PolicySignalFiles {
   std::filesystem::path copom;
