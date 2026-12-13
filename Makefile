@@ -99,6 +99,13 @@ $(BUILD_DIR)/cvm-daily-informe: cpp/cvm_daily_informe_cli.cpp cpp/cvm_daily_info
 	mkdir -p $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) cpp/cvm_daily_informe_cli.cpp cpp/cvm_daily_informe.cpp cpp/cvm_fund_registry_collector.cpp -o $@
 
+.PHONY: ewma-volatility
+ewma-volatility: $(BUILD_DIR)/ewma-volatility
+
+$(BUILD_DIR)/ewma-volatility: cpp/ewma_volatility_cli.cpp cpp/ewma_volatility_files.cpp cpp/ewma_volatility_files.hpp cpp/ewma_volatility.cpp cpp/ewma_volatility.hpp cpp/csv.hpp
+	mkdir -p $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) cpp/ewma_volatility_cli.cpp cpp/ewma_volatility_files.cpp cpp/ewma_volatility.cpp -o $@
+
 $(DAILY_OHLC_CLI): cpp/daily_ohlc_cli.cpp cpp/daily_ohlc_files.cpp cpp/daily_ohlc_files.hpp cpp/daily_returns.cpp cpp/daily_returns.hpp cpp/csv.hpp
 	mkdir -p $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) cpp/daily_ohlc_cli.cpp cpp/daily_ohlc_files.cpp cpp/daily_returns.cpp -o $@
