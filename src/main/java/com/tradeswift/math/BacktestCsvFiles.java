@@ -59,7 +59,8 @@ public final class BacktestCsvFiles {
     }
     private static double number(String value) {
         if (value == null || value.isBlank()) return Double.NaN;
-        try { return Double.parseDouble(value.strip()); } catch (NumberFormatException ignored) { return Double.NaN; }
+        try { return Double.parseDouble(value.strip()); }
+        catch (NumberFormatException error) { throw new IllegalArgumentException("Invalid backtest number: " + value, error); }
     }
     private record PriceRow(LocalDate date, double close) {}
     private record SignalRow(LocalDate date, double signal) {}

@@ -42,7 +42,7 @@ public final class BacktestEngine {
             Double position = previousSignal;
             Double signal = signalByDate.get(price.date());
 
-            if (marketReturn != null && !Double.isNaN(marketReturn) && position != null && Double.isFinite(position)) {
+            if (marketReturn != null && !Double.isNaN(marketReturn) && position != null && !Double.isNaN(position)) {
                 double strategyReturn = marketReturn * position;
                 if (!Double.isNaN(strategyReturn)) {
                     equity *= 1.0 + strategyReturn;
@@ -63,7 +63,7 @@ public final class BacktestEngine {
         for (JoinedPoint row : joined) {
             Double close = Double.isFinite(row.close()) ? row.close() : previousClose;
             Double marketReturn = previousClose == null || close == null ? null : close / previousClose - 1;
-            if (marketReturn != null && !Double.isNaN(marketReturn) && previousSignal != null && Double.isFinite(previousSignal)) {
+            if (marketReturn != null && !Double.isNaN(marketReturn) && previousSignal != null && !Double.isNaN(previousSignal)) {
                 double strategyReturn = marketReturn * previousSignal;
                 if (!Double.isNaN(strategyReturn)) {
                     equity *= 1 + strategyReturn;
