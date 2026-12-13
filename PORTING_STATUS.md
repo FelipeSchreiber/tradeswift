@@ -19,7 +19,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 | `src/strategy_eval.py` | HTTP evaluation plus reusable metric, date-range, period-grouping and drawdown-episode helpers | HTTP evaluation plus reusable metric, date-range, period-grouping and drawdown-episode helpers | Numeric edge parity, broader pandas period/date parsing, and complete seeded simulation parity |
 | `src/portfolio_opt.py` | Asset simulation, six optimizer IDs, experimental optimizer core, risk-budget weights | Asset simulation, six optimizer IDs, experimental optimizer core, risk-budget weights | SciPy SLSQP and DE initialization/RNG/convergence parity, exact comparison fixtures, full error/history parity, API limits |
 | `quant/signals/laboratorio_allocation/allocation/*` | Strategy return-date alignment, equal weight, Markowitz and risk parity | Strategy return-date alignment, equal weight, Markowitz and risk parity | SciPy SLSQP convergence parity, pandas date parsing, duplicate-date behavior, and demo output formatting |
-| `backtest_engine/backtest_engine.py` | Backtest core, CSV ingestion and duplicate-index joins | Backtest core, CSV ingestion and duplicate-index joins | Plotly chart/shading output and full malformed-input/date parity |
+| `backtest_engine/backtest_engine.py` | Backtest core, CSV ingestion/duplicate-index joins, and Plotly-compatible figure JSON with signal-position shading | Backtest core, CSV ingestion/duplicate-index joins, and Plotly-compatible figure JSON with signal-position shading | Full malformed-input/date parity and renderer/version default-template parity |
 | `backend/main.py` legacy options and Binance routes | Shared options routes plus Binance status, chain, observed surface/smile, delta fit, and observed local-vol surface/decomposition/simulation | Shared options routes plus Binance status, chain, observed surface/smile, delta fit, and observed local-vol surface/decomposition/simulation | American/European pricing and other shared routes are present; API error/method parity, cache semantics and market/numerical fixtures remain |
 | `backend/other_data.py` | Status/plan/pull API routes and asynchronous CVM→processors→FCA→ticker-map pipeline | Status/plan/pull API routes and asynchronous CVM→processors→FCA→ticker-map pipeline | Job lifecycle and log parity, cancellation/restart behavior, network/partial-failure fixtures, and concurrent pull semantics |
 | `data/processors/ibov/ticker_map.py` | FCA exact/root matching, CVM code normalization, sector cleanup, financial classification and overrides | FCA exact/root matching, CVM code normalization, sector cleanup, financial classification and overrides | Fixture parity for yearly precedence, Latin-1 fields, duplicate tickers, and overrides |
@@ -55,7 +55,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 
 ## Current limitations
 
-This ledger is an initial source-tree inventory, not a claim that every file has been fully compared. Latest Java 21 `mvn -q test` passed all 158 tests, including reusable strategy/evaluation metric helpers, the paginated Binance collector, EWMA variance-covariance fixtures, and CVM daily-informe file-workflow fixtures. Latest C++ `make test` passed, including the new strategy metric helper tests, the complete API contract scripts, and CVM daily-informe fixtures.
+This ledger is an initial source-tree inventory, not a claim that every file has been fully compared. Latest Java 21 `mvn -q test` passed all 159 tests, including Python-figure backtest parity, reusable strategy/evaluation metric helpers, the paginated Binance collector, EWMA variance-covariance fixtures, and CVM daily-informe file-workflow fixtures. Latest C++ `make test` passed, including Python-figure backtest parity, the strategy metric helper tests, the complete API contract scripts, and CVM daily-informe fixtures.
 
 Java and C++ Black-Scholes pricing now accept arbitrary-rank array inputs for
 the four array-capable `gk_price` arguments, including NumPy-style trailing-axis
@@ -66,8 +66,10 @@ Java and C++ now implement the backtest's close-to-close return core with a
 one-row signal lag, left-joined signal dates, forward-filled missing closes,
 and compounded strategy equity. Java and C++ CSV adapters now read prices and
 signals, ignore the legacy auxiliary signal columns, preserve duplicate-date
-many-to-many left-join rows, and write the computed return/equity table. The
-Plotly chart and shaded-position visualization remain unported.
+many-to-many left-join rows, and write the computed return/equity table. Their
+Plotly-compatible figure JSON includes both traces, subplot axes, annotations,
+and long/short shading with the source transition and trailing-run opacity.
+Full malformed-input/date and renderer/version default-template parity remain open.
 
 Java and C++ now also implement `calculate_ewma_volatility` using pandas
 adjusted EWMA weights, unbiased variance and missing-return weight aging. The

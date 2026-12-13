@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../third_party/nlohmann/json.hpp"
+
 #include <string>
 #include <vector>
 
@@ -29,6 +31,8 @@ struct BacktestPoint {
   double market_return;
   double strategy_return;
   double cumulative_return;
+  bool has_signal;
+  double signal;
 };
 
 // Applies the previous price-row's signal to close-to-close returns.
@@ -36,5 +40,8 @@ struct BacktestPoint {
 std::vector<BacktestPoint> run(const std::vector<PricePoint>& prices,
                                const std::vector<SignalPoint>& signals);
 std::vector<BacktestPoint> run_joined(const std::vector<JoinedPoint>& rows);
+nlohmann::json plot_results(const std::vector<BacktestPoint>& rows,
+                            const std::string& graph_title = "backtest Results",
+                            bool shaded_area = false);
 
 }  // namespace tradeswift::backtest

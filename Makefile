@@ -168,7 +168,7 @@ $(PORTFOLIO_OPT_TEST): tests/portfolio_optimizer_test.cpp cpp/portfolio_optimize
 	mkdir -p $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) tests/portfolio_optimizer_test.cpp cpp/portfolio_optimizer.cpp cpp/numpy_random.cpp -o $@
 
-$(BACKTEST_TEST): tests/backtest_engine_test.cpp cpp/backtest_engine.cpp cpp/backtest_engine.hpp
+$(BACKTEST_TEST): tests/backtest_engine_test.cpp tests/fixtures/backtest-chart-reference.json cpp/backtest_engine.cpp cpp/backtest_engine.hpp
 	mkdir -p $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) tests/backtest_engine_test.cpp cpp/backtest_engine.cpp -o $@
 
