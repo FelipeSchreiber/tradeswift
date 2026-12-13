@@ -1,0 +1,56 @@
+# Python → Java 21 / C++ migration status
+
+This file is the shared migration ledger. Update it in the same commit as each port. The Python implementation on `main` is the behavioral reference until parity is accepted.
+
+## Collaboration protocol
+
+Copilot and ChatGPT are both assisting with this migration. Before changing a module, inspect the Python source and the counterpart in the other language. Avoid duplicate work; use small commits and add parity tests. A maintainer retains merge authority.
+
+## Current inventory and migration backlog
+
+| Python source / domain | Java status | C++ status | Acceptance work |
+|---|---|---|---|
+| `src/black_scholes.py` | Scalar pricing port | Scalar pricing port | Vector/broadcast semantics, boundary parity, implied-vol parity |
+| `src/market_data.py` | Synthetic surface primitives | Synthetic surface primitives | Exact seeded fixtures and complete response parity |
+| `src/svi.py`, `src/sabr.py` | Volatility primitives present | Volatility primitives present | Parameter calibration and edge-case parity |
+| `src/interpolation.py` | Smile interpolation present | Smile interpolation present | Compare all methods and extrapolation semantics |
+| `src/local_vol.py` | Local-vol components present | Local-vol components present | Dupire decomposition, paths, MC price, deterministic fixtures |
+| `src/strategy_object.py` | Evaluation contract partially represented | Evaluation contract partially represented | Strict schema, dates, finite simple returns, extra-field rejection |
+| `src/strategy_eval.py` | Evaluation and metrics port in part | Evaluation and metrics port in part | Metric-by-metric parity, histograms, drawdown episodes, seeded simulation |
+| `src/portfolio_opt.py` | Simplex/softmax and asset catalog only | Asset catalog only | Full metric registry, six optimizers, convergence histories, rankings, API |
+| `src/cvm_funds.py` and `api/routers/hedge_funds.py` | CVM fund strategy endpoints present | Not ported | CSV encoding/cleaning, query validation, return series parity |
+| `data/collectors/cvm/*` | Not ported | Not ported | CVM ingestion, schemas, retry/cache, data validation |
+| `data/processors/cvm_balancos/*` | Not ported | Not ported | Balance sheet and income statement time series |
+| `data/processors/funds/*` | Not ported | Not ported | AUM, fund classification, master-feeder and category series |
+| `data/collectors/market/*`, `data/collectors/macro/*` | Not ported | Not ported | Market/macro ingestion interfaces and fixtures |
+| `etl/*` | Not ported | Not ported | ETL stages, schemas, idempotency and error handling |
+| `backtest_engine/backtest_engine.py` | Not ported | Not ported | Signal lag, PnL, costs, equity and drawdown parity |
+| `strategies/indicators/*` | Not ported | Not ported | Indicator formulas and warm-up/NaN semantics |
+| `strategies/forecasting_returns/*` | Not ported | Not ported | Model pipeline, feature engineering and reproducible evaluation |
+| `lib/strategy_and_portfolio_obj.py` | Not ported | Not ported | Strategy/portfolio domain model contracts |
+| `api/routers/data_catalog.py`, `research.py`, `portfolio.py`, `execution.py`, `intelligence.py` | Partial / not ported | Partial / not ported | Endpoint-by-endpoint request/response and error parity |
+| `execution/*`, `research/*`, `evaluation/*` | Not fully implemented | Not fully implemented | Domain services, interfaces and integration tests |
+| `frontend/*` | Not ported as a Java UI | Not ported as a C++ UI | Preserve existing React UI or document replacement boundary |
+
+## Required definition of done
+
+- Every implemented Python public function and API route has a target-language mapping or an explicitly approved exclusion.
+- Numerical outputs match shared Python-generated fixtures within documented tolerances.
+- Randomized routines have deterministic seeded fixtures; where NumPy RNG compatibility is not exact, the deviation is explicit.
+- Input validation, missing-data behavior, units, date conventions, and errors are tested.
+- Java: Maven build and JUnit/REST-assured suites pass.
+- C++: `make test` passes with warnings enabled.
+- Integration tests exercise all public routes.
+- No module is marked complete based solely on source presence or compilation.
+
+## Current limitations
+
+This ledger is an initial source-tree inventory, not a claim that every file has been fully compared. Test files exist in both target branches, but build/test execution has not been verified by this migration assistant.
+
+
+## Portfolio optimization slice (implemented, not yet wired to HTTP)
+
+- Added `cpp/portfolio_optimizer.hpp/.cpp` with 12 Python-compatible metric identifiers, long-only simplex projection, equal-weight baseline, seeded Dirichlet Monte Carlo search, and covariance-based minimum-variance / maximum-Sharpe candidates.
+- Added `tests/portfolio_optimizer_test.cpp` and wired it into `make test`.
+- SLSQP and differential evolution are intentionally not advertised as implemented; these require dedicated solver implementations and parity tests.
+- Build/test execution has not been performed in this environment.

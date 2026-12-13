@@ -53,7 +53,11 @@ $(STRATEGY_TEST): tests/strategy_simulation_test.cpp tests/fixtures/strategies-g
 	mkdir -p $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) tests/strategy_simulation_test.cpp cpp/strategy_simulation.cpp cpp/numpy_random.cpp -o $@
 
-test: $(SERVER) $(PRICING_TEST) $(VOLATILITY_TEST) $(LOCAL_VOL_TEST) $(SIMULATION_TEST) $(RANDOM_TEST) $(MARKET_TEST) $(INTERPOLATION_TEST) $(STRATEGY_TEST)
+$(PORTFOLIO_OPT_TEST): tests/portfolio_optimizer_test.cpp cpp/portfolio_optimizer.cpp cpp/portfolio_optimizer.hpp
+	mkdir -p $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) tests/portfolio_optimizer_test.cpp cpp/portfolio_optimizer.cpp -o $@
+
+test: $(PORTFOLIO_OPT_TEST) $(SERVER) $(PRICING_TEST) $(VOLATILITY_TEST) $(LOCAL_VOL_TEST) $(SIMULATION_TEST) $(RANDOM_TEST) $(MARKET_TEST) $(INTERPOLATION_TEST) $(STRATEGY_TEST)
 	bash tests/http_contract.sh "$(abspath $(SERVER))"
 	$(PRICING_TEST)
 	$(VOLATILITY_TEST)
@@ -63,6 +67,7 @@ test: $(SERVER) $(PRICING_TEST) $(VOLATILITY_TEST) $(LOCAL_VOL_TEST) $(SIMULATIO
 	$(MARKET_TEST)
 	$(INTERPOLATION_TEST)
 	$(STRATEGY_TEST)
+	$(PORTFOLIO_OPT_TEST)
 	node tests/evaluation_contract.js "$(abspath $(SERVER))"
 	node tests/surface_contract.js "$(abspath $(SERVER))"
 	node tests/strategies_contract.js "$(abspath $(SERVER))"

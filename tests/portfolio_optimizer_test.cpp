@@ -1,0 +1,17 @@
+#include "../cpp/portfolio_optimizer.hpp"
+#include <cassert>
+#include <cmath>
+#include <iostream>
+int main(){
+ auto w=tradeswift::project_portfolio_simplex({-.2,.4,1.1});
+ assert(std::abs(w[0])<1e-12&&std::abs(w[1]-.15)<1e-12&&std::abs(w[2]-.85)<1e-12);
+ std::vector<std::vector<double>> r={{.01,.02},{-.01,.01},{.02,-.01},{0,.03}};
+ auto a=tradeswift::optimize_portfolio(r,"ann_return","higher","random_search",42,50);
+ auto b=tradeswift::optimize_portfolio(r,"ann_return","higher","random_search",42,50);
+ assert(a.weights==b.weights&&a.evaluations==51);
+ assert(std::abs(a.weights[0]+a.weights[1]-1)<1e-12);
+ auto baseline=tradeswift::optimize_portfolio(r,"sharpe","higher","equal_weight");
+ assert(baseline.evaluations==1&&std::abs(baseline.weights[0]-.5)<1e-12);
+ bool rejected=false;try{tradeswift::optimize_portfolio(r,"sharpe","higher","slsqp");}catch(const std::invalid_argument&){rejected=true;}assert(rejected);
+ std::cout<<"Portfolio optimizer tests passed\n";
+}
