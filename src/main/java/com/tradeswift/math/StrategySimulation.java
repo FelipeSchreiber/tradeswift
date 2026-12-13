@@ -1,5 +1,6 @@
 package com.tradeswift.math;
 
+import com.tradeswift.domain.StrategyObject;
 import java.math.BigInteger;
 import java.security.SecureRandom;
 import java.time.DayOfWeek;
@@ -69,13 +70,7 @@ public final class StrategySimulation {
 
     private static Map<String, Object> strategy(String id, String name, String model, String description,
             Map<String, Double> params, List<LocalDate> dates, double[] returns) {
-        List<Map<String, Object>> values = new ArrayList<>(returns.length);
-        for (int i = 0; i < returns.length; i++) {
-            if (!Double.isFinite(returns[i]) || returns[i] <= -1)
-                throw new IllegalArgumentException("simulated simple return is invalid");
-            values.add(Map.of("date", dates.get(i).toString(), "return", returns[i]));
-        }
-        return Map.of("id", id, "name", name, "model", model, "description", description,
-                "params", params, "returns", values);
+        List<Double> values = java.util.Arrays.stream(returns).boxed().toList();
+        return StrategyObject.makeStrategy(id, name, model, description, params, dates, values).toMap();
     }
 }

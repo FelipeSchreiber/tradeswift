@@ -15,7 +15,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 | `src/svi.py`, `src/sabr.py` | Volatility primitives, bounded slice fits, and SVI tenor grouping | Volatility primitives, bounded slice fits, and SVI tenor grouping | SciPy trust-region parameter and edge-case parity |
 | `src/interpolation.py` | Smile interpolation present | Smile interpolation present | Compare all methods and extrapolation semantics |
 | `src/local_vol.py` | Dupire surface, decomposition, and seeded MC price present | Dupire surface, decomposition, and seeded MC price present | Python numeric fixtures, edge cases and MC parity |
-| `src/strategy_object.py` | Evaluation contract partially represented | Evaluation contract partially represented | Strict schema, dates, finite simple returns, extra-field rejection |
+| `src/strategy_object.py` | Reusable model, builder, aliased JSON/table serialization and schema; simulated producer uses the model | Reusable model, builder, aliased JSON/table serialization and schema; simulated producer uses the model | Make model parsing the evaluator's validation boundary; complete Python coercion/default/error parity |
 | `src/strategy_eval.py` | Evaluation and metrics port in part | Evaluation and metrics port in part | Metric-by-metric parity, histograms, drawdown episodes, seeded simulation |
 | `src/portfolio_opt.py` | Asset simulation, six optimizer IDs, experimental optimizer core, risk-budget weights | Asset simulation, six optimizer IDs, experimental optimizer core, risk-budget weights | SciPy SLSQP and DE initialization/RNG/convergence parity, exact comparison fixtures, full error/history parity, API limits |
 | `backtest_engine/backtest_engine.py` | Backtest core, CSV ingestion and duplicate-index joins | Backtest core, CSV ingestion and duplicate-index joins | Plotly chart/shading output and full malformed-input/date parity |
@@ -46,7 +46,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 
 ## Current limitations
 
-This ledger is an initial source-tree inventory, not a claim that every file has been fully compared. Latest Java 21 `mvn -q test` passed all 154 tests, including the paginated Binance collector and pandas `adjust=False` EWMA variance-covariance fixtures. Latest C++ `make test` passed with paginated Binance, EWMA, and daily-informe fixtures.
+This ledger is an initial source-tree inventory, not a claim that every file has been fully compared. Latest Java 21 `mvn -q test` passed all 155 tests, including reusable strategy-object coverage, the paginated Binance collector, and pandas `adjust=False` EWMA variance-covariance fixtures. Latest C++ `make test` passed with paginated Binance, EWMA, and daily-informe fixtures.
 
 Java and C++ Black-Scholes pricing now accept arbitrary-rank array inputs for
 the four array-capable `gk_price` arguments, including NumPy-style trailing-axis
