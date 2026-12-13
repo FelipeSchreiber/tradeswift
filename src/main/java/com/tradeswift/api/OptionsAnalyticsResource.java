@@ -41,6 +41,12 @@ public class OptionsAnalyticsResource {
         public String method = "svi";
         public double k = 0, T = .5;
     }
+    public static class GreeksInput {
+        public MarketInput market = new MarketInput();
+        public String option = "call", style = "european", method = "svi";
+        @JsonProperty("T") public double time = .5;
+        @JsonProperty("K") public double strike = 5.4;
+    }
     public static class PriceInput {
         public MarketInput market = new MarketInput();
         public String option = "call";
@@ -135,6 +141,29 @@ public class OptionsAnalyticsResource {
         double[] mc = lv.monteCarloPrice(input.strike, input.time, input.option, input.n_paths, 60, 7);
         return Map.of("price", mc[0], "stderr", mc[1], "bs", bs, "iv", iv, "F", forward,
                 "k", k, "local_vol", lv.localVol(k, input.time), "diff", mc[0]-bs);
+    }
+
+    @POST @Path("/greeks")
+    public Map<String,Object> greeks(GreeksInput input) {
+        if (input == null || input.market == null) throw new IllegalArgumentException("market is required");
+        if (!(input.time > 0) || !(input.strike > 0)) throw new IllegalArgumentException("time and strike must be positive");
+        var p = input.market.parameters(); var lv = buildLocalVol(input.market);
+        List<Double> spots = new ArrayList<>(), ivs = new ArrayList<>(), delta = new ArrayList<>(), gamma = new ArrayList<>();
+        List<Double> vega = new ArrayList<>(), theta = new ArrayList<>(), rho = new ArrayList<>();
+        for (int i=0;i<60;i++) {
+            double spot = .8*p.spot() + .4*p.spot()*i/59.0;
+            double forward = BlackScholes.forward(spot,p.domesticRate(),p.foreignRate(),input.time);
+            double k = Math.log(input.strike/forward), vol = lv.impliedVol(k,input.time);
+            spots.add(spot); ivs.add(vol);
+            delta.add(BlackScholes.delta(spot,input.strike,input.time,p.domesticRate(),p.foreignRate(),vol,input.option));
+            gamma.add(BlackScholes.gamma(spot,input.strike,input.time,p.domesticRate(),p.foreignRate(),vol));
+            vega.add(BlackScholes.vega(spot,input.strike,input.time,p.domesticRate(),p.foreignRate(),vol)/100.0);
+            theta.add(BlackScholes.theta(spot,input.strike,input.time,p.domesticRate(),p.foreignRate(),vol,input.option)/365.0);
+            rho.add(BlackScholes.rho(spot,input.strike,input.time,p.domesticRate(),p.foreignRate(),vol,input.option)/100.0);
+        }
+        String method=List.of("svi","sabr","poly","linear").contains(input.method)?input.method:"svi";
+        return Map.of("spots",spots,"iv",ivs,"delta",delta,"gamma",gamma,"vega",vega,"theta",theta,"rho",rho,
+                "method",method,"style",input.style,"spot",p.spot(),"K",input.strike,"T",input.time);
     }
 
     private static LinkedHashMap<String,List<MarketSurface.Point>> group(List<MarketSurface.Point> points) {
