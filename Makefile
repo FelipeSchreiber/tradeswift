@@ -57,6 +57,13 @@ DAILY_OHLC_CLI := $(BUILD_DIR)/daily-ohlc
 .PHONY: daily-ohlc
 daily-ohlc: $(DAILY_OHLC_CLI)
 
+.PHONY: hedge-fund-index
+hedge-fund-index: $(BUILD_DIR)/hedge-fund-index
+
+$(BUILD_DIR)/hedge-fund-index: cpp/hedge_fund_index_cli.cpp cpp/hedge_fund_index_files.cpp cpp/hedge_fund_index_files.hpp cpp/hedge_fund_index.cpp cpp/hedge_fund_index.hpp cpp/csv.hpp
+	mkdir -p $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) cpp/hedge_fund_index_cli.cpp cpp/hedge_fund_index_files.cpp cpp/hedge_fund_index.cpp -o $@
+
 $(DAILY_OHLC_CLI): cpp/daily_ohlc_cli.cpp cpp/daily_ohlc_files.cpp cpp/daily_ohlc_files.hpp cpp/daily_returns.cpp cpp/daily_returns.hpp cpp/csv.hpp
 	mkdir -p $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) cpp/daily_ohlc_cli.cpp cpp/daily_ohlc_files.cpp cpp/daily_returns.cpp -o $@

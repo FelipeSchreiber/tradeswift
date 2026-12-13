@@ -16,23 +16,23 @@ std::vector<FundReturn> calculate_ewma_volatility(std::vector<NavObservation> ro
   out.reserve(rows.size());
   std::string fund;
   bool first = true;
-  std::optional<double> previous;
+  double previous = 0;
+  bool has_previous = false;
   double numerator = 0, denominator = 0;
   for (const auto& row : rows) {
     if (first || row.fund != fund) {
       fund = row.fund;
       first = false;
-      previous.reset();
+      previous = 0;
+      has_previous = false;
       numerator = denominator = 0;
     }
     std::optional<double> daily;
     if (row.quota && std::isfinite(*row.quota)) {
-      if (previous.has_value()) {
-        const double prior = previous.value();
-        if (prior != 0) daily = *row.quota / prior - 1;
-      }
-      previous = row.quota;
-    } else if (previous.has_value()) {
+      if (has_previous && previous != 0) daily = *row.quota / previous - 1;
+      previous = *row.quota;
+      has_previous = true;
+    } else if (has_previous) {
       daily = 0.0;
     }
     std::optional<double> squared;
