@@ -1,8 +1,12 @@
 #include "strategy_object.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
+#include <cstdint>
 #include <cstdlib>
+#include <ctime>
+#include <limits>
 #include <stdexcept>
 #include <utility>
 
@@ -42,6 +46,80 @@ std::string required_text(const nlohmann::json& object, const char* key) {
   return object.at(key).get<std::string>();
 }
 
+std::string contract_date(const nlohmann::json& value) {
+  std::string text;
+  if (value.is_string()) text = value.get<std::string>();
+  else if (value.is_number()) text = value.dump();
+  else throw std::invalid_argument("date must be a valid date or datetime");
+  char* end = nullptr;
+  const double raw = std::strtod(text.c_str(), &end);
+  if (end != text.c_str() && end && *end == '\0') {
+    if (!std::isfinite(raw)) throw std::invalid_argument("date must be a valid date or datetime");
+    const double seconds = std::abs(raw) > 20000000000.0 ? raw / 1000.0 : raw;
+    if (seconds < static_cast<double>(std::numeric_limits<std::int64_t>::min()) ||
+        seconds > static_cast<double>(std::numeric_limits<std::int64_t>::max()))
+      throw std::invalid_argument("date timestamp is out of range");
+    const auto whole = static_cast<std::int64_t>(seconds);
+    if (seconds != static_cast<double>(whole) || whole % 86400 != 0)
+      throw std::invalid_argument("datetime must be an exact UTC date");
+    const std::time_t stamp = static_cast<std::time_t>(whole);
+    std::tm utc{};
+    if (!gmtime_r(&stamp, &utc)) throw std::invalid_argument("date timestamp is out of range");
+    char output[11];
+    if (!std::strftime(output, sizeof(output), "%Y-%m-%d", &utc))
+      throw std::invalid_argument("date timestamp is out of range");
+    return output;
+  }
+  if (text.size() == 10 && valid_date(text)) return text;
+  if (text.size() < 16 || (text[10] != 'T' && text[10] != 't' && text[10] != ' '))
+    throw std::invalid_argument("date must be an ISO date or datetime");
+  const std::string date = text.substr(0, 10);
+  if (!valid_date(date) || text[13] != ':' || !std::isdigit(text[11]) || !std::isdigit(text[12]) ||
+      !std::isdigit(text[14]) || !std::isdigit(text[15]))
+    throw std::invalid_argument("date must be an ISO date or datetime");
+  const int hour = std::stoi(text.substr(11, 2)), minute = std::stoi(text.substr(14, 2));
+  if (hour > 23 || minute > 59) throw std::invalid_argument("invalid datetime time");
+  std::size_t pos = 16;
+  int second = 0;
+  if (pos < text.size() && text[pos] == ':') {
+    if (pos + 3 > text.size() || !std::isdigit(text[pos + 1]) || !std::isdigit(text[pos + 2]))
+      throw std::invalid_argument("invalid datetime seconds");
+    second = std::stoi(text.substr(pos + 1, 2));
+    pos += 3;
+  }
+  if (second > 59) throw std::invalid_argument("invalid datetime seconds");
+  if (pos < text.size() && text[pos] == '.') {
+    ++pos;
+    if (pos == text.size()) throw std::invalid_argument("invalid datetime fraction");
+    for (; pos < text.size() && std::isdigit(text[pos]); ++pos)
+      if (text[pos] != '0') throw std::invalid_argument("datetime must be at midnight to convert to a date");
+  }
+  if (pos < text.size()) {
+    const char zone = text[pos];
+    if (zone == 'Z' || zone == 'z') ++pos;
+    else if (zone == '+' || zone == '-') {
+      ++pos;
+      if (pos + 2 > text.size() || !std::isdigit(text[pos]) || !std::isdigit(text[pos + 1]))
+        throw std::invalid_argument("invalid datetime timezone");
+      const int offset_hour = std::stoi(text.substr(pos, 2));
+      pos += 2;
+      if (pos < text.size() && text[pos] == ':') ++pos;
+      int offset_minute = 0;
+      if (pos < text.size()) {
+        if (pos + 2 > text.size() || !std::isdigit(text[pos]) || !std::isdigit(text[pos + 1]))
+          throw std::invalid_argument("invalid datetime timezone");
+        offset_minute = std::stoi(text.substr(pos, 2));
+        pos += 2;
+      }
+      if (offset_hour >= 24 || offset_minute >= 60) throw std::invalid_argument("invalid datetime timezone");
+    }
+  }
+  if (pos != text.size()) throw std::invalid_argument("invalid datetime suffix");
+  if (hour != 0 || minute != 0 || second != 0)
+    throw std::invalid_argument("datetime must be at midnight to convert to a date");
+  return date;
+}
+
 void reject_extras(const nlohmann::json& object, const std::vector<std::string>& allowed) {
   for (auto it = object.begin(); it != object.end(); ++it)
     if (std::find(allowed.begin(), allowed.end(), it.key()) == allowed.end())
@@ -69,11 +147,8 @@ StrategyObject StrategyObject::from_json(const nlohmann::json& value) {
     reject_extras(point, {"date", "return", "ret"});
     if (point.contains("return") && point.contains("ret"))
       throw std::invalid_argument("return alias provided twice");
-    if (!point.contains("date") || !point["date"].is_string())
-      throw std::invalid_argument("date must be a string");
-    std::string date = point["date"].get<std::string>();
-    if (date.size() > 10 && date.size() >= 19 && date[10] == 'T' && date.substr(11, 8) == "00:00:00")
-      date.resize(10);
+    if (!point.contains("date")) throw std::invalid_argument("date is required");
+    std::string date = contract_date(point["date"]);
     if (!point.contains("return") && !point.contains("ret"))
       throw std::invalid_argument("return is required");
     result.returns.push_back({std::move(date), numeric(point.contains("return") ? point["return"] : point["ret"])});
