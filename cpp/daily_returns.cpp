@@ -63,4 +63,25 @@ PolicySignalFiles split_policy_signals(const std::filesystem::path& input_path,
   }
   return result;
 }
+
+std::vector<DifferenceRow> first_difference(const std::vector<DifferenceRow>& rows,
+                                            const std::vector<std::string>& columns) {
+  std::vector<DifferenceRow> result;
+  result.reserve(rows.size());
+  for (std::size_t i=0;i<rows.size();++i) {
+    DifferenceRow difference{rows[i].date, {}};
+    for (const auto& column : columns) {
+      const auto current = rows[i].values.find(column);
+      const auto previous = i == 0 ? rows[i].values.end() : rows[i-1].values.find(column);
+      if (i == 0 || current == rows[i].values.end() || previous == rows[i-1].values.end() ||
+          !current->second || !previous->second || std::isnan(*current->second) || std::isnan(*previous->second)) {
+        difference.values[column] = std::nullopt;
+      } else {
+        difference.values[column] = *current->second - *previous->second;
+      }
+    }
+    result.push_back(std::move(difference));
+  }
+  return result;
+}
 }

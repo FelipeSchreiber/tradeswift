@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <string>
 #include <vector>
+#include <map>
 
 namespace tradeswift::etl {
 struct PricePoint {
@@ -23,4 +24,11 @@ struct PolicySignalFiles {
 };
 PolicySignalFiles split_policy_signals(const std::filesystem::path& input,
                                        const std::filesystem::path& output_directory);
+
+struct DifferenceRow {
+  std::string date;
+  std::map<std::string, std::optional<double>> values;
+};
+std::vector<DifferenceRow> first_difference(
+    const std::vector<DifferenceRow>& rows, const std::vector<std::string>& columns);
 }

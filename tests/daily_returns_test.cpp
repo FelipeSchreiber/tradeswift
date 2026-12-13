@@ -27,6 +27,15 @@ int main() {
   };
   assert(read(split.copom) == "date,signal\n2024-01-01,1\n2024-02-01,0\n");
   assert(read(split.fomc) == "date,signal\n2024-01-01,0\n2024-02-01,-1\n");
+  using tradeswift::etl::DifferenceRow;
+  const auto differences = tradeswift::etl::first_difference({
+      {"d0", {{"a", 4.0}, {"b", 1.0}}},
+      {"d1", {{"a", 7.0}, {"b", std::nullopt}}},
+      {"d2", {{"a", std::nullopt}, {"b", 8.0}}}}, {"a", "b"});
+  assert(differences.size() == 3 && differences[0].date == "d0");
+  assert(!differences[0].values.at("a"));
+  assert(differences[1].values.at("a") == 3.0 && !differences[1].values.at("b"));
+  assert(!differences[2].values.at("a") && !differences[2].values.at("b"));
   std::filesystem::remove_all(root);
   std::cout << "ETL daily returns tests passed\n";
 }
