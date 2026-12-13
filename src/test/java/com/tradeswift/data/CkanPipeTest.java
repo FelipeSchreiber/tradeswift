@@ -73,5 +73,9 @@ class CkanPipeTest {
         pipe.ingestRecords(List.of("name", "value"), List.of(List.of("ação", 1.0), List.of("São Paulo", 2.0)), dataset, unicodeJson);
         assertArrayEquals(Files.readAllBytes(Path.of("tests/fixtures/ckan-csv/unicode-reference.json")),
                 pipe.readResource("acme", "prices", "unicode-json"));
+        var precisionJson = new CkanSchema.Resource("precision-json", "precision.json"); precisionJson.format = "json";
+        pipe.ingestRecords(List.of("value"), List.of(List.of(1.123456789012), List.of(1.23456789125), List.of(1.2345e-11)), dataset, precisionJson);
+        assertArrayEquals(Files.readAllBytes(Path.of("tests/fixtures/ckan-csv/precision-reference.json")),
+                pipe.readResource("acme", "prices", "precision-json"));
     }
 }

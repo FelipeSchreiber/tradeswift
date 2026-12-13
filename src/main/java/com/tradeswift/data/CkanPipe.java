@@ -105,7 +105,12 @@ public final class CkanPipe {
 
     private static JsonNode jsonCell(Object value) {
         if (value == null) return JSON.getNodeFactory().nullNode();
-        if (value instanceof JsonNode node) return node;
+        if (value instanceof JsonNode node) {
+            if (node.isFloatingPointNumber()) return JSON.getNodeFactory().numberNode(Math.rint(node.doubleValue() * 1e10) / 1e10);
+            return node;
+        }
+        if (value instanceof Double number) return JSON.getNodeFactory().numberNode(Math.rint(number * 1e10) / 1e10);
+        if (value instanceof Float number) return JSON.getNodeFactory().numberNode(Math.rint(number.doubleValue() * 1e10) / 1e10);
         return JSON.valueToTree(value);
     }
 
