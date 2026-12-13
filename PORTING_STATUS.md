@@ -25,7 +25,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 | `data/processors/funds/*` | Not ported | Not ported | AUM, fund classification, master-feeder and category series |
 | `data/collectors/market/*`, `data/collectors/macro/*` | Not ported | Not ported | Market/macro ingestion interfaces and fixtures |
 | `etl/*` | Not ported | Not ported | ETL stages, schemas, idempotency and error handling |
-| `strategies/indicators/*` | Nine technical-indicator cores, carry ratio, rolling mode, EWMA correlation/covariance ported | Nine technical-indicator cores, carry ratio, rolling mode, EWMA correlation/covariance ported | Anomaly utilities, CSV/plot wrappers, broad missing-data parity |
+| `strategies/indicators/*` | Nine technical-indicator cores, carry ratio, rolling mode, EWMA correlation/covariance ported | Nine technical-indicator cores, carry ratio, rolling mode, EWMA correlation/covariance ported | Determinant and zero-mean Mahalanobis numeric cores added; CSV/plot wrappers and broad missing-data parity remain |
 | `strategies/forecasting_returns/*` | Not ported | Not ported | Model pipeline, feature engineering and reproducible evaluation |
 | `lib/strategy_and_portfolio_obj.py` | Not ported | Not ported | Strategy/portfolio domain model contracts |
 | `api/routers/data_catalog.py`, `research.py`, `portfolio.py`, `execution.py`, `intelligence.py` | Partial / not ported | Partial / not ported | Endpoint-by-endpoint request/response and error parity |
@@ -62,6 +62,8 @@ adjusted EWMA weights, unbiased variance and missing-return weight aging. The
 Python CSV mutation and output-file wrapper remain unported.
 
 The optimizer cores are not verified as Python-equivalent. Java now exposes `/api/portfolio-opt/optimize` with simulated assets and full comparison-shaped responses for the four implemented algorithms; it is still partial parity because default selection omits SLSQP and differential evolution. The existing matrix endpoint remains at `/api/experimental/portfolio-opt/optimize`. Random number generation and analytic methods differ from Python. SVI/SABR slice fits now use bounded damped least squares; SVI fit parameters can differ from SciPy's trust-region reflective solver even when fitted-vol RMSE is comparable. Slice grouping and the options API remain unported. CVM fund ordering is deterministic but differs from pandas for ties; a limit cutting a tie can select different funds.
+
+Java and C++ now provide square-matrix determinants and zero-mean Mahalanobis distance, matching the numerical cores used by `calculate_determinants` and the anomaly workflow. Singular covariance returns NaN; file loading, date-index handling, rolling determinant orchestration and plotting remain unported.
 
 The Java fund performance routes matched the original API against the bundled
 top-fund dataset and missing-data responses for the other three routes.
