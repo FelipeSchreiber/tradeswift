@@ -110,11 +110,12 @@ signal-to-return calculations, cumulative-return calculations, and JSON
 persistence shared in shape with Java. Python pickle files still need a
 conversion path; pickle bytes are not a portable Java/C++ interchange format.
 
-Latest acceptance run: `make test` passed with the TP_FUNDO backfill,
-structural-register fallback, master/feeder role table and monthly category
-series, AUM split, weighted-index, same-base performance, date and benchmark
-utility tests included, along with all API contracts. Live Binance access and
-byte-for-byte pandas CSV/hash parity remain unverified.
+Latest acceptance run (2026-12-13): Java `mvn -q test` and C++ `make clean test`
+both passed. C++ rebuilt the API and exercised HTTP hardening, all API contracts,
+the new daily-return CSV and three-asset forecast consensus tests, and the CVM
+collector/processor suite. This verifies the current local branches only; live
+Binance access, Python-generated forecast numeric-column parity, and byte-for-byte
+pandas CSV/hash parity remain unverified.
 
 
 ## Portfolio optimization slice (experimental)
