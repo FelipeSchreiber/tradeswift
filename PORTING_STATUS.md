@@ -198,3 +198,11 @@ unverified.
 
 
 - Updated the shared simulated local-volatility endpoints to build SVI, SABR, polynomial, spline, or linear slices according to the requested method. The Java surface request accepts both the newer direct market shape and the legacy nested market shape; C++ now handles both shapes across option analytics. Maven packaging and the C++ server build pass. Numerical fixture parity remains open.
+
+- The simulated portfolio optimization endpoint now applies the Python Pydantic
+  dimension bounds (2–100 assets and 60–2,520 observations), treats a null
+  direction as the metric default, and distinguishes validation failures (422)
+  from optimizer value errors (400). Tests cover the lower-volatility direction,
+  negative seeds, unknown metrics/algorithms, and boundary rejection. This only
+  aligns the request contract; optimizer algorithms and generated numerical
+  results still differ from Python.

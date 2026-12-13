@@ -94,19 +94,45 @@ async function main() {
   assert.equal(invalidOptimization.status, 422);
   const simulatedOptimization = await request(target, '/api/portfolio-opt/optimize', {
     method:'POST', headers:{'content-type':'application/json'},
-    body:JSON.stringify({metric:'sharpe',algorithms:['equal_weight'],seed:7,n_assets:3,n:20})
+    body:JSON.stringify({metric:'sharpe',algorithms:['equal_weight'],seed:7,n_assets:3,n:60})
   });
   assert.equal(simulatedOptimization.status, 200);
-  assert.equal(simulatedOptimization.body.dates.length, 20);
+  assert.equal(simulatedOptimization.body.dates.length, 60);
   assert.equal(simulatedOptimization.body.results[0].rank, 1);
-  assert.equal(simulatedOptimization.body.results[0].equity.length, 20);
+  assert.equal(simulatedOptimization.body.results[0].equity.length, 60);
   const sixAlgorithmRun = await request(target, '/api/portfolio-opt/optimize', {
     method:'POST', headers:{'content-type':'application/json'},
-    body:JSON.stringify({metric:'sharpe',seed:7,n_assets:2,n:10})
+    body:JSON.stringify({metric:'sharpe',seed:7,n_assets:2,n:60})
   });
   assert.equal(sixAlgorithmRun.status, 200);
   assert.deepEqual(sixAlgorithmRun.body.results.map(x=>x.id),
     ['equal_weight','min_variance','max_sharpe','slsqp','differential_evolution','random_search']);
+  const tooShortRun = await request(target, '/api/portfolio-opt/optimize', {
+    method:'POST', headers:{'content-type':'application/json'},
+    body:JSON.stringify({metric:'sharpe',algorithms:['equal_weight'],n_assets:2,n:59})
+  });
+  assert.equal(tooShortRun.status, 422);
+  const unknownMetric = await request(target, '/api/portfolio-opt/optimize', {
+    method:'POST', headers:{'content-type':'application/json'},
+    body:JSON.stringify({metric:'invalid',algorithms:['equal_weight'],n_assets:2,n:60})
+  });
+  assert.equal(unknownMetric.status, 400);
+  const defaultDirection = await request(target, '/api/portfolio-opt/optimize', {
+    method:'POST', headers:{'content-type':'application/json'},
+    body:JSON.stringify({metric:'ann_vol',direction:null,algorithms:['equal_weight'],n_assets:2,n:60})
+  });
+  assert.equal(defaultDirection.status, 200);
+  assert.equal(defaultDirection.body.direction, 'lower');
+  const unknownAlgorithm = await request(target, '/api/portfolio-opt/optimize', {
+    method:'POST', headers:{'content-type':'application/json'},
+    body:JSON.stringify({metric:'sharpe',algorithms:['unknown'],n_assets:2,n:60})
+  });
+  assert.equal(unknownAlgorithm.status, 400);
+  const negativeSeed = await request(target, '/api/portfolio-opt/optimize', {
+    method:'POST', headers:{'content-type':'application/json'},
+    body:JSON.stringify({metric:'sharpe',seed:-1,algorithms:['equal_weight'],n_assets:2,n:60})
+  });
+  assert.equal(negativeSeed.status, 400);
   const experimental = '/api/experimental/portfolio-opt/optimize';
   const optimizationRedirect = await request(target, experimental + '/?x=1', {method:'POST'});
   assert.equal(optimizationRedirect.status, 307);

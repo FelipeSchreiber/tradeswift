@@ -212,12 +212,22 @@ EvaluationResponse portfolio_run_response(std::string_view body) {
     const auto input = J::parse(body);
     if (!input.is_object()) return {422, R"({"detail":"request must be an object"})"};
     const auto metric = input.value("metric", std::string("sharpe"));
-    const auto direction = input.value("direction", metric == "ann_vol" || metric == "mdd_vol" ? std::string("lower") : std::string("higher"));
-    const auto seed = input.value("seed", std::uint64_t{7});
+    const auto direction = !input.contains("direction") || input["direction"].is_null()
+        ? (metric == "ann_vol" || metric == "mdd_vol" ? std::string("lower") : std::string("higher"))
+        : input.at("direction").get<std::string>();
+    std::uint64_t seed = 7;
+    if (input.contains("seed")) {
+      if (input["seed"].is_number_unsigned()) seed = input["seed"].get<std::uint64_t>();
+      else if (input["seed"].is_number_integer()) {
+        const auto signed_seed = input["seed"].get<std::int64_t>();
+        if (signed_seed < 0) throw std::invalid_argument("seed must be non-negative");
+        seed = static_cast<std::uint64_t>(signed_seed);
+      } else throw std::invalid_argument("seed must be an integer");
+    }
     const auto count = input.value("n_assets", std::size_t{30});
     const auto days = input.value("n", std::size_t{756});
-    if (count == 0 || count > 500 || days == 0 || days > 10000 || count * days > 30000)
-      throw std::invalid_argument("portfolio simulation exceeds limits or has invalid arguments");
+    if (count < 2 || count > 100 || days < 60 || days > 2520)
+      return {422, J({{"detail", "n_assets must be between 2 and 100 and n between 60 and 2520"}}).dump()};
     std::vector<std::string> algorithms = {"equal_weight", "min_variance", "max_sharpe", "slsqp", "differential_evolution", "random_search"};
     if (input.contains("algorithms") && !input["algorithms"].is_null() && !input["algorithms"].empty()) {
       if (!input["algorithms"].is_array()) throw std::invalid_argument("algorithms must be an array");
@@ -252,7 +262,14 @@ EvaluationResponse portfolio_run_response(std::string_view body) {
     generated.erase("R");
     return {200,J({{"metric",metric},{"metric_label",metric_labels.at(metric)},{"direction",direction},{"dates",generated["dates"]},{"assets",generated["assets"]},{"n_assets",count},{"n_days",days},{"results",results}}).dump()};
   } catch (const nlohmann::json::exception&) { return {422,R"({"detail":"invalid JSON or field type"})"}; }
-    catch (const std::invalid_argument& error) { return {422,J({{"detail",error.what()}}).dump()}; }
+    catch (const std::invalid_argument& error) {
+      const std::string message = error.what();
+      const bool value_error = message.rfind("unknown metric", 0) == 0 ||
+          message.rfind("invalid direction", 0) == 0 ||
+          message.rfind("unsupported algorithm", 0) == 0 ||
+          message == "seed must be non-negative";
+      return {value_error ? 400 : 422, J({{"detail",message}}).dump()};
+    }
     catch (const std::exception& error) { std::cerr<<"portfolio run failed: "<<error.what()<<'\n'; return {500,"Internal Server Error"}; }
 }
 
