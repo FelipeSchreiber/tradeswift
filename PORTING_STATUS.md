@@ -25,7 +25,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 | `data/processors/funds/*` | Not ported | Not ported | AUM, fund classification, master-feeder and category series |
 | `data/collectors/market/*`, `data/collectors/macro/*` | Not ported | Not ported | Market/macro ingestion interfaces and fixtures |
 | `etl/*` | Not ported | Not ported | ETL stages, schemas, idempotency and error handling |
-| `strategies/indicators/*` | Nine technical-indicator cores, carry ratio, rolling mode, EWMA correlation/covariance ported | Nine technical-indicator cores, carry ratio, rolling mode, EWMA correlation/covariance ported | Anomaly utilities, CSV/plot wrappers, broad missing-data parity |
+| `strategies/indicators/*` | Nine technical-indicator cores, carry ratio, rolling mode, EWMA correlation/covariance ported | Nine technical-indicator cores, carry ratio, rolling mode, EWMA correlation/covariance ported | Determinant and zero-mean Mahalanobis numerical cores added; CSV/plot wrappers, rolling orchestration and broad missing-data parity remain |
 | `strategies/forecasting_returns/*` | Not ported | Not ported | Model pipeline, feature engineering and reproducible evaluation |
 | `lib/strategy_and_portfolio_obj.py` | Not ported | Not ported | Strategy/portfolio domain model contracts |
 | `api/routers/data_catalog.py`, `research.py`, `portfolio.py`, `execution.py`, `intelligence.py` | Partial / not ported | Partial / not ported | Endpoint-by-endpoint request/response and error parity |
