@@ -1,6 +1,7 @@
 package com.tradeswift.math;
 
 import java.util.*;
+import java.util.function.ToDoubleFunction;
 
 /**
  * Long-only portfolio optimizer over a row-major daily-return matrix.
@@ -33,7 +34,7 @@ public final class PortfolioOptimizer {
             tracker.evaluate(projectSimplex(analyticalWeights(returns, algorithm)));
         } else if (algorithm.equals("slsqp")) {
             int maxIterations = 200;
-            for (int restart = 0; restart < 6; restart++) localSearch(tracker, dirichletOne(random, assets), maxIterations);
+            for (int restart = 0; restart < 6; restart++) localSearch(tracker::evaluate, dirichletOne(random, assets), maxIterations);
         } else {
             int populationSize = Math.max(5, 15 * assets);
             int generations = 80;
@@ -61,9 +62,47 @@ public final class PortfolioOptimizer {
                 population = nextPopulation; fitness = nextFitness;
             }
             int bestIndex = 0; for (int i = 1; i < populationSize; i++) if (fitness[i] < fitness[bestIndex]) bestIndex = i;
-            localSearch(tracker, softmax(population[bestIndex]), Math.min(20, iterations));
+            localSearch(tracker::evaluate, softmax(population[bestIndex]), Math.min(20, iterations));
         }
         return tracker.result(assets);
+    }
+
+    /** Markowitz objective with optional ridge penalty on the long-only weights. */
+    public static Result optimizeMarkowitz(double[][] returns, double riskFree, double l2Regularization,
+                                           int maxIterations) {
+        validate(returns, "sharpe", "higher", "slsqp", Math.max(1, maxIterations));
+        if (!Double.isFinite(riskFree) || !Double.isFinite(l2Regularization) || l2Regularization < 0)
+            throw new IllegalArgumentException("risk_free and l2_reg must be finite; l2_reg must be non-negative");
+        int observations = returns.length, assets = returns[0].length;
+        double[] mean = new double[assets];
+        for (double[] row : returns) for (int j = 0; j < assets; j++) mean[j] += row[j] / observations;
+        double[][] covariance = new double[assets][assets];
+        for (double[] row : returns) for (int i = 0; i < assets; i++) for (int j = 0; j < assets; j++)
+            covariance[i][j] += (row[i] - mean[i]) * (row[j] - mean[j]) / Math.max(1, observations - 1);
+        final int[] evaluations = {0};
+        final double[] best = {Double.POSITIVE_INFINITY};
+        final double[][] bestWeights = {new double[assets]};
+        final Map<String, Double>[] bestMetrics = new Map[]{Map.of()};
+        final List<Map<String, Object>> history = new ArrayList<>();
+        ToDoubleFunction<double[]> objective = weights -> {
+            evaluations[0]++;
+            double excessReturn = 0, variance = 0, concentration = 0;
+            for (int i = 0; i < assets; i++) {
+                excessReturn += weights[i] * (mean[i] - riskFree);
+                concentration += weights[i] * weights[i];
+                for (int j = 0; j < assets; j++) variance += weights[i] * covariance[i][j] * weights[j];
+            }
+            double volatility = Math.sqrt(Math.max(0, variance + l2Regularization * concentration));
+            double value = volatility <= 1e-12 ? 0 : -excessReturn / volatility;
+            if (value < best[0]) {
+                best[0] = value; bestWeights[0] = weights.clone(); bestMetrics[0] = metrics(portfolioReturns(returns, weights));
+                Map<String, Object> point = new LinkedHashMap<>(); point.put("n", evaluations[0]); point.put("value", -value); history.add(point);
+            }
+            return value;
+        };
+        double[] initial = new double[assets]; Arrays.fill(initial, 1.0 / assets);
+        localSearch(objective, initial, Math.max(1, maxIterations));
+        return new Result(bestWeights[0], bestMetrics[0], evaluations[0], List.copyOf(history));
     }
 
     private static final class Tracker {
@@ -86,15 +125,15 @@ public final class PortfolioOptimizer {
         }
     }
 
-    private static void localSearch(Tracker tracker, double[] initial, int maxIterations) {
-        double[] weights = normalizeClip(initial); double value = tracker.evaluate(weights);
+    private static void localSearch(ToDoubleFunction<double[]> evaluate, double[] initial, int maxIterations) {
+        double[] weights = normalizeClip(initial); double value = evaluate.applyAsDouble(weights);
         int n = weights.length; double[][] hessian = new double[n][n];
         for (int i = 0; i < n; i++) hessian[i][i] = 1;
         for (int iteration = 0; iteration < maxIterations; iteration++) {
             double[] gradient = new double[n];
             for (int j = 0; j < n; j++) {
                 double[] shifted = weights.clone(); shifted[j] += 1e-6;
-                gradient[j] = (tracker.evaluate(projectSimplex(shifted)) - value) / 1e-6;
+                gradient[j] = (evaluate.applyAsDouble(projectSimplex(shifted)) - value) / 1e-6;
             }
             double[] inverseGradient, inverseOnes;
             try { inverseGradient = solveSystem(hessian, gradient); inverseOnes = solveSystem(hessian, ones(n)); }
@@ -108,12 +147,12 @@ public final class PortfolioOptimizer {
             boolean accepted = false; double step = 1; double[] next = null; double nextValue = value;
             for (int backtrack = 0; backtrack < 32; backtrack++, step *= .5) {
                 double[] trial = new double[n]; for (int j = 0; j < n; j++) trial[j] = weights[j] + step * direction[j];
-                trial = projectSimplex(trial); double candidate = tracker.evaluate(trial);
+                trial = projectSimplex(trial); double candidate = evaluate.applyAsDouble(trial);
                 if (candidate < value - 1e-12) { next = trial; nextValue = candidate; accepted = true; break; }
             }
             if (!accepted) break;
             double[] nextGradient = new double[n];
-            for (int j = 0; j < n; j++) { double[] shifted = next.clone(); shifted[j] += 1e-6; nextGradient[j] = (tracker.evaluate(projectSimplex(shifted)) - nextValue) / 1e-6; }
+            for (int j = 0; j < n; j++) { double[] shifted = next.clone(); shifted[j] += 1e-6; nextGradient[j] = (evaluate.applyAsDouble(projectSimplex(shifted)) - nextValue) / 1e-6; }
             double[] s = new double[n], y = new double[n], bs = new double[n]; double sy = 0, sbs = 0;
             for (int i = 0; i < n; i++) { s[i] = next[i] - weights[i]; y[i] = nextGradient[i] - gradient[i]; for (int j = 0; j < n; j++) bs[i] += hessian[i][j] * s[j]; sy += s[i] * y[i]; sbs += s[i] * bs[i]; }
             if (sy > 1e-12 && sbs > 1e-12) for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) hessian[i][j] += y[i] * y[j] / sy - bs[i] * bs[j] / sbs;
