@@ -198,4 +198,15 @@ std::vector<int> ichimoku_signals(const std::vector<double>& close,const std::ve
   std::vector<int> out(close.size(),0);for(std::size_t i=0;i<out.size();++i){if(close[i]>span_a[i]&&close[i]>span_b[i])out[i]=1;else if(close[i]<span_a[i]&&close[i]<span_b[i])out[i]=-1;}return out;
 }
 
+CarryResult carry_signal(const std::vector<double>& cdi,const std::vector<double>& volatility){
+  if(cdi.size()!=volatility.size())throw std::invalid_argument("carry arrays must have equal lengths");
+  CarryResult out;out.indicator.resize(cdi.size());out.signal.resize(cdi.size());for(std::size_t i=0;i<cdi.size();++i){out.indicator[i]=cdi[i]/volatility[i];out.signal[i]=out.indicator[i]/4;}return out;
+}
+std::vector<double> moving_mode(const std::vector<double>& values,std::size_t window){
+  if(window==0)throw std::invalid_argument("window must be positive");
+  std::vector<double> out(values.size(),std::numeric_limits<double>::quiet_NaN());
+  for(std::size_t i=window-1;i<values.size();++i){std::vector<double> sample(values.begin()+static_cast<std::ptrdiff_t>(i-window+1),values.begin()+static_cast<std::ptrdiff_t>(i+1));if(std::any_of(sample.begin(),sample.end(),[](double x){return std::isnan(x);}))continue;std::sort(sample.begin(),sample.end());double best=sample.front();std::size_t best_count=0;for(std::size_t j=0;j<sample.size();){std::size_t next=j+1;while(next<sample.size()&&sample[next]==sample[j])++next;const auto count=next-j;if(count>best_count){best_count=count;best=sample[j];}j=next;}out[i]=best;}
+  return out;
+}
+
 }  // namespace tradeswift::technical_indicators

@@ -19,6 +19,7 @@ struct PsarResult { std::vector<double> psar, signal; std::vector<int> trend; };
 struct IchimokuResult {
   std::vector<double> tenkan, kijun, senkou_a, senkou_b, chikou, s1, s2, s3, score;
 };
+struct CarryResult { std::vector<double> indicator, signal; };
 
 std::vector<double> rsi(const std::vector<double>& close, std::size_t window = 14);
 std::vector<int> rsi_signals(const std::vector<double>& rsi,
@@ -59,5 +60,9 @@ IchimokuResult ichimoku(const std::vector<double>& high, const std::vector<doubl
 std::vector<int> ichimoku_signals(const std::vector<double>& close,
                                   const std::vector<double>& senkou_a,
                                   const std::vector<double>& senkou_b);
+CarryResult carry_signal(const std::vector<double>& cdi,
+                         const std::vector<double>& volatility);
+std::vector<double> moving_mode(const std::vector<double>& values,
+                                std::size_t window);
 
 }  // namespace tradeswift::technical_indicators

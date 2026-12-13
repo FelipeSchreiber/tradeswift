@@ -57,5 +57,11 @@ int main() {
   const auto ichi_signal=ichimoku_signals(ichi_close,ichi.senkou_a,ichi.senkou_b);
   for(std::size_t i=0;i<77;++i)assert(ichi_signal[i]==0);
   for(std::size_t i=77;i<100;++i)assert(ichi_signal[i]==1);
+  const auto carry=carry_signal({.04,.02},{.02,0});
+  assert(std::abs(carry.indicator[0]-2)<1e-12&&std::abs(carry.signal[0]-.5)<1e-12&&std::isinf(carry.signal[1]));
+  const auto mode=moving_mode({1,2,2,3,3,2,1},3);
+  assert(std::isnan(mode[0])&&std::isnan(mode[1]));
+  assert((std::vector<double>(mode.begin()+2,mode.end())==std::vector<double>{2,2,3,3,1}));
+  assert(moving_mode({4,2,4,2},4)[3]==2);
   std::cout<<"Technical indicator reference tests passed\n";
 }
