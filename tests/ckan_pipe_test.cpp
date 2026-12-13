@@ -34,6 +34,14 @@ int main() {
   const std::string expected((std::istreambuf_iterator<char>(fixture)), {});
   assert(pipe.read_resource("acme", "typed-prices", "typed-bars") == expected);
   assert(pipe.load_datapackage("acme", "typed-prices")["resources"][0]["rowcount"] == 3);
+  std::ifstream json_fixture("tests/fixtures/ckan-csv/reference.json", std::ios::binary);
+  const std::string expected_json((std::istreambuf_iterator<char>(json_fixture)), {});
+  Resource json_resource; json_resource.name = "typed-json"; json_resource.path = "typed.json"; json_resource.format = "json";
+  pipe.ingest_records(columns, rows, typed_dataset, json_resource);
+  assert(pipe.read_resource("acme", "typed-prices", "typed-json") == expected_json);
+  Resource ndjson_resource; ndjson_resource.name = "typed-ndjson"; ndjson_resource.path = "typed.ndjson"; ndjson_resource.format = "ndjson";
+  pipe.ingest_records(columns, rows, typed_dataset, ndjson_resource);
+  assert(pipe.read_resource("acme", "typed-prices", "typed-ndjson") == expected_json);
   std::filesystem::remove_all(root);
   std::cout << "CKAN pipe persistence and upsert tests passed\n";
 }

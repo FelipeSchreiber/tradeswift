@@ -77,6 +77,24 @@ class Pipe {
     return ingest(bytes, rows.size(), dataset, resource);
   }
 
+  std::filesystem::path ingest_records(const std::vector<std::string>& columns,
+                                       const std::vector<std::vector<Json>>& rows,
+                                       Dataset& dataset, Resource& resource) const {
+    if (resource.format == "csv") return ingest_csv(columns, rows, dataset, resource);
+    if (resource.format != "json" && resource.format != "ndjson")
+      throw std::invalid_argument("unsupported tabular resource format: " + resource.format);
+    Json records = Json::array();
+    for (const auto& row : rows) {
+      if (row.size() != columns.size()) throw std::invalid_argument("JSON row width does not match columns");
+      Json record = Json::object();
+      for (std::size_t i = 0; i < columns.size(); ++i) record[columns[i]] = row[i];
+      records.push_back(std::move(record));
+    }
+    // Python's CKANPipe calls DataFrame.to_json(orient="records") for both
+    // labels, so the historical ndjson branch also writes one JSON array.
+    return ingest(records.dump(), rows.size(), dataset, resource);
+  }
+
   Json load_datapackage(const std::string& owner, const std::string& name) const {
     return read_json(dataset_dir(owner, name) / "datapackage.json", "datapackage.json não encontrado: ");
   }
