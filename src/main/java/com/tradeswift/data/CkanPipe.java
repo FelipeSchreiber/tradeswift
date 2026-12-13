@@ -98,7 +98,7 @@ public final class CkanPipe {
                 for (int i = 0; i < columns.size(); i++) record.set(columns.get(i), jsonCell(row.get(i)));
                 records.add(record);
             }
-            byte[] bytes = JSON.writer().with(JsonGenerator.Feature.ESCAPE_NON_ASCII).writeValueAsBytes(records);
+            byte[] bytes = lowercaseUnicodeEscapes(JSON.writer().with(JsonGenerator.Feature.ESCAPE_NON_ASCII).writeValueAsBytes(records));
             return ingest(bytes, rows.size(), dataset, resource);
         } catch (IOException ex) { throw new IllegalStateException("Cannot serialize CKAN JSON resource", ex); }
     }
@@ -107,6 +107,22 @@ public final class CkanPipe {
         if (value == null) return JSON.getNodeFactory().nullNode();
         if (value instanceof JsonNode node) return node;
         return JSON.valueToTree(value);
+    }
+
+    private static byte[] lowercaseUnicodeEscapes(byte[] input) {
+        byte[] bytes = input.clone(); boolean inString = false;
+        for (int i = 0; i < bytes.length; i++) {
+            int ch = bytes[i] & 0xff;
+            if (!inString) { if (ch == '"') inString = true; continue; }
+            if (ch == '"') { inString = false; continue; }
+            if (ch != '\\' || i + 1 >= bytes.length) continue;
+            int escaped = bytes[i + 1] & 0xff;
+            if (escaped == 'u' && i + 5 < bytes.length) {
+                for (int j = i + 2; j < i + 6; j++) if (bytes[j] >= 'A' && bytes[j] <= 'F') bytes[j] += 'a' - 'A';
+                i += 5;
+            } else i++;
+        }
+        return bytes;
     }
 
     private static String csvCell(Object value) {

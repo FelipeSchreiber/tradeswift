@@ -69,5 +69,9 @@ class CkanPipeTest {
         pipe.ingestCsv(List.of("name", "value"), List.of(List.of("ação", 1), List.of("São Paulo", 2)), dataset, latin1Resource);
         assertArrayEquals(Files.readAllBytes(Path.of("tests/fixtures/ckan-csv/latin1-reference.csv")),
                 pipe.readResource("acme", "prices", "latin1"));
+        var unicodeJson = new CkanSchema.Resource("unicode-json", "unicode.json"); unicodeJson.format = "json";
+        pipe.ingestRecords(List.of("name", "value"), List.of(List.of("ação", 1.0), List.of("São Paulo", 2.0)), dataset, unicodeJson);
+        assertArrayEquals(Files.readAllBytes(Path.of("tests/fixtures/ckan-csv/unicode-reference.json")),
+                pipe.readResource("acme", "prices", "unicode-json"));
     }
 }
