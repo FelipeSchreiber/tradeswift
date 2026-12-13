@@ -164,7 +164,7 @@ public final class TechnicalIndicators {
         double[] st=rollingSum(tr,window),sp=rollingSum(plus,window),sm=rollingSum(minus,window);
         double[] plusDi=new double[n],minusDi=new double[n],dx=new double[n];Arrays.fill(dx,Double.NaN);
         for(int i=0;i<n;i++){plusDi[i]=100*sp[i]/st[i];minusDi[i]=100*sm[i]/st[i];dx[i]=100*Math.abs((plusDi[i]-minusDi[i])/(plusDi[i]+minusDi[i]));}
-        double[] adx=rollingMean(dx,window),signal=new double[n];for(int i=0;i<n;i++)signal[i]=plusDi[i]>minusDi[i]?adx[i]:-adx[i];
+        double[] adx=rollingMeanMinOne(dx,window),signal=new double[n];for(int i=0;i<n;i++)signal[i]=plusDi[i]>minusDi[i]?adx[i]:-adx[i];
         return new AdxResult(plusDi,minusDi,adx,signal);
     }
     public static int[] adxSignals(double[] plusDi,double[] minusDi,double[] adxSignal,double threshold) {
@@ -379,6 +379,11 @@ public final class TechnicalIndicators {
     private static double[] rollingMean(double[] values,int window) {
         double[] result=new double[values.length];Arrays.fill(result,Double.NaN);
         for(int i=window-1;i<values.length;i++){double sum=0;for(int j=i-window+1;j<=i;j++)sum+=values[j]/window;result[i]=sum;}
+        return result;
+    }
+    private static double[] rollingMeanMinOne(double[] values,int window) {
+        double[] result=new double[values.length];Arrays.fill(result,Double.NaN);
+        for(int i=0;i<values.length;i++){double sum=0;int count=0;for(int j=Math.max(0,i-window+1);j<=i;j++)if(!Double.isNaN(values[j])){sum+=values[j];count++;}if(count>0)result[i]=sum/count;}
         return result;
     }
     private static double[] rollingSum(double[] values,int window) {
