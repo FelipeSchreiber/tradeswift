@@ -107,6 +107,13 @@ async function main() {
   assert.equal(sixAlgorithmRun.status, 200);
   assert.deepEqual(sixAlgorithmRun.body.results.map(x=>x.id),
     ['equal_weight','min_variance','max_sharpe','slsqp','differential_evolution','random_search']);
+  const analyticalFixture = await request(target, '/api/portfolio-opt/optimize', {
+    method:'POST', headers:{'content-type':'application/json'},
+    body:JSON.stringify({metric:'sharpe',algorithms:['min_variance','max_sharpe'],seed:7,n_assets:2,n:60})
+  });
+  assert.equal(analyticalFixture.status, 200);
+  assert.ok(Math.abs(analyticalFixture.body.results[0].weights[0]-0.5423845880853169) < 2e-6);
+  assert.ok(Math.abs(analyticalFixture.body.results[1].weights[0]-0.3431956358295728) < 2e-6);
   const tooShortRun = await request(target, '/api/portfolio-opt/optimize', {
     method:'POST', headers:{'content-type':'application/json'},
     body:JSON.stringify({metric:'sharpe',algorithms:['equal_weight'],n_assets:2,n:59})

@@ -119,7 +119,12 @@ PortfolioOptimizationResult optimize_portfolio(const std::vector<std::vector<dou
  std::mt19937_64 gen(seed);
  if(algorithm=="equal_weight"){evaluate(out.weights);}
  else if(algorithm=="random_search"){for(std::size_t i=0;i<iterations;++i)evaluate(random_weights(gen,n));}
- else if(algorithm=="min_variance"||algorithm=="max_sharpe")evaluate(project_portfolio_simplex(analytic(r,algorithm)));
+ else if(algorithm=="min_variance"||algorithm=="max_sharpe"){
+   auto weights=analytic(r,algorithm);const double sum=std::accumulate(weights.begin(),weights.end(),0.0);
+   if(std::abs(sum)>1e-12)for(auto&weight:weights)weight/=sum;
+   else std::fill(weights.begin(),weights.end(),1.0/static_cast<double>(weights.size()));
+   evaluate(project_portfolio_simplex(weights));
+ }
  else if(algorithm=="slsqp"){
    const std::size_t restarts=6,maxiter=200;
    for(std::size_t restart=0;restart<restarts;++restart)sqp_search(random_weights(gen,n),evaluate,maxiter);

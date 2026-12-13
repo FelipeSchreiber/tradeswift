@@ -12,6 +12,11 @@ int main(){
  assert(std::abs(a.weights[0]+a.weights[1]-1)<1e-12);
  auto baseline=tradeswift::optimize_portfolio(r,"sharpe","higher","equal_weight");
  assert(baseline.evaluations==1&&std::abs(baseline.weights[0]-.5)<1e-12);
+ const std::vector<std::vector<double>> analytical_returns={{.01,.03},{-.02,.01},{.04,-.01},{0,.02},{-.01,.04},{.02,0}};
+ const auto min_variance=tradeswift::optimize_portfolio(analytical_returns,"sharpe","higher","min_variance");
+ assert(std::abs(min_variance.weights[0]-.4563591022443891)<2e-6&&std::abs(min_variance.weights[1]-.543640897755611)<2e-6);
+ const auto max_sharpe=tradeswift::optimize_portfolio(analytical_returns,"sharpe","higher","max_sharpe");
+ assert(std::abs(max_sharpe.weights[0]-.41648106904231624)<2e-6&&std::abs(max_sharpe.weights[1]-.5835189309576838)<2e-6);
  const auto metrics=tradeswift::portfolio_metrics({.1,-.1,.2,-.2});
  assert(metrics.at("n")==4&&std::abs(metrics.at("best")-.2)<1e-12);
  assert(std::abs(metrics.at("worst")+.2)<1e-12&&std::abs(metrics.at("mean_daily"))<1e-12);
