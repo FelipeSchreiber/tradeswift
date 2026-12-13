@@ -31,7 +31,7 @@ class CvmBalanceCollectorTest {
                 exchange.getResponseHeaders().add("Content-Length", Integer.toString(zip.length));
                 exchange.getResponseHeaders().add("ETag", "\"v1\""); exchange.getResponseHeaders().add("Last-Modified", "Wed, 21 Oct 2015 07:28:00 GMT");
                 exchange.sendResponseHeaders(200, -1);
-            } else { exchange.sendResponseHeaders(200, zip.length); exchange.getResponseBody().write(zip); }
+            } else { exchange.getResponseHeaders().add("ETag", "\"v1\""); exchange.getResponseHeaders().add("Last-Modified", "Wed, 21 Oct 2015 07:28:00 GMT"); exchange.sendResponseHeaders(200, zip.length); exchange.getResponseBody().write(zip); }
             exchange.close();
         });
         server.start();

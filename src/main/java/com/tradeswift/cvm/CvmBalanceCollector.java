@@ -25,6 +25,7 @@ public final class CvmBalanceCollector {
     private CvmBalanceCollector() {}
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final Pattern ARCHIVE = Pattern.compile("(dfp|itr)_cia_aberta_(\\d{4})\\.zip", Pattern.CASE_INSENSITIVE);
+    private static final URI CVM_DOC_BASE = URI.create("https://dados.cvm.gov.br/dados/CIA_ABERTA/DOC");
     public record RunResult(List<CvmBalanceCollectorPlan.PlanRow> plan, int downloaded) {}
 
     public static List<Integer> listYears(String doc, URI baseUri, int currentYear, HttpClient client)
@@ -46,11 +47,13 @@ public final class CvmBalanceCollector {
             Integer endYear, List<String> statements, List<String> scopes, int currentYear,
             int refreshYears, boolean fullMode, boolean dryRun, HttpClient client)
             throws IOException, InterruptedException {
+        if (refreshYears < 0) throw new IllegalArgumentException("refreshYears must not be negative");
         Files.createDirectories(destinationRoot);
         Map<String,List<Integer>> years = new LinkedHashMap<>();
         Map<String,Map<Integer,CvmBalanceCollectorPlan.RemoteMetadata>> metadata = new LinkedHashMap<>();
         for (String raw : docs) {
             String doc = raw.toUpperCase(java.util.Locale.ROOT);
+            if (!doc.equals("DFP") && !doc.equals("ITR")) throw new IllegalArgumentException("doc must be DFP or ITR");
             URI directory = URI.create(baseUri.toString().replaceAll("/$", "") + "/" + doc + "/DADOS/");
             years.put(doc, listYears(doc, directory, currentYear, client));
             Map<Integer,CvmBalanceCollectorPlan.RemoteMetadata> byYear = new LinkedHashMap<>();
@@ -76,7 +79,9 @@ public final class CvmBalanceCollector {
                 try (var files = Files.list(out)) { members = files.map(p -> p.getFileName().toString())
                         .filter(n -> n.endsWith("_" + row.year() + ".csv")).sorted().toList(); }
                 ObjectNode entry = JSON.createObjectNode();
-                putMetadata(entry, row.metadata()); entry.put("downloaded_at", Files.getLastModifiedTime(out.resolve(CvmBalanceCollectorPlan.indexName(row.doc(), row.year()))).toInstant().toString());
+                putMetadata(entry, row.metadata()); entry.put("downloaded_at", java.time.LocalDateTime.ofInstant(
+                        Files.getLastModifiedTime(out.resolve(CvmBalanceCollectorPlan.indexName(row.doc(), row.year()))).toInstant(),
+                        java.time.ZoneId.systemDefault()).truncatedTo(java.time.temporal.ChronoUnit.SECONDS).toString());
                 entry.set("members", JSON.valueToTree(members)); entry.put("diff", "adotado do disco");
                 docManifest.set(Integer.toString(row.year()), entry); writeManifest(manifestPath, manifest); continue;
             }
@@ -87,11 +92,58 @@ public final class CvmBalanceCollector {
             var entry = CvmBalanceCollectorArchive.downloadYear(uri, row.doc(), row.year(), statements, scopes, output, client);
             if (entry == null) continue;
             ObjectNode saved = JSON.createObjectNode(); saved.put("zip_bytes", entry.zipBytes());
-            putMetadata(saved, row.metadata()); saved.put("downloaded_at", entry.downloadedAt());
+            if (entry.etag() != null) saved.put("etag", entry.etag());
+            if (entry.lastModified() != null) saved.put("last_modified", entry.lastModified());
+            saved.put("downloaded_at", entry.downloadedAt());
             saved.set("members", JSON.valueToTree(entry.members())); saved.put("diff", entry.diff());
             docManifest.set(Integer.toString(row.year()), saved); writeManifest(manifestPath, manifest); downloaded++;
         }
         return new RunResult(rows, downloaded);
+    }
+
+    /** Command-line equivalent of the Python collector's main entry point. */
+    public static void main(String[] args) throws Exception {
+        String doc = "dfp", scope = "both", mode = "smart", statementsArg = "BPA,BPP,DRE,DVA";
+        Integer start = null, end = null; int refresh = 2; boolean all = false, force = false, planOnly = false;
+        for (int i = 0; i < args.length; i++) {
+            switch (args[i]) {
+                case "--doc" -> doc = argument(args, ++i, "--doc");
+                case "--start-year" -> start = Integer.valueOf(argument(args, ++i, "--start-year"));
+                case "--end-year" -> end = Integer.valueOf(argument(args, ++i, "--end-year"));
+                case "--statements" -> statementsArg = argument(args, ++i, "--statements");
+                case "--all-statements" -> all = true;
+                case "--scope" -> scope = argument(args, ++i, "--scope");
+                case "--mode" -> mode = argument(args, ++i, "--mode");
+                case "--force" -> force = true;
+                case "--refresh-years" -> refresh = Integer.parseInt(argument(args, ++i, "--refresh-years"));
+                case "--plan" -> planOnly = true;
+                default -> throw new IllegalArgumentException("Unknown argument: " + args[i]);
+            }
+        }
+        if (!List.of("dfp", "itr", "both").contains(doc.toLowerCase(java.util.Locale.ROOT))) throw new IllegalArgumentException("--doc must be dfp, itr, or both");
+        if (!List.of("con", "ind", "both").contains(scope)) throw new IllegalArgumentException("--scope must be con, ind, or both");
+        if (!List.of("smart", "full").contains(mode)) throw new IllegalArgumentException("--mode must be smart or full");
+        List<String> docs = doc.equalsIgnoreCase("both") ? List.of("DFP", "ITR") : List.of(doc.toUpperCase(java.util.Locale.ROOT));
+        List<String> scopes = scope.equals("both") ? List.of("con", "ind") : List.of(scope);
+        List<String> statements = all ? null : java.util.Arrays.stream(statementsArg.split(","))
+                .map(String::trim).filter(value -> !value.isEmpty()).toList();
+        Path root = Path.of(System.getenv().getOrDefault("TRADESWIFT_DATA_LAKE", "data_lake"), "cvm", "balancos_cia_aberta");
+        var result = run(docs, CVM_DOC_BASE, root, start, end, statements, scopes, Year.now().getValue(),
+                refresh, force || mode.equals("full"), planOnly, HttpClient.newHttpClient());
+        System.out.printf("%-4s %-5s %-8s %9s  motivo%n", "doc", "ano", "decisao", "zip");
+        int todo = 0; long bytes = 0;
+        for (var row : result.plan()) {
+            String size = row.zipBytes() == null ? "?" : String.format(java.util.Locale.ROOT, "%.1fMB", row.zipBytes() / 1e6);
+            System.out.printf("%-4s %-5d %-8s %9s  %s%n", row.doc(), row.year(), row.decision(), size, row.reason());
+            if (row.download()) { todo++; bytes += row.zipBytes() == null ? 0 : row.zipBytes(); }
+        }
+        System.out.printf("-> %d pacote(s) a baixar (~%.0f MB), %d em dia%n", todo, bytes / 1e6, result.plan().size() - todo);
+        if (!planOnly) System.out.println("DOWNLOADED_PACKAGES=" + result.downloaded());
+    }
+
+    private static String argument(String[] args, int index, String option) {
+        if (index >= args.length) throw new IllegalArgumentException("Missing value for " + option);
+        return args[index];
     }
 
     private static CvmBalanceCollectorPlan.RemoteMetadata head(String doc, int year, URI base, HttpClient client) {
