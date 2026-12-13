@@ -36,6 +36,14 @@ int main() {
   assert(!differences[0].values.at("a"));
   assert(differences[1].values.at("a") == 3.0 && !differences[1].values.at("b"));
   assert(!differences[2].values.at("a") && !differences[2].values.at("b"));
+  const auto bars = tradeswift::etl::aggregate_daily_ohlc({
+      {"2024-01-02", "2024-01-02T15:00", 12.0, 14.0, 11.0, 13.0},
+      {"2024-01-01", "2024-01-01T10:00", 8.0, 10.0, 7.0, 9.0},
+      {"2024-01-01", "2024-01-01T09:00", 6.0, 11.0, 5.0, 8.0},
+      {"2024-01-01", "2024-01-01T11:00", 9.0, std::nullopt, 6.0, std::nullopt}});
+  assert(bars.size() == 2 && bars[0].date == "2024-01-01");
+  assert(bars[0].open == 6.0 && bars[0].high == 11.0 && bars[0].low == 5.0 && !bars[0].close);
+  assert(bars[1].open == 12.0 && bars[1].high == 14.0 && bars[1].low == 11.0 && bars[1].close == 13.0);
   std::filesystem::remove_all(root);
   std::cout << "ETL daily returns tests passed\n";
 }

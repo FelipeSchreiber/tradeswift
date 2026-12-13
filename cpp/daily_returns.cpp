@@ -8,6 +8,7 @@
 #include <iterator>
 #include <stdexcept>
 #include <string>
+#include <map>
 
 namespace tradeswift::etl {
 namespace {
@@ -81,6 +82,29 @@ std::vector<DifferenceRow> first_difference(const std::vector<DifferenceRow>& ro
       }
     }
     result.push_back(std::move(difference));
+  }
+  return result;
+}
+
+std::vector<OhlcBar> aggregate_daily_ohlc(const std::vector<PriceTick>& ticks) {
+  std::map<std::string, std::vector<PriceTick>> groups;
+  for (const auto& tick : ticks) {
+    if (tick.date.empty() || tick.timestamp.empty())
+      throw std::invalid_argument("date and timestamp are required");
+    groups[tick.date].push_back(tick);
+  }
+  std::vector<OhlcBar> result;
+  result.reserve(groups.size());
+  for (auto& [date, rows] : groups) {
+    std::stable_sort(rows.begin(), rows.end(), [](const PriceTick& left, const PriceTick& right) {
+      return left.timestamp < right.timestamp;
+    });
+    std::optional<double> high, low;
+    for (const auto& row : rows) {
+      if (row.high && !std::isnan(*row.high)) high = high ? std::max(*high, *row.high) : row.high;
+      if (row.low && !std::isnan(*row.low)) low = low ? std::min(*low, *row.low) : row.low;
+    }
+    result.push_back({date, rows.front().open, high, low, rows.back().close});
   }
   return result;
 }

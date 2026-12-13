@@ -31,4 +31,15 @@ struct DifferenceRow {
 };
 std::vector<DifferenceRow> first_difference(
     const std::vector<DifferenceRow>& rows, const std::vector<std::string>& columns);
+
+struct PriceTick {
+  std::string date;
+  std::string timestamp;
+  std::optional<double> open, high, low, close;
+};
+struct OhlcBar {
+  std::string date;
+  std::optional<double> open, high, low, close;
+};
+std::vector<OhlcBar> aggregate_daily_ohlc(const std::vector<PriceTick>& ticks);
 }
