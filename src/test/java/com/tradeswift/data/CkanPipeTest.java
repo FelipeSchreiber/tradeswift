@@ -4,6 +4,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.nio.file.Path;
+import java.nio.file.Files;
+import java.util.Arrays;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -34,5 +37,19 @@ class CkanPipeTest {
         pipe.ingest(new byte[0], 0, dataset, new CkanSchema.Resource("bars", "bars.csv"));
         try { pipe.readResource("acme", dataset.name, "missing"); throw new AssertionError("expected missing resource"); }
         catch (IllegalArgumentException ex) { assertEquals("Recurso 'missing' não existe em acme/prices", ex.getMessage()); }
+    }
+
+    @Test void serializesTypedRowsToThePandasCsvFixture() throws Exception {
+        var pipe = new CkanPipe(temp.resolve("ckan"));
+        var dataset = new CkanSchema.Dataset("Prices", "Prices", "Acme");
+        var resource = new CkanSchema.Resource("bars", "bars.csv");
+        List<List<?>> rows = List.of(
+                Arrays.asList("alpha", 1.0, true, null),
+                Arrays.asList("item,2", 1.25, false, null),
+                Arrays.asList("say \"hi\"", 2.0, true, null));
+        pipe.ingestCsv(List.of("name", "value", "flag", "missing"), rows, dataset, resource);
+        assertArrayEquals(Files.readAllBytes(Path.of("tests/fixtures/ckan-csv/reference.csv")),
+                pipe.readResource("acme", "prices", "bars"));
+        assertEquals(3, pipe.loadDatapackage("acme", "prices").path("resources").get(0).path("rowcount").asInt());
     }
 }

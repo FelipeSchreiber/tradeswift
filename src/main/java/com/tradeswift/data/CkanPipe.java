@@ -14,6 +14,9 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Objects;
+import org.apache.commons.csv.CSVFormat;
+import org.apache.commons.csv.CSVPrinter;
 
 /** CKAN datapackage/catalog persistence for caller-serialized resource bytes. */
 public final class CkanPipe {
@@ -51,6 +54,42 @@ public final class CkanPipe {
         } catch (IOException | NoSuchAlgorithmException ex) {
             throw new IllegalStateException("CKAN resource ingestion failed", ex);
         }
+    }
+
+    /** Serialize scalar table rows as a pandas-compatible, index-free CSV resource. */
+    public Path ingestCsv(List<String> columns, List<? extends List<?>> rows,
+                          CkanSchema.Dataset dataset, CkanSchema.Resource resource) {
+        Objects.requireNonNull(columns, "columns");
+        Objects.requireNonNull(rows, "rows");
+        if (!"csv".equalsIgnoreCase(resource.format))
+            throw new IllegalArgumentException("ingestCsv requires a csv resource format");
+        try {
+            java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+            try (var writer = new java.io.OutputStreamWriter(bytes, java.nio.charset.Charset.forName(resource.encoding));
+                 var printer = new CSVPrinter(writer, CSVFormat.DEFAULT.builder().setRecordSeparator("\n").build())) {
+                printer.printRecord(columns);
+                for (List<?> row : rows) {
+                    if (row.size() != columns.size()) throw new IllegalArgumentException("CSV row width does not match columns");
+                    List<String> cells = new ArrayList<>(row.size());
+                    for (Object cell : row) cells.add(csvCell(cell));
+                    printer.printRecord(cells);
+                }
+            }
+            return ingest(bytes.toByteArray(), rows.size(), dataset, resource);
+        } catch (IOException ex) {
+            throw new IllegalStateException("Cannot serialize CKAN CSV resource", ex);
+        }
+    }
+
+    private static String csvCell(Object value) {
+        if (value == null) return "";
+        if (value instanceof Boolean bool) return bool ? "True" : "False";
+        if (value instanceof JsonNode node) {
+            if (node.isNull() || node.isMissingNode()) return "";
+            if (node.isBoolean()) return node.asBoolean() ? "True" : "False";
+            return node.isTextual() ? node.asText() : node.asText();
+        }
+        return value.toString();
     }
 
     public JsonNode loadDatapackage(String ownerOrg, String datasetName) {
