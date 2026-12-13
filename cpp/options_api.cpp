@@ -68,7 +68,7 @@ EvaluationResponse local_vol_decompose_response(const std::string& body) {
     const double k=root.value("k",0.0),requested=root.value("T",.5),t=std::clamp(requested,lo,hi);
     const auto d=lv.decompose(k,t);
     std::string method=root.value("method",std::string("svi"));
-    if(method!="svi"&&method!="sabr"&&method!="poly"&&method!="linear")method="svi";
+    if(method!="svi"&&method!="sabr"&&method!="poly"&&method!="spline"&&method!="linear")method="svi";
     return {200,Json({{"method",method},{"T_min",lo},{"T_max",hi},{"k",d.k},{"T",d.time},
       {"w",d.w},{"implied_vol",d.implied_vol},{"dwdk",d.dwdk},{"d2wdk2",d.d2wdk2},
       {"dwdT",d.dwdt},{"term_skew",d.term_skew},{"term_quartic",d.term_quartic},
@@ -103,8 +103,22 @@ EvaluationResponse greeks_response(const std::string& body) {
       theta.push_back(black_scholes::gk_theta(spot,strike,t,p.domestic_rate,p.foreign_rate,vol,option)/365.0);
       rho.push_back(black_scholes::gk_rho(spot,strike,t,p.domestic_rate,p.foreign_rate,vol,option)/100.0);
     }
-    std::string method=root.value("method",std::string("svi"));if(method!="svi"&&method!="sabr"&&method!="poly"&&method!="linear")method="svi";
+    std::string method=root.value("method",std::string("svi"));if(method!="svi"&&method!="sabr"&&method!="poly"&&method!="spline"&&method!="linear")method="svi";
     return {200,Json({{"spots",spots},{"iv",iv},{"delta",delta},{"gamma",gamma},{"vega",vega},{"theta",theta},{"rho",rho},{"method",method},{"style",root.value("style",std::string("european"))},{"spot",p.spot},{"K",strike},{"T",t}}).dump()};
+  }catch(const std::exception&e){return {422,fail(e).dump()};}
+}
+
+EvaluationResponse simulation_response(const std::string& body) {
+  try {
+    const Json root=Json::parse(body);const auto p=market(root.value("market",Json::object()));
+    const auto pts=points(p);const auto lv=local_surface(p,pts);const double t=root.value("T",.5);
+    const std::string requested=root.value("model",std::string("local_vol"));
+    const std::string model=requested=="gbm"||requested=="slv"?requested:"local_vol";
+    auto optional_number=[&](const char*key)->std::optional<double>{if(!root.contains(key)||root[key].is_null())return std::nullopt;if(!root[key].is_number())throw std::invalid_argument(std::string(key)+" must be numeric");return root[key].get<double>();};
+    const auto summary=lv.simulate_paths(model,t,optional_number("sigma"),optional_number("v0"),root.value("kappa",2.0),optional_number("theta"),root.value("xi",.5),root.value("rho",-.5),root.value("n_paths",20000),root.value("n_keep",80),60,7);
+    std::string method=root.value("method",std::string("svi"));if(method!="svi"&&method!="sabr"&&method!="poly"&&method!="spline"&&method!="linear")method="svi";
+    Json paths=Json::array();for(const auto&row:summary.paths)paths.push_back(row);
+    return {200,Json({{"t",summary.times},{"paths",paths},{"ST",{{"x",summary.terminal_x},{"density",summary.terminal_density}}},{"mean",summary.mean},{"std",summary.standard_deviation},{"F",summary.forward},{"model",requested},{"method",method},{"T",t}}).dump()};
   }catch(const std::exception&e){return {422,fail(e).dump()};}
 }
 }

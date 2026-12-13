@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <stdexcept>
 #include <utility>
 
@@ -64,6 +65,31 @@ double LocalVolSurface::local_vol_from_spot(double spot, double time) const {
   const double effective_time = std::max(time, 1e-6);
   const double forward = black_scholes::forward(spot_, domestic_rate_, foreign_rate_, effective_time);
   return local_vol(std::log(spot / forward), effective_time);
+}
+
+LocalVolSurface::PathSummary LocalVolSurface::simulate_paths(const std::string& model,double time,
+    std::optional<double> sigma,std::optional<double> v0,double kappa,
+    std::optional<double> theta,double xi,double rho,int paths,int keep,int bins,std::uint64_t seed) const {
+  if(!(time>0)||paths<2||bins<1)throw std::invalid_argument("time must be positive, paths at least two, and bins positive");
+  constexpr int steps=60;const double dt=time/steps,sqrt_dt=std::sqrt(dt),drift=(domestic_rate_-foreign_rate_)*dt;
+  NumpyRandom random(seed);std::vector<double> log_spot(static_cast<std::size_t>(paths),std::log(spot_)),variance(static_cast<std::size_t>(paths));
+  std::vector<std::vector<double>> matrix(static_cast<std::size_t>(steps+1),std::vector<double>(static_cast<std::size_t>(paths)));
+  matrix[0]=log_spot;
+  if(model=="gbm"){
+    if(!sigma||!std::isfinite(*sigma)||*sigma<=0)sigma=implied_vol(0,time);
+    std::vector<double> z(static_cast<std::size_t>(paths));
+    for(int step=0;step<steps;++step){for(double&x:z)x=random.normal();for(int i=0;i<paths;++i){auto j=static_cast<std::size_t>(i);log_spot[j]+=drift-.5*(*sigma)*(*sigma)*dt+(*sigma)*sqrt_dt*z[j];}matrix[static_cast<std::size_t>(step+1)]=log_spot;}
+  }else if(model=="slv"){
+    const double atm=implied_vol(0,time),initial=(!v0||!std::isfinite(*v0)||*v0<=0)?atm*atm:*v0,long_run=(!theta||!std::isfinite(*theta)||*theta<=0)?atm*atm:*theta;
+    std::fill(variance.begin(),variance.end(),initial);rho=std::clamp(rho,-.999,.999);
+    std::vector<double> spot_vol(static_cast<std::size_t>(paths)),zv(static_cast<std::size_t>(paths)),zp(static_cast<std::size_t>(paths));
+    for(int step=0;step<steps;++step){const double t=step*dt,expected=std::max(long_run+(initial-long_run)*std::exp(-kappa*t),1e-8);for(int i=0;i<paths;++i)spot_vol[static_cast<std::size_t>(i)]=std::clamp(local_vol_from_spot(std::exp(log_spot[static_cast<std::size_t>(i)]),t+dt/2),1e-3,5.0);for(double&z:zv)z=random.normal();for(double&z:zp)z=random.normal();for(int i=0;i<paths;++i){auto j=static_cast<std::size_t>(i);const double vp=std::max(variance[j],0.0),lev=std::clamp(spot_vol[j]/std::sqrt(expected),1e-3,20.0),vol=lev*std::sqrt(vp),zs=rho*zv[j]+std::sqrt(1-rho*rho)*zp[j];log_spot[j]+=drift-.5*vol*vol*dt+vol*sqrt_dt*zs;variance[j]+=kappa*(long_run-vp)*dt+xi*std::sqrt(vp)*sqrt_dt*zv[j];}matrix[static_cast<std::size_t>(step+1)]=log_spot;}
+  }else{
+    std::vector<double> z(static_cast<std::size_t>(paths)),vol(static_cast<std::size_t>(paths));
+    for(int step=0;step<steps;++step){const double t=step*dt;for(int i=0;i<paths;++i)vol[static_cast<std::size_t>(i)]=std::clamp(local_vol_from_spot(std::exp(log_spot[static_cast<std::size_t>(i)]),t+dt/2),1e-3,5.0);for(double&x:z)x=random.normal();for(int i=0;i<paths;++i){auto j=static_cast<std::size_t>(i);log_spot[j]+=drift-.5*vol[j]*vol[j]*dt+vol[j]*sqrt_dt*z[j];}matrix[static_cast<std::size_t>(step+1)]=log_spot;}
+  }
+  PathSummary out;for(int step=0;step<=steps;++step)out.times.push_back(time*step/steps);const int count=keep<0?std::max(0,paths+keep):std::min(paths,keep);for(int p=0;p<count;++p){std::vector<double> row;row.reserve(steps+1);for(int step=0;step<=steps;++step)row.push_back(std::exp(matrix[static_cast<std::size_t>(step)][static_cast<std::size_t>(p)]));out.paths.push_back(std::move(row));}
+  std::vector<double> terminal;terminal.reserve(static_cast<std::size_t>(paths));double mean=0,m2=0,minimum=std::numeric_limits<double>::infinity(),maximum=-minimum;for(int i=0;i<paths;++i){double x=std::exp(log_spot[static_cast<std::size_t>(i)]);terminal.push_back(x);double delta=x-mean;mean+=delta/(i+1);m2+=delta*(x-mean);minimum=std::min(minimum,x);maximum=std::max(maximum,x);}if(minimum==maximum){minimum-=.5;maximum+=.5;}const double width=(maximum-minimum)/bins;std::vector<int> counts(static_cast<std::size_t>(bins));for(double x:terminal){int index=static_cast<int>((x-minimum)/width);index=std::clamp(index,0,bins-1);++counts[static_cast<std::size_t>(index)];}for(int i=0;i<bins;++i){out.terminal_x.push_back(minimum+(i+.5)*width);out.terminal_density.push_back(counts[static_cast<std::size_t>(i)]/(paths*width));}out.mean=mean;out.standard_deviation=std::sqrt(m2/(paths-1));out.forward=black_scholes::forward(spot_,domestic_rate_,foreign_rate_,time);return out;
 }
 
 std::pair<double,double> LocalVolSurface::monte_carlo_price(double strike, double time,

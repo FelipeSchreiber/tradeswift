@@ -488,6 +488,7 @@ Response route_request(const Request& request, unsigned short port) {
       path == "/api/interpolation/" || path == "/api/localvol/surface/" ||
       path == "/api/localvol/decompose/" ||
       path == "/api/greeks/" ||
+      path == "/api/simulate/" ||
       path == "/api/localvol/price/" ||
       path == "/api/observed-vol/" || path == "/api/evaluation/schema/" ||
       path == "/api/evaluation/strategies/" ||
@@ -607,6 +608,9 @@ Response route_request(const Request& request, unsigned short port) {
   } else if (request.method == "POST" && path == "/api/greeks") {
     const auto result=tradeswift::greeks_response(request.body);
     response={result.status,result.status==200?"OK":"Unprocessable Entity",result.body,"application/json",{}};
+  } else if (request.method == "POST" && path == "/api/simulate") {
+    const auto result=tradeswift::simulation_response(request.body);
+    response={result.status,result.status==200?"OK":"Unprocessable Entity",result.body,"application/json",{}};
   } else if (request.method == "POST" && path == "/api/localvol/price") {
     const auto result=tradeswift::local_vol_price_response(request.body);
     response={result.status,result.status==200?"OK":"Unprocessable Entity",result.body,"application/json",{}};
@@ -623,7 +627,7 @@ Response route_request(const Request& request, unsigned short port) {
         result.body, result.status == 500 ? "text/plain; charset=utf-8" : "application/json", {}};
   } else if (path == "/api/evaluation/evaluate" || path == "/api/surface" ||
              path == "/api/observed-vol" || path == "/api/interpolation" ||
-             path == "/api/localvol/surface" || path == "/api/localvol/decompose" || path == "/api/localvol/price" || path == "/api/greeks" ||
+             path == "/api/localvol/surface" || path == "/api/localvol/decompose" || path == "/api/localvol/price" || path == "/api/greeks" || path == "/api/simulate" ||
              path == "/api/experimental/portfolio-opt/optimize") {
     response = json_response(405, "Method Not Allowed", kMethodNotAllowed);
     response.headers.emplace_back("Allow", "POST");
