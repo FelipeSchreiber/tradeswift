@@ -149,7 +149,7 @@ public class ReferenceResource {
                     || "/api/other-data/cvm-balancos/status/".equals(path)
                     || "/api/other-data/cvm-balancos/plan/".equals(path)
                     || "/api/other-data/cvm-balancos/pull/".equals(path)
-                    || "/api/localvol/decompose/".equals(path) || "/api/greeks/".equals(path) || "/api/simulate/".equals(path)
+                    || "/api/localvol/decompose/".equals(path) || "/api/greeks/".equals(path) || "/api/simulate/".equals(path) || "/api/price/".equals(path)
                     || "/api/experimental/portfolio-opt/optimize/".equals(path)) {
                 String url = request.getUriInfo().getRequestUri().toASCIIString();
                 int query = url.indexOf('?');
@@ -167,12 +167,12 @@ public class ReferenceResource {
                     && !"GET".equals(request.getMethod()))
                     || (Set.of("/api/experimental/portfolio-opt/optimize", "/api/evaluation/evaluate", "/api/surface",
                     "/api/observed-vol", "/api/interpolation", "/api/localvol/surface", "/api/localvol/decompose",
-                    "/api/localvol/price", "/api/greeks", "/api/simulate", "/api/other-data/cvm-balancos/pull").contains(path)
+                    "/api/localvol/price", "/api/greeks", "/api/simulate", "/api/price", "/api/other-data/cvm-balancos/pull").contains(path)
                     && !"POST".equals(request.getMethod())) {
                 request.abortWith(Response.status(405).header("Allow",
                         Set.of("/api/experimental/portfolio-opt/optimize", "/api/evaluation/evaluate", "/api/surface",
                                 "/api/observed-vol", "/api/interpolation", "/api/localvol/surface", "/api/localvol/decompose",
-                                "/api/localvol/price", "/api/greeks", "/api/simulate", "/api/other-data/cvm-balancos/pull").contains(path) ? "POST" : "GET")
+                                "/api/localvol/price", "/api/greeks", "/api/simulate", "/api/price", "/api/other-data/cvm-balancos/pull").contains(path) ? "POST" : "GET")
                         .type(MediaType.APPLICATION_JSON_TYPE)
                         .entity(Map.of("detail", "Method Not Allowed")).build());
             }

@@ -58,6 +58,7 @@ public class OptionsAnalyticsResource {
     public static class PriceInput {
         public MarketInput market = new MarketInput();
         public String option = "call";
+        public String style = "european", method = "svi";
         @JsonProperty("T") public double time = .5;
         @JsonProperty("K") public double strike = 5.4;
         public int n_paths = 40000;
@@ -147,8 +148,28 @@ public class OptionsAnalyticsResource {
         double k = Math.log(input.strike / forward), iv = lv.impliedVol(k, input.time);
         double bs = BlackScholes.price(p.spot(), input.strike, input.time, p.domesticRate(), p.foreignRate(), iv, input.option);
         double[] mc = lv.monteCarloPrice(input.strike, input.time, input.option, input.n_paths, 60, 7);
-        return Map.of("price", mc[0], "stderr", mc[1], "bs", bs, "iv", iv, "F", forward,
-                "k", k, "local_vol", lv.localVol(k, input.time), "diff", mc[0]-bs);
+        double price=mc[0],stderr=mc[1],early=0;
+        if("american".equals(input.style)){var amer=lv.leastSquaresPrice(input.strike,input.time,input.option,input.n_paths,7);price=amer.price();stderr=amer.standardError();early=price-mc[0];}
+        String method=List.of("svi","sabr","poly","spline","linear").contains(input.method)?input.method:"svi";
+        Map<String,Object> result=new LinkedHashMap<>();result.put("style",input.style);result.put("method",method);result.put("price",price);result.put("stderr",stderr);
+        result.put("european_mc",mc[0]);result.put("early_exercise",early);result.put("bs",bs);result.put("iv",iv);result.put("F",forward);
+        result.put("k",k);result.put("local_vol",lv.localVol(k,input.time));result.put("diff",price-bs);return result;
+    }
+
+    @POST @Path("/price")
+    public Map<String,Object> price(PriceInput input) {
+        if(input==null||input.market==null)throw new IllegalArgumentException("market is required");
+        if(!(input.time>0)||!(input.strike>0)||input.n_paths<2)throw new IllegalArgumentException("time and strike must be positive and n_paths at least two");
+        var p=input.market.parameters();var lv=buildLocalVol(input.market);
+        double forward=BlackScholes.forward(p.spot(),p.domesticRate(),p.foreignRate(),input.time),k=Math.log(input.strike/forward),iv=lv.impliedVol(k,input.time);
+        double bs=BlackScholes.price(p.spot(),input.strike,input.time,p.domesticRate(),p.foreignRate(),iv,input.option);
+        double[] euro=lv.monteCarloPrice(input.strike,input.time,input.option,input.n_paths,60,7);
+        double price=euro[0],stderr=euro[1],early=0;
+        if("american".equals(input.style)){var amer=lv.leastSquaresPrice(input.strike,input.time,input.option,input.n_paths,7);price=amer.price();stderr=amer.standardError();early=price-euro[0];}
+        String method=List.of("svi","sabr","poly","spline","linear").contains(input.method)?input.method:"svi";
+        Map<String,Object> result=new LinkedHashMap<>();result.put("style",input.style);result.put("method",method);result.put("price",price);result.put("stderr",stderr);
+        result.put("european_mc",euro[0]);result.put("early_exercise",early);result.put("bs",bs);result.put("iv",iv);result.put("F",forward);
+        result.put("k",k);result.put("local_vol",lv.localVol(k,input.time));result.put("diff",price-bs);return result;
     }
 
     @POST @Path("/greeks")

@@ -14,6 +14,7 @@ public final class LocalVolSurface {
             double termCurvature, double denominator, double localVariance, double localVol) {}
     public record PathSummary(List<Double> times, List<List<Double>> paths, List<Double> terminalX,
             List<Double> terminalDensity, double mean, double standardDeviation, double forward) {}
+    public record PriceEstimate(double price,double standardError) {}
 
     private final List<Slice> slices;
     private final double spot;
@@ -125,6 +126,29 @@ public final class LocalVolSurface {
         List<Double> centers=new ArrayList<>(bins),density=new ArrayList<>(bins);for(int i=0;i<bins;i++){centers.add(min+(i+.5)*width);density.add(counts[i]/(paths*width));}
         return new PathSummary(times,sample,centers,density,mean,Math.sqrt(m2/(paths-1)),BlackScholes.forward(spot,domesticRate,foreignRate,time));
     }
+
+    /** Longstaff-Schwartz American option estimate on seeded local-vol paths. */
+    public PriceEstimate leastSquaresPrice(double strike,double time,String option,int paths,long seed) {
+        if(!(time>0)||paths<2)throw new IllegalArgumentException("time must be positive and paths at least two");
+        int steps=60;double dt=time/steps,sqrtDt=Math.sqrt(dt),drift=(domesticRate-foreignRate)*dt,discount=Math.exp(-domesticRate*dt);
+        NumpyRandom random=new NumpyRandom(seed);double[] logSpot=new double[paths];java.util.Arrays.fill(logSpot,Math.log(spot));
+        double[][] logPaths=new double[steps+1][paths];System.arraycopy(logSpot,0,logPaths[0],0,paths);
+        for(int step=0;step<steps;step++){double[] vol=new double[paths],z=new double[paths];for(int p=0;p<paths;p++)vol[p]=Math.max(1e-3,Math.min(5.0,localVolFromSpot(Math.exp(logSpot[p]),step*dt+dt/2)));for(int p=0;p<paths;p++)z[p]=random.normal();for(int p=0;p<paths;p++)logSpot[p]+=drift-.5*vol[p]*vol[p]*dt+vol[p]*sqrtDt*z[p];System.arraycopy(logSpot,0,logPaths[step+1],0,paths);}
+        double[] cash=new double[paths];for(int p=0;p<paths;p++)cash[p]=intrinsic(Math.exp(logPaths[steps][p]),strike,option);
+        for(int step=steps-1;step>=1;step--){for(int p=0;p<paths;p++)cash[p]*=discount;
+            List<Integer> itm=new ArrayList<>();for(int p=0;p<paths;p++)if(intrinsic(Math.exp(logPaths[step][p]),strike,option)>0)itm.add(p);
+            if(itm.size()<3)continue;
+            double[][] q=new double[3][itm.size()];
+            for(int c=0;c<3;c++)for(int j=0;j<itm.size();j++){double s=Math.exp(logPaths[step][itm.get(j)]);q[c][j]=c==0?1:c==1?s:s*s;}
+            double[][] r=new double[3][3];
+            for(int c=0;c<3;c++){for(int k=0;k<c;k++){double dot=0;for(int j=0;j<itm.size();j++)dot+=q[k][j]*q[c][j];r[k][c]=dot;for(int j=0;j<itm.size();j++)q[c][j]-=dot*q[k][j];}double norm=0;for(double v:q[c])norm+=v*v;norm=Math.sqrt(norm);r[c][c]=norm;if(norm>0)for(int j=0;j<itm.size();j++)q[c][j]/=norm;}
+            double[] rhs=new double[3],beta=new double[3];for(int c=0;c<3;c++)for(int j=0;j<itm.size();j++)rhs[c]+=q[c][j]*cash[itm.get(j)];
+            for(int c=2;c>=0;c--){double value=rhs[c];for(int k=c+1;k<3;k++)value-=r[c][k]*beta[k];beta[c]=r[c][c]==0?0:value/r[c][c];}
+            for(int p:itm){double s=Math.exp(logPaths[step][p]),continuation=beta[0]+beta[1]*s+beta[2]*s*s,exercise=intrinsic(s,strike,option);if(exercise>=continuation)cash[p]=exercise;}
+        }
+        double mean=0,m2=0;for(int i=0;i<paths;i++){cash[i]*=discount;double d=cash[i]-mean;mean+=d/(i+1);m2+=d*(cash[i]-mean);}return new PriceEstimate(mean,Math.sqrt(m2/(paths-1)/paths));
+    }
+    private static double intrinsic(double spot,double strike,String option){return "call".equals(option)?Math.max(spot-strike,0):Math.max(strike-spot,0);}
 
     /** Seeded Euler simulation matching quant.models.options.local_vol.mc_price. */
     public double[] monteCarloPrice(double strike, double time, String option,
