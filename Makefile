@@ -92,6 +92,13 @@ $(BUILD_DIR)/mock-ohlcv: cpp/mock_ohlcv_cli.cpp cpp/mock_ohlcv.cpp cpp/mock_ohlc
 	mkdir -p $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) cpp/mock_ohlcv_cli.cpp cpp/mock_ohlcv.cpp cpp/numpy_random.cpp -o $@
 
+.PHONY: cvm-daily-informe
+cvm-daily-informe: $(BUILD_DIR)/cvm-daily-informe
+
+$(BUILD_DIR)/cvm-daily-informe: cpp/cvm_daily_informe_cli.cpp cpp/cvm_daily_informe.cpp cpp/cvm_daily_informe.hpp cpp/cvm_fund_registry_collector.cpp cpp/cvm_fund_registry_collector.hpp
+	mkdir -p $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) cpp/cvm_daily_informe_cli.cpp cpp/cvm_daily_informe.cpp cpp/cvm_fund_registry_collector.cpp -o $@
+
 $(DAILY_OHLC_CLI): cpp/daily_ohlc_cli.cpp cpp/daily_ohlc_files.cpp cpp/daily_ohlc_files.hpp cpp/daily_returns.cpp cpp/daily_returns.hpp cpp/csv.hpp
 	mkdir -p $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) cpp/daily_ohlc_cli.cpp cpp/daily_ohlc_files.cpp cpp/daily_returns.cpp -o $@
