@@ -73,6 +73,11 @@ Java and C++ now also implement `calculate_ewma_volatility` using pandas
 adjusted EWMA weights, unbiased variance and missing-return weight aging. The
 Python CSV mutation and output-file wrapper remain unported.
 
+The forecast anomaly CSV workflow now retains Pandas many-to-many expansion for
+duplicate dates, writes the per-asset CSV index column, and sorts combined
+outer-join rows by date. Pandas date parsing, ROC/Plotly output, and the XGBoost
+model-selection workflows remain outside this port.
+
 The optimizer cores are not verified as Python-equivalent. Java and C++ now offer all six catalog algorithms in the simulated endpoint. SLSQP is implemented as a finite-difference, BFGS sequential-quadratic search with simplex projection; differential evolution uses seeded deferred generations and SLSQP-style polishing. NumPy/SciPy RNG streams and SciPy's SLSQP/Sobol initialization are not replicated, and numerical fixture parity remains. The matrix-based experimental API remains at `/api/experimental/portfolio-opt/optimize`. Analytic covariance methods can differ from NumPy pseudoinverse behavior. SVI/SABR slice fits now use bounded damped least squares; SVI fit parameters can differ from SciPy's trust-region reflective solver even when fitted-vol RMSE is comparable. The shared options API routes and all five local-vol method selections are present, but seeded response fixtures and edge-case parity remain. CVM fund ordering is deterministic but differs from pandas for ties; a limit cutting a tie can select different funds.
 
 The fund risk-budget allocation objective is now available in Java and C++ with

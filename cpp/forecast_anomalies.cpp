@@ -69,8 +69,9 @@ std::vector<Summary> run_anomalies(const std::filesystem::path& forecast_directo
     by_asset[asset] = flags;
     std::ofstream output(price_directory / ("anomaly_" + asset + ".csv"), std::ios::binary);
     if (!output) throw std::runtime_error("cannot write anomaly file for " + asset);
-    output << "date,anomaly_" << asset << '\n';
-    for (const auto& flag : flags) output << flag.date << ',' << flag.anomaly << '\n';
+    output << ",date,anomaly_" << asset << '\n';
+    for (std::size_t i = 0; i < flags.size(); ++i)
+      output << i << ',' << flags[i].date << ',' << flags[i].anomaly << '\n';
   }
   auto by_date = [](const std::vector<Flag>& flags) {
     std::map<std::string, std::vector<int>> result;
@@ -80,9 +81,6 @@ std::vector<Summary> run_anomalies(const std::filesystem::path& forecast_directo
   const auto ibov_by_date = by_date(by_asset["ibov"]);
   const auto usdbrl_by_date = by_date(by_asset["usdbrl"]);
   std::vector<Summary> summary;
-  std::ofstream output(price_directory / "combined_anomalies.csv", std::ios::binary);
-  if (!output) throw std::runtime_error("cannot write combined anomaly file");
-  output << "date,anomaly_di,anomaly_ibov,anomaly_usdbrl,total_anomalies\n";
   for (const auto& di : by_asset["di"]) {
     const auto ibov = ibov_by_date.find(di.date), usdbrl = usdbrl_by_date.find(di.date);
     if (ibov == ibov_by_date.end() || usdbrl == usdbrl_by_date.end()) continue;
@@ -90,10 +88,17 @@ std::vector<Summary> run_anomalies(const std::filesystem::path& forecast_directo
       for (int usdbrl_value : usdbrl->second) {
         const int total = di.anomaly + ibov_value + usdbrl_value;
         summary.push_back({di.date, di.anomaly, ibov_value, usdbrl_value, total});
-        output << di.date << ',' << di.anomaly << ',' << ibov_value << ',' << usdbrl_value << ',' << total << '\n';
       }
     }
   }
+  std::stable_sort(summary.begin(), summary.end(), [](const Summary& left, const Summary& right) {
+    return left.date < right.date;
+  });
+  std::ofstream output(price_directory / "combined_anomalies.csv", std::ios::binary);
+  if (!output) throw std::runtime_error("cannot write combined anomaly file");
+  output << "date,anomaly_di,anomaly_ibov,anomaly_usdbrl,total_anomalies\n";
+  for (const auto& row : summary)
+    output << row.date << ',' << row.di << ',' << row.ibov << ',' << row.usdbrl << ',' << row.total << '\n';
   return summary;
 }
 }
