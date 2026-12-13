@@ -4,9 +4,13 @@ This is a **partial** Java 21 / Quarkus rewrite. `GET /api/health`,
 `GET /api/defaults`, `POST /api/surface`, `POST /api/observed-vol`, and
 `GET /api/evaluation/schema`, `GET /api/evaluation/strategies`, and
 `POST /api/evaluation/evaluate`, `GET /api/portfolio-opt/catalog`, and
-`GET /api/portfolio-opt/assets`, `GET /api/evaluation/cvm-funds` and
-`GET /api/evaluation/cvm-fund` are implemented. Portfolio optimization itself
-is not implemented.
+`GET /api/portfolio-opt/assets`, `GET /api/evaluation/cvm-funds`,
+`GET /api/evaluation/cvm-fund`, and `POST /api/portfolio-opt/optimize` are
+implemented. The optimization endpoint accepts a caller-supplied two-dimensional
+return matrix and supports equal-weight, minimum-variance, maximum-Sharpe, and
+random-search algorithms. It is a partial port: it does not yet reproduce the
+Python asset-generation/orchestration response, full six-algorithm catalog,
+per-algorithm equity/drawdown outputs, rankings, or runtime metadata.
 Scalar Black-Scholes, SVI,
 SABR, local-volatility and seeded
 simulation primitives are not exposed through the API. The PCG64 normal sampler
