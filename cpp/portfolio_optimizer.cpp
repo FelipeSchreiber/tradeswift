@@ -136,4 +136,18 @@ PortfolioOptimizationResult optimize_portfolio(const std::vector<std::vector<dou
  }
  return out;
 }
+PortfolioOptimizationResult optimize_markowitz(const std::vector<std::vector<double>>& r,
+    double risk_free, double l2_regularization, std::size_t max_iterations) {
+ if(r.empty()||r.front().empty())throw std::invalid_argument("returns matrix cannot be empty");
+ const std::size_t n=r.front().size(),observations=r.size();
+ if(!std::isfinite(risk_free)||!std::isfinite(l2_regularization)||l2_regularization<0)throw std::invalid_argument("risk_free and l2_reg must be finite; l2_reg must be non-negative");
+ for(const auto&row:r){if(row.size()!=n)throw std::invalid_argument("returns matrix must be rectangular");for(double x:row)if(!std::isfinite(x)||x<=-1)throw std::invalid_argument("invalid return");}
+ std::vector<double> mean(n,0);for(const auto&row:r)for(std::size_t j=0;j<n;++j)mean[j]+=row[j]/observations;
+ std::vector<std::vector<double>> covariance(n,std::vector<double>(n,0));
+ for(const auto&row:r)for(std::size_t i=0;i<n;++i)for(std::size_t j=0;j<n;++j)covariance[i][j]+=(row[i]-mean[i])*(row[j]-mean[j])/std::max<std::size_t>(1,observations-1);
+ PortfolioOptimizationResult out;out.weights.assign(n,1.0/n);out.evaluations=0;double best=std::numeric_limits<double>::infinity();bool has_best=false;
+ auto objective=[&](const std::vector<double>&w){++out.evaluations;double excess=0,variance=0,concentration=0;for(std::size_t i=0;i<n;++i){excess+=w[i]*(mean[i]-risk_free);concentration+=w[i]*w[i];for(std::size_t j=0;j<n;++j)variance+=w[i]*covariance[i][j]*w[j];}const double volatility=std::sqrt(std::max(0.0,variance+l2_regularization*concentration));const double value=volatility<=1e-12?0:-excess/volatility;if(!has_best||value<best){has_best=true;best=value;out.weights=w;out.metrics=portfolio_metrics(combine(r,w));out.history.push_back({out.evaluations,-value});}return value;};
+ sqp_search(out.weights,objective,std::max<std::size_t>(1,max_iterations));
+ return out;
+}
 }

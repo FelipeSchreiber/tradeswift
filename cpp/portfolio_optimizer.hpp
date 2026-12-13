@@ -19,6 +19,9 @@ PortfolioOptimizationResult optimize_portfolio(
     const std::string& metric, const std::string& direction,
     const std::string& algorithm, std::uint64_t seed = 7,
     std::size_t iterations = 4000);
+PortfolioOptimizationResult optimize_markowitz(
+    const std::vector<std::vector<double>>& returns, double risk_free,
+    double l2_regularization, std::size_t max_iterations = 1000);
 std::vector<double> project_portfolio_simplex(const std::vector<double>& values);
 std::vector<double> calculate_risk_budget_weights(
     const std::vector<std::vector<double>>& covariance, const std::vector<double>& risk_budget);

@@ -18,6 +18,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 | `src/strategy_object.py` | Evaluation contract partially represented | Evaluation contract partially represented | Strict schema, dates, finite simple returns, extra-field rejection |
 | `src/strategy_eval.py` | Evaluation and metrics port in part | Evaluation and metrics port in part | Metric-by-metric parity, histograms, drawdown episodes, seeded simulation |
 | `src/portfolio_opt.py` | Asset simulation, six optimizer IDs, experimental optimizer core, risk-budget weights | Asset simulation, six optimizer IDs, experimental optimizer core, risk-budget weights | SciPy SLSQP and DE initialization/RNG/convergence parity, exact comparison fixtures, full error/history parity, API limits |
+| `quant/signals/laboratorio_allocation/allocation/*` | Strategy return-date alignment, equal weight, Markowitz and risk parity | Strategy return-date alignment, equal weight, Markowitz and risk parity | SciPy SLSQP convergence parity, pandas date parsing, duplicate-date behavior, and demo output formatting |
 | `backtest_engine/backtest_engine.py` | Backtest core, CSV ingestion and duplicate-index joins | Backtest core, CSV ingestion and duplicate-index joins | Plotly chart/shading output and full malformed-input/date parity |
 | `src/cvm_funds.py` and `api/routers/hedge_funds.py` | CVM endpoints and AUM time series | CVM endpoints and AUM time series | Full hedge-fund routes, CSV edge cases and tied-order differences |
 | `data/collectors/cvm/*` | CDA, class history, consolidated registry, annual FCA, open-fund archive/aggregation, and DFP/ITR smart collector orchestration/CLI | CDA, class history, consolidated registry, annual FCA, open-fund archive/aggregation, and DFP/ITR smart collector orchestration/CLI | Retry/cache behavior and broader schema/integration parity; open-fund gather retains the Python 2020–2025 filename window |
@@ -107,14 +108,15 @@ verified against production endpoints.
 
 The strategy and portfolio domain objects now have native C++ models,
 signal-to-return calculations, cumulative-return calculations, and JSON
-persistence shared in shape with Java. Python pickle files still need a
-conversion path; pickle bytes are not a portable Java/C++ interchange format.
+persistence shared in shape with Java. `lib/strategy_pickle_to_json.py` converts
+trusted legacy Strategy pickles to that JSON schema; its Python unit test passes.
+The Java and C++ runtimes do not load pickle bytes.
 
-Latest acceptance run (2026-12-13): Java `mvn -q test` and C++ `make clean test`
-both passed. C++ rebuilt the API and exercised HTTP hardening, all API contracts,
-the daily-return CSV, forecast consensus and anomaly workflows, signal data
-gatherer, and CVM collector/processor suite. The Python pickle converter test
-also passed. This verifies the current local branches only; live
+Latest full acceptance run (2026-12-13): Java `mvn -q test` and C++ `make test`
+both passed after the strategy-allocation port. C++ exercised HTTP hardening,
+all API contracts, allocation, daily-return CSV, forecast consensus and anomaly
+workflows, signal data gatherer, and the CVM collector/processor suite. The Python
+pickle converter test also passed separately. This verifies the current local branches only; live
 Binance access, Python-generated forecast numeric-column parity, and byte-for-byte
 pandas CSV/hash parity remain unverified.
 
