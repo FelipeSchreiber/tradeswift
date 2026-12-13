@@ -108,7 +108,16 @@ class DataCatalogResourceTest {
             JsonNode packageResponse = mapper.readTree(Files.readString(
                     Path.of(body.path("datapackage").asText())));
             assertEquals(2, packageResponse.path("resources").get(0).path("rowcount").asInt());
-            assertTrue(packageResponse.path("resources").get(0).path("hash").asText().startsWith("sha256:"));
+            JsonNode resourceMetadata = packageResponse.path("resources").get(0);
+            String expectedCsv = "symbol,interval,open_time,open,high,low,close,volume,close_time,quote_volume,trades,taker_buy_base,taker_buy_quote\n"
+                    + "BTCUSDT,1d,2024-01-02 00:00:00+00:00,105.0,115.0,100.0,110.0,6.0,2024-01-02 23:59:59.999000+00:00,660.0,11,3.0,330.0\n"
+                    + "BTCUSDT,1d,2024-01-03 00:00:00+00:00,110.0,120.0,105.0,115.0,7.0,2024-01-03 23:59:59.999000+00:00,805.0,12,4.0,460.0\n";
+            Path packageFile = Path.of(body.path("datapackage").asText());
+            assertEquals(expectedCsv, Files.readString(packageFile.getParent().resolve(resourceMetadata.path("path").asText())));
+            assertEquals("sha256:2438fbf6d2284170b5971d9aba3379b5de8ab111d920baef33f68fa018d2ed3b",
+                    resourceMetadata.path("hash").asText());
+            assertEquals("datetime", resourceMetadata.path("schema").path("fields").get(2).path("type").asText());
+            assertEquals("integer", resourceMetadata.path("schema").path("fields").get(10).path("type").asText());
             assertEquals("2024-01-02", packageResponse.path("extras").path("coverage_start").asText());
             assertEquals("2024-01-03", packageResponse.path("extras").path("coverage_end").asText());
             JsonNode catalog = mapper.valueToTree(resource.catalog().getEntity());

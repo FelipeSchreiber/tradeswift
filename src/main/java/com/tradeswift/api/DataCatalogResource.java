@@ -392,8 +392,12 @@ public class DataCatalogResource {
     }
 
     private static String csvTime(long millis) {
-        return DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ssxxx")
-                .withZone(ZoneOffset.UTC).format(Instant.ofEpochMilli(millis));
+        Instant instant = Instant.ofEpochMilli(millis);
+        String timestamp = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss")
+                .withZone(ZoneOffset.UTC).format(instant);
+        int micros = instant.getNano() / 1_000;
+        if (micros != 0) timestamp += "." + String.format(java.util.Locale.ROOT, "%06d", micros);
+        return timestamp + "+00:00";
     }
 
     private static String csvEscape(String value) {

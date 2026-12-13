@@ -23,7 +23,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 | `data/collectors/cvm/*` | CDA, class history, consolidated registry, annual FCA, open-fund archive/aggregation, and daily-informe workflows | CDA, class history, consolidated registry, annual FCA, open-fund archive/aggregation, and daily-informe workflows | Remaining CVM collectors, retry/cache, schemas, validation, integration; open-fund gather retains the Python 2020–2025 filename window |
 | `data/processors/cvm_balancos/*` | Shared utilities, balance-sheet and DRE/DVA YTD/LTM builders, Latin-1 CSV ingestion and CSV outputs ported | Shared utilities, balance-sheet and DRE/DVA YTD/LTM builders, Latin-1 CSV ingestion and CSV outputs ported | Python CLI summaries and exact pandas CSV formatting parity remain |
 | `data/processors/funds/*` | TP_FUNDO correction, monthly categories, AUM indices, same-base performance, CDI excess returns, rolling AUM changes, information ratio, and risk-budget allocation ported | TP_FUNDO correction, monthly categories, AUM indices, same-base performance, CDI excess returns, rolling AUM changes, information ratio, and risk-budget allocation ported | CDA/file ingestion, plotting, and remaining workflows |
-| `data/collectors/market/*`, `data/collectors/macro/*` | Binance Spot candle collection and CKAN package ingestion are implemented through the data-catalog routes; Python macro package contains no collector implementation | Same Binance Spot and CKAN ingestion route behavior is implemented | Direct collector APIs, Binance Python CKAN metadata/hash parity, and future macro collectors |
+| `data/collectors/market/*`, `data/collectors/macro/*` | Binance Spot candle collection and CKAN package ingestion are implemented through the data-catalog routes; Python macro package contains no collector implementation | Same Binance Spot and CKAN ingestion route behavior is implemented | Direct collector APIs, broader CKAN metadata parity, and future macro collectors |
 | `etl/*` | Threshold signal, daily close-return, policy-signal split, first-difference and daily OHLC transforms ported | Threshold signal, daily close-return, policy-signal split, first-difference and daily OHLC transforms ported | Remaining file wrappers, ETL stages, schemas, idempotency and error handling |
 | `strategies/indicators/*` | Nine technical-indicator cores, trend strength, carry ratio, rolling mode, EWMA correlation/covariance and pandas `adjust=False` terminal variance-covariance matrix ported | Nine technical-indicator cores, trend strength, carry ratio, rolling mode, EWMA correlation/covariance and pandas `adjust=False` terminal variance-covariance matrix ported | Determinant and zero-mean Mahalanobis numeric cores added; CSV/plot wrappers and broad missing-data parity remain |
 | `strategies/forecasting_returns/*` | Three-asset forecast consensus and forecast-vs-return anomaly CSV workflows ported | Three-asset forecast consensus and forecast-vs-return anomaly CSV workflows ported | XGBoost/model-selection workflows, ROC and Plotly output, date parsing and reproducible evaluation |
@@ -118,9 +118,12 @@ algorithms and generated numerical results still differ from Python.
 
 The data catalog routes load the local CKAN catalog and datapackages, preview
 CSV/JSON/NDJSON resources, and fetch and ingest Binance OHLCV through the
-public Spot API. Parquet preview and exact pandas CSV/hash parity remain
-unverified. Catalog roots default to `data_lake/ckan` and can be overridden
-with `TRADESWIFT_CKAN_DIR` or the `tradeswift.ckan.dir` system property.
+public Spot API. Java and C++ now match a Python-generated Binance fixture's
+full CSV bytes, SHA-256, and schema types, including pandas' microsecond CSV
+rendering for millisecond candle times. Parquet preview and broader exact
+pandas CSV/hash parity remain unverified. Catalog roots default to
+`data_lake/ckan` and can be overridden with `TRADESWIFT_CKAN_DIR` or the
+`tradeswift.ckan.dir` system property.
 The Binance ingest response now formats coverage bounds as UTC timestamps,
 matching the Python route; datapackage coverage extras remain date-only as in
 the Python CKAN adapter. A local mock Binance response verifies both shapes.
