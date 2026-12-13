@@ -47,6 +47,14 @@ public class OptionsAnalyticsResource {
         @JsonProperty("T") public double time = .5;
         @JsonProperty("K") public double strike = 5.4;
     }
+    public static class SimulationInput {
+        public MarketInput market=new MarketInput();
+        public String model="local_vol",method="svi";
+        public Double sigma,v0,theta;
+        public double kappa=2.0,xi=.5,rho=-.5;
+        @JsonProperty("T") public double time=.5;
+        public int n_paths=20000,n_keep=80;
+    }
     public static class PriceInput {
         public MarketInput market = new MarketInput();
         public String option = "call";
@@ -113,7 +121,7 @@ public class OptionsAnalyticsResource {
     @POST @Path("/localvol/decompose")
     public Map<String,Object> localVolDecompose(DecomposeInput input) {
         if (input == null || input.market == null) throw new IllegalArgumentException("market is required");
-        String method = List.of("svi", "sabr", "poly", "linear").contains(input.method) ? input.method : "svi";
+        String method = List.of("svi", "sabr", "poly", "spline", "linear").contains(input.method) ? input.method : "svi";
         var lv = buildLocalVol(input.market);
         double min = MarketSurface.tenors().getFirst().time(), max = MarketSurface.tenors().getLast().time();
         double time = Math.max(min, Math.min(max, input.T));
@@ -161,12 +169,26 @@ public class OptionsAnalyticsResource {
             theta.add(BlackScholes.theta(spot,input.strike,input.time,p.domesticRate(),p.foreignRate(),vol,input.option)/365.0);
             rho.add(BlackScholes.rho(spot,input.strike,input.time,p.domesticRate(),p.foreignRate(),vol,input.option)/100.0);
         }
-        String method=List.of("svi","sabr","poly","linear").contains(input.method)?input.method:"svi";
+        String method=List.of("svi","sabr","poly","spline","linear").contains(input.method)?input.method:"svi";
         Map<String,Object> result=new LinkedHashMap<>();
         result.put("spots",spots);result.put("iv",ivs);result.put("delta",delta);result.put("gamma",gamma);
         result.put("vega",vega);result.put("theta",theta);result.put("rho",rho);result.put("method",method);
         result.put("style",input.style);result.put("spot",p.spot());result.put("K",input.strike);result.put("T",input.time);
         return result;
+    }
+
+    @POST @Path("/simulate")
+    public Map<String,Object> simulate(SimulationInput input) {
+        if(input==null||input.market==null)throw new IllegalArgumentException("market is required");
+        var lv=buildLocalVol(input.market);
+        String requestedModel=input.model;
+        String model=List.of("local_vol","gbm","slv").contains(requestedModel)?requestedModel:"local_vol";
+        var summary=lv.simulatePaths(model,input.time,input.sigma,input.v0,input.kappa,input.theta,input.xi,input.rho,input.n_paths,input.n_keep,60,7);
+        Map<String,Object> st=new LinkedHashMap<>();st.put("x",summary.terminalX());st.put("density",summary.terminalDensity());
+        Map<String,Object> result=new LinkedHashMap<>();result.put("t",summary.times());result.put("paths",summary.paths());result.put("ST",st);
+        result.put("mean",summary.mean());result.put("std",summary.standardDeviation());result.put("F",summary.forward());
+        String method=List.of("svi","sabr","poly","spline","linear").contains(input.method)?input.method:"svi";
+        result.put("model",requestedModel);result.put("method",method);result.put("T",input.time);return result;
     }
 
     private static LinkedHashMap<String,List<MarketSurface.Point>> group(List<MarketSurface.Point> points) {

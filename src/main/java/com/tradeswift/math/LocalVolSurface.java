@@ -3,6 +3,8 @@ package com.tradeswift.math;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.function.DoubleUnaryOperator;
 
 public final class LocalVolSurface {
@@ -10,6 +12,8 @@ public final class LocalVolSurface {
     public record Decomposition(double k, double time, double w, double impliedVol,
             double dwdk, double d2wdk2, double dwdT, double termSkew, double termQuartic,
             double termCurvature, double denominator, double localVariance, double localVol) {}
+    public record PathSummary(List<Double> times, List<List<Double>> paths, List<Double> terminalX,
+            List<Double> terminalDensity, double mean, double standardDeviation, double forward) {}
 
     private final List<Slice> slices;
     private final double spot;
@@ -70,6 +74,56 @@ public final class LocalVolSurface {
         double effectiveTime = Math.max(time, 1e-6);
         double f = BlackScholes.forward(spot, domesticRate, foreignRate, effectiveTime);
         return localVol(Math.log(value / f), effectiveTime);
+    }
+
+    /** Seeded local-vol, GBM, or decoupled SLV path ensemble with terminal density. */
+    public PathSummary simulatePaths(String model, double time, Double sigma, Double v0, double kappa,
+            Double theta, double xi, double rho, int paths, int keep, int bins, long seed) {
+        if (paths < 2 || bins < 1 || !(time > 0))
+            throw new IllegalArgumentException("time must be positive, paths at least two, and bins positive");
+        final int steps=60;
+        double dt=time/steps, sqrtDt=Math.sqrt(dt), drift=(domesticRate-foreignRate)*dt;
+        NumpyRandom random=new NumpyRandom(seed);
+        double[] logSpot=new double[paths],variance=new double[paths];
+        java.util.Arrays.fill(logSpot,Math.log(spot));
+        double[][] matrix=new double[steps+1][paths];
+        System.arraycopy(logSpot,0,matrix[0],0,paths);
+        if ("gbm".equals(model)) {
+            if(sigma==null||!Double.isFinite(sigma)||sigma<=0)sigma=impliedVol(0,time);
+            for(int step=0;step<steps;step++){
+                double[] z=new double[paths];for(int i=0;i<paths;i++)z[i]=random.normal();
+                for(int i=0;i<paths;i++)logSpot[i]+=drift-.5*sigma*sigma*dt+sigma*sqrtDt*z[i];
+                System.arraycopy(logSpot,0,matrix[step+1],0,paths);
+            }
+        } else if ("slv".equals(model)) {
+            double atm=impliedVol(0,time);double initial=v0==null||!Double.isFinite(v0)||v0<=0?atm*atm:v0;
+            double longRun=theta==null||!Double.isFinite(theta)||theta<=0?atm*atm:theta;
+            rho=Math.max(-.999,Math.min(.999,rho));java.util.Arrays.fill(variance,initial);
+            for(int step=0;step<steps;step++){
+                double t=step*dt,expected=Math.max(longRun+(initial-longRun)*Math.exp(-kappa*t),1e-8);
+                double[] spotVol=new double[paths],zv=new double[paths],zperp=new double[paths];
+                for(int i=0;i<paths;i++)spotVol[i]=Math.max(1e-3,Math.min(5.0,localVolFromSpot(Math.exp(logSpot[i]),t+dt/2)));
+                for(int i=0;i<paths;i++)zv[i]=random.normal();for(int i=0;i<paths;i++)zperp[i]=random.normal();
+                for(int i=0;i<paths;i++){double vp=Math.max(variance[i],0),lev=Math.max(1e-3,Math.min(20.0,spotVol[i]/Math.sqrt(expected))),vol=lev*Math.sqrt(vp),zs=rho*zv[i]+Math.sqrt(1-rho*rho)*zperp[i];logSpot[i]+=drift-.5*vol*vol*dt+vol*sqrtDt*zs;variance[i]+=kappa*(longRun-vp)*dt+xi*Math.sqrt(vp)*sqrtDt*zv[i];}
+                System.arraycopy(logSpot,0,matrix[step+1],0,paths);
+            }
+        } else {
+            for(int step=0;step<steps;step++){
+                double t=step*dt;double[] z=new double[paths],vol=new double[paths];
+                for(int i=0;i<paths;i++)vol[i]=Math.max(1e-3,Math.min(5.0,localVolFromSpot(Math.exp(logSpot[i]),t+dt/2)));
+                for(int i=0;i<paths;i++)z[i]=random.normal();
+                for(int i=0;i<paths;i++)logSpot[i]+=drift-.5*vol[i]*vol[i]*dt+vol[i]*sqrtDt*z[i];
+                System.arraycopy(logSpot,0,matrix[step+1],0,paths);
+            }
+        }
+        int count=keep<0?Math.max(0,paths+keep):Math.min(paths,keep);List<Double> times=new ArrayList<>(steps+1);
+        for(int i=0;i<=steps;i++)times.add(time*i/steps);
+        List<List<Double>> sample=new ArrayList<>(count);for(int p=0;p<count;p++){List<Double> path=new ArrayList<>(steps+1);for(int i=0;i<=steps;i++)path.add(Math.exp(matrix[i][p]));sample.add(path);}
+        double[] terminal=new double[paths];double mean=0,m2=0,min=Double.POSITIVE_INFINITY,max=Double.NEGATIVE_INFINITY;
+        for(int i=0;i<paths;i++){terminal[i]=Math.exp(logSpot[i]);double delta=terminal[i]-mean;mean+=delta/(i+1);m2+=delta*(terminal[i]-mean);min=Math.min(min,terminal[i]);max=Math.max(max,terminal[i]);}
+        if(min==max){min-=.5;max+=.5;}double width=(max-min)/bins;int[] counts=new int[bins];for(double value:terminal){int index=(int)((value-min)/width);if(index<0)index=0;if(index>=bins)index=bins-1;counts[index]++;}
+        List<Double> centers=new ArrayList<>(bins),density=new ArrayList<>(bins);for(int i=0;i<bins;i++){centers.add(min+(i+.5)*width);density.add(counts[i]/(paths*width));}
+        return new PathSummary(times,sample,centers,density,mean,Math.sqrt(m2/(paths-1)),BlackScholes.forward(spot,domesticRate,foreignRate,time));
     }
 
     /** Seeded Euler simulation matching quant.models.options.local_vol.mc_price. */
