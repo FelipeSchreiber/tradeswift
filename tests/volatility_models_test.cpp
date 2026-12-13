@@ -33,5 +33,16 @@ int main() {
   check("SABR low strike", sabr_vol(5.4, 4, 1, sabr), .18847246807146734);
   check("SABR high strike", sabr_vol(5.4, 7, 2, sabr), .1340359993061976);
   check("SABR beta one", sabr_vol(1, 1, 1, {.2, 1, 0, .1}), .20016666666666666);
+  const std::vector<double> k={-.2,-.1,0,.1,.2}, iv={.32,.24,.20,.22,.29};
+  const auto svi_fit=fit_svi_slice(k,iv,.5);
+  if(svi_fit.rmse>.001 || svi_fit.params.a < -1 || svi_fit.params.a > 1) return 2;
+  std::vector<double> strikes;for(double x:k)strikes.push_back(5.4*std::exp(x));
+  const auto sabr_fit=fit_sabr_slice(5.4,strikes,iv,.5,.5);
+  check("SABR fit alpha",sabr_fit.params.alpha,.3799886754887819,1e-5);
+  check("SABR fit rho",sabr_fit.params.rho,-.0616366977079813,1e-5);
+  check("SABR fit nu",sabr_fit.params.nu,2.1517430485196365,1e-4);
+  check("SABR fit RMSE",sabr_fit.rmse,.004502284765169361,1e-6);
+  const auto surface=fit_svi_surface({{"1Y",.5,.2,.29},{"6M",.5,0,.20},{"1Y",.5,-.2,.32},{"1Y",.5,0,.20},{"1Y",.5,-.1,.24},{"1Y",.5,.1,.22}});
+  if(surface.size()!=2 || surface.at("1Y").b<=0) return 3;
   std::cout << "Volatility model reference tests passed\n";
 }

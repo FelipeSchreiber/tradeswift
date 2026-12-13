@@ -12,7 +12,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 |---|---|---|---|
 | `src/black_scholes.py` and `quant/models/options/black_scholes.py` | Scalar pricing and arbitrary-rank `gk_price` broadcasting | Scalar pricing and arbitrary-rank `gk_price` broadcasting | Full boundary/error parity and scalar implied-vol cross-language fixtures |
 | `src/market_data.py` | Synthetic surface primitives | Synthetic surface primitives | Exact seeded fixtures and complete response parity |
-| `src/svi.py`, `src/sabr.py` | Volatility primitives present | Volatility primitives present | Parameter calibration and edge-case parity |
+| `src/svi.py`, `src/sabr.py` | Volatility primitives, bounded slice fits, and SVI tenor grouping | Volatility primitives, bounded slice fits, and SVI tenor grouping | SciPy trust-region parameter and edge-case parity; options API |
 | `src/interpolation.py` | Smile interpolation present | Smile interpolation present | Compare all methods and extrapolation semantics |
 | `src/local_vol.py` | Local-vol components present | Local-vol components present | Dupire decomposition, paths, MC price, deterministic fixtures |
 | `src/strategy_object.py` | Evaluation contract partially represented | Evaluation contract partially represented | Strict schema, dates, finite simple returns, extra-field rejection |
@@ -25,7 +25,6 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 | `data/processors/funds/*` | Not ported | Not ported | AUM, fund classification, master-feeder and category series |
 | `data/collectors/market/*`, `data/collectors/macro/*` | Not ported | Not ported | Market/macro ingestion interfaces and fixtures |
 | `etl/*` | Not ported | Not ported | ETL stages, schemas, idempotency and error handling |
-| `backtest_engine/backtest_engine.py` | Not ported | Not ported | Signal lag, PnL, costs, equity and drawdown parity |
 | `strategies/indicators/*` | EWMA volatility core ported | EWMA volatility core ported | Remaining indicator formulas, signal generation, CSV/plot wrappers, and warm-up/NaN parity |
 | `strategies/forecasting_returns/*` | Not ported | Not ported | Model pipeline, feature engineering and reproducible evaluation |
 | `lib/strategy_and_portfolio_obj.py` | Not ported | Not ported | Strategy/portfolio domain model contracts |
@@ -62,7 +61,7 @@ Java and C++ now also implement `calculate_ewma_volatility` using pandas
 adjusted EWMA weights, unbiased variance and missing-return weight aging. The
 Python CSV mutation and output-file wrapper remain unported.
 
-The optimizer cores are not verified as Python-equivalent. C++ now exposes `/api/portfolio-opt/optimize` with simulated assets and full comparison-shaped responses for the four implemented algorithms; default selection still omits SLSQP and differential evolution. The matrix-based experimental API remains at `/api/experimental/portfolio-opt/optimize`. Random number generation and analytic methods differ from Python. SVI/SABR calibration is not implemented: attempted bounded solvers did not reproduce SciPy reliably. CVM fund ordering is deterministic but differs from pandas for ties; a limit cutting a tie can select different funds.
+The optimizer cores are not verified as Python-equivalent. C++ now exposes `/api/portfolio-opt/optimize` with simulated assets and full comparison-shaped responses for the four implemented algorithms; default selection still omits SLSQP and differential evolution. The matrix-based experimental API remains at `/api/experimental/portfolio-opt/optimize`. Random number generation and analytic methods differ from Python. SVI/SABR slice fits now use bounded damped least squares; SVI fit parameters can differ from SciPy's trust-region reflective solver even when fitted-vol RMSE is comparable. Slice grouping and the options API remain unported. CVM fund ordering is deterministic but differs from pandas for ties; a limit cutting a tie can select different funds.
 
 C++ AUM dates currently accept ISO dates only, and equal-date ordering is
 stable; pandas accepts other date formats and may order ties differently.
@@ -75,7 +74,7 @@ stable; pandas accepts other date formats and may order ties differently.
 - The original catalog includes SLSQP and differential evolution; neither is implemented in the experimental optimizer.
 - `make test` passed including the optimizer test after defining its build target.
 - `POST /api/experimental/portfolio-opt/optimize` accepts caller-supplied returns and optional metric, direction, algorithm, seed, and iteration count. The HTTP contract test covers this route.
-- Full Python orchestration parity remains outstanding: generated return matrix, all-algorithm execution, per-algorithm equity/drawdown, top weights, rankings, and runtime metadata.
+- The public simulated endpoint now returns generated dates, asset metadata, per-algorithm equity/drawdown, top weights, ranking, and runtime for the four supported algorithms; six-algorithm parity remains outstanding.
 
 
 ### Portfolio optimizer metric parity update
@@ -84,7 +83,7 @@ stable; pandas accepts other date formats and may order ties differently.
 - Added deterministic tests against a four-observation return vector for the added statistics.
 - The 12-item metric *selection* catalog remains unchanged because it mirrors `src/portfolio_opt.py::METRICS`; the additional seven fields are returned as diagnostics, not selectable optimization objectives.
 - Edge cases with zero downside produce infinite Omega in the mathematical definition; constant-return skew/kurtosis are undefined (NaN), matching SciPy semantics. JSON transport behavior for these non-finite edge cases still needs explicit parity tests.
-- The optimizer still does not implement SLSQP or differential evolution, NumPy PCG64-compatible seeded draws, or the full dashboard response contract.
+- The optimizer still does not implement SLSQP or differential evolution, Python `default_rng` Dirichlet draws, or full six-algorithm dashboard parity.
 
 
 ### Continuous integration and latest edge-case work
