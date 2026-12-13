@@ -18,7 +18,7 @@ MATH_HEADERS := cpp/black_scholes.hpp cpp/volatility_models.hpp cpp/local_vol_su
 
 all: $(SERVER)
 
-$(SERVER): cpp/main.cpp cpp/evaluation.cpp cpp/evaluation.hpp cpp/surface_api.cpp cpp/surface_api.hpp cpp/portfolio_api.cpp cpp/portfolio_api.hpp cpp/strategy_simulation.cpp cpp/strategy_simulation.hpp $(MATH_SOURCES) $(MATH_HEADERS) third_party/nlohmann/json.hpp
+$(SERVER): cpp/main.cpp cpp/evaluation.cpp cpp/evaluation.hpp cpp/surface_api.cpp cpp/surface_api.hpp cpp/portfolio_api.cpp cpp/portfolio_api.hpp cpp/portfolio_optimizer.cpp cpp/portfolio_optimizer.hpp cpp/strategy_simulation.cpp cpp/strategy_simulation.hpp $(MATH_SOURCES) $(MATH_HEADERS) third_party/nlohmann/json.hpp
 	mkdir -p $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) cpp/main.cpp cpp/evaluation.cpp cpp/surface_api.cpp cpp/portfolio_api.cpp cpp/strategy_simulation.cpp $(MATH_SOURCES) -o $@
 
