@@ -1,0 +1,178 @@
+package com.tradeswift.math;
+
+import java.util.*;
+
+/**
+ * Long-only portfolio optimizer over a row-major daily-return matrix.
+ * Supports deterministic baselines and seeded Monte Carlo search. The
+ * optimizer deliberately exposes its implemented algorithm set; it does not
+ * label heuristic searches as SLSQP or differential evolution.
+ */
+public final class PortfolioOptimizer {
+    private PortfolioOptimizer() {}
+
+    public record Result(double[] weights, Map<String, Double> metrics, int evaluations,
+                         List<Map<String, Object>> history) {}
+
+    private static final List<String> METRICS = List.of("sharpe", "sortino", "calmar",
+            "ann_return", "total_return", "hit_ratio", "ann_vol", "max_drawdown",
+            "mdd_vol", "var", "cvar", "worst");
+
+    public static List<String> metricIds() { return METRICS; }
+
+    public static Result optimize(double[][] returns, String metric, String direction,
+                                  String algorithm, long seed, int iterations) {
+        validate(returns, metric, direction, algorithm, iterations);
+        int assets = returns[0].length;
+        Random random = new Random(seed);
+        double[] best = new double[assets];
+        Arrays.fill(best, 1.0 / assets);
+        Map<String, Double> bestMetrics = metrics(portfolioReturns(returns, best));
+        double bestValue = bestMetrics.get(metric);
+        int evaluations = 1;
+        List<Map<String, Object>> history = new ArrayList<>();
+        history.add(Map.of("n", evaluations, "value", bestValue));
+
+        if (algorithm.equals("equal_weight")) {
+            return new Result(best, bestMetrics, evaluations, history);
+        }
+        if (algorithm.equals("random_search")) {
+            for (int k = 0; k < iterations; k++) {
+                double[] candidate = dirichletOne(random, assets);
+                Map<String, Double> values = metrics(portfolioReturns(returns, candidate));
+                evaluations++;
+                double value = values.get(metric);
+                if (improves(value, bestValue, direction)) {
+                    best = candidate;
+                    bestMetrics = values;
+                    bestValue = value;
+                    history.add(Map.of("n", evaluations, "value", value));
+                }
+            }
+        } else {
+            double[] candidate = analyticalWeights(returns, algorithm);
+            candidate = projectSimplex(candidate);
+            Map<String, Double> values = metrics(portfolioReturns(returns, candidate));
+            evaluations++;
+            double value = values.get(metric);
+            if (improves(value, bestValue, direction)) {
+                best = candidate;
+                bestMetrics = values;
+                history.add(Map.of("n", evaluations, "value", value));
+            }
+        }
+        return new Result(best.clone(), Map.copyOf(bestMetrics), evaluations, List.copyOf(history));
+    }
+
+    private static boolean improves(double value, double best, String direction) {
+        return Double.isFinite(value) && (direction.equals("higher") ? value > best : value < best);
+    }
+
+    private static double[] analyticalWeights(double[][] r, String algorithm) {
+        int n = r[0].length;
+        double[] mean = new double[n];
+        double[][] cov = new double[n][n];
+        for (double[] row : r) for (int j = 0; j < n; j++) mean[j] += row[j] / r.length;
+        for (double[] row : r) for (int i = 0; i < n; i++) for (int j = 0; j < n; j++)
+            cov[i][j] += (row[i] - mean[i]) * (row[j] - mean[j]) / Math.max(1, r.length - 1);
+        double[][] a = new double[n][n + 1];
+        for (int i = 0; i < n; i++) {
+            System.arraycopy(cov[i], 0, a[i], 0, n);
+            a[i][i] += 1e-10;
+            a[i][n] = algorithm.equals("min_variance") ? 1.0 : mean[i];
+        }
+        double[] x = solve(a);
+        return x;
+    }
+
+    private static double[] solve(double[][] a) {
+        int n = a.length;
+        for (int p = 0; p < n; p++) {
+            int pivot = p;
+            for (int i = p + 1; i < n; i++) if (Math.abs(a[i][p]) > Math.abs(a[pivot][p])) pivot = i;
+            double[] tmp = a[p]; a[p] = a[pivot]; a[pivot] = tmp;
+            if (Math.abs(a[p][p]) < 1e-14) throw new IllegalArgumentException("singular covariance matrix");
+            double scale = a[p][p];
+            for (int j = p; j <= n; j++) a[p][j] /= scale;
+            for (int i = 0; i < n; i++) if (i != p) {
+                double factor = a[i][p];
+                for (int j = p; j <= n; j++) a[i][j] -= factor * a[p][j];
+            }
+        }
+        double[] x = new double[n];
+        for (int i = 0; i < n; i++) x[i] = a[i][n];
+        return x;
+    }
+
+    public static double[] projectSimplex(double[] v) {
+        if (v.length == 0) throw new IllegalArgumentException("weights cannot be empty");
+        double[] sorted = v.clone(); Arrays.sort(sorted);
+        double sum = 0, theta = 0;
+        for (int i = 0; i < v.length; i++) {
+            double value = sorted[v.length - 1 - i]; sum += value;
+            double t = (sum - 1) / (i + 1);
+            if (value - t > 0) theta = t;
+        }
+        double[] out = new double[v.length]; double total = 0;
+        for (int i = 0; i < v.length; i++) { out[i] = Math.max(v[i] - theta, 0); total += out[i]; }
+        if (!(total > 0)) { Arrays.fill(out, 1.0 / v.length); return out; }
+        for (int i = 0; i < out.length; i++) out[i] /= total;
+        return out;
+    }
+
+    private static double[] dirichletOne(Random rng, int n) {
+        double[] w = new double[n]; double sum = 0;
+        for (int i = 0; i < n; i++) { w[i] = -Math.log(Math.max(rng.nextDouble(), 1e-15)); sum += w[i]; }
+        for (int i = 0; i < n; i++) w[i] /= sum;
+        return w;
+    }
+
+    private static double[] portfolioReturns(double[][] r, double[] w) {
+        double[] p = new double[r.length];
+        for (int i = 0; i < r.length; i++) for (int j = 0; j < w.length; j++) p[i] += r[i][j] * w[j];
+        return p;
+    }
+
+    public static Map<String, Double> metrics(double[] r) {
+        if (r.length == 0) throw new IllegalArgumentException("returns cannot be empty");
+        int n = r.length, hits = 0, negatives = 0;
+        double capital = 1, peak = 1, mdd = 0, sum = 0, gains = 0, losses = 0;
+        double[] sorted = r.clone();
+        for (double x : r) {
+            if (!Double.isFinite(x) || x <= -1) throw new IllegalArgumentException("returns must be finite and greater than -100%");
+            sum += x; if (x > 0) { hits++; gains += x; } if (x < 0) { negatives++; losses -= x; }
+            capital *= 1 + x; peak = Math.max(peak, capital); mdd = Math.min(mdd, capital / peak - 1);
+        }
+        double mean = sum / n, variance = 0, downside = 0, negativeMean = 0;
+        for (double x : r) if (x < 0) negativeMean += x;
+        if (negatives > 0) negativeMean /= negatives;
+        for (double x : r) { variance += (x - mean) * (x - mean); if (x < 0) downside += (x - negativeMean) * (x - negativeMean); }
+        double volDaily = n > 1 ? Math.sqrt(variance / (n - 1)) : 0;
+        double vol = volDaily * Math.sqrt(252), dvol = negatives > 1 ? Math.sqrt(downside / (negatives - 1)) * Math.sqrt(252) : 0;
+        double ann = Math.pow(capital, 252.0 / n) - 1;
+        Arrays.sort(sorted); double q = .05 * (n - 1); int lo = (int) q;
+        double var = sorted[lo] + (sorted[(int) Math.ceil(q)] - sorted[lo]) * (q - lo);
+        double tail = 0; int count = 0; for (double x : r) if (x <= var) { tail += x; count++; }
+        Map<String, Double> m = new LinkedHashMap<>();
+        m.put("sharpe", vol > 0 ? ann / vol : 0); m.put("sortino", dvol > 0 ? ann / dvol : 0);
+        m.put("calmar", mdd != 0 ? ann / Math.abs(mdd) : 0); m.put("ann_return", ann);
+        m.put("total_return", capital - 1); m.put("hit_ratio", (double) hits / n); m.put("ann_vol", vol);
+        m.put("max_drawdown", mdd); m.put("mdd_vol", vol > 0 ? Math.abs(mdd) / vol : 0);
+        m.put("var", var); m.put("cvar", count > 0 ? tail / count : var); m.put("worst", sorted[0]);
+        return m;
+    }
+
+    private static void validate(double[][] r, String metric, String direction, String algorithm, int iterations) {
+        if (r == null || r.length == 0 || r[0] == null || r[0].length == 0) throw new IllegalArgumentException("returns matrix cannot be empty");
+        int n = r[0].length;
+        for (double[] row : r) {
+            if (row == null || row.length != n) throw new IllegalArgumentException("returns matrix must be rectangular");
+            for (double x : row) if (!Double.isFinite(x) || x <= -1) throw new IllegalArgumentException("invalid return");
+        }
+        if (!METRICS.contains(metric)) throw new IllegalArgumentException("unknown metric: " + metric);
+        if (!Set.of("higher", "lower").contains(direction)) throw new IllegalArgumentException("invalid direction");
+        if (!Set.of("equal_weight", "random_search", "min_variance", "max_sharpe").contains(algorithm))
+            throw new IllegalArgumentException("unsupported algorithm: " + algorithm);
+        if (iterations < 0 || iterations > 1_000_000) throw new IllegalArgumentException("invalid iteration count");
+    }
+}
