@@ -78,6 +78,21 @@ async function main() {
   for (const query of ['?n=10000&n_assets=0', '?n=1&n_assets=500', '?n=2000&n_assets=500']) {
     assert.equal((await request(target, assets + query)).status, 200, query);
   }
+
+  const optimization = await request(target, '/api/portfolio-opt/optimize', {
+    method:'POST', headers:{'content-type':'application/json'},
+    body:JSON.stringify({returns:[[0.01,0.02],[-0.01,0.01],[0.02,-0.01],[0,0.03]],
+      metric:'ann_return',direction:'higher',algorithm:'random_search',seed:42,iterations:50})
+  });
+  assert.equal(optimization.status, 200);
+  assert.equal(optimization.body.n_eval, 51);
+  assert.equal(optimization.body.weights.length, 2);
+  assert.ok(Math.abs(optimization.body.weights.reduce((a,b)=>a+b,0)-1) < 1e-12);
+  const invalidOptimization = await request(target, '/api/portfolio-opt/optimize', {
+    method:'POST', headers:{'content-type':'application/json'}, body:'{"returns":[]}'
+  });
+  assert.equal(invalidOptimization.status, 422);
+
   for (const path of [catalog, assets]) {
     const redirect = await request(target, path + '/?x=1', {method:'POST'});
     assert.equal(redirect.status, 307);
