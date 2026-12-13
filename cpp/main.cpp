@@ -515,11 +515,11 @@ Response route_request(const Request& request, unsigned short port) {
   } else if (request.method == "GET" && path == "/api/defaults") {
     response = json_response(200, "OK", kDefaults);
   } else if (tradeswift::is_data_catalog_path(path)) {
-    const auto result = tradeswift::data_catalog_route(request.method, path, query);
+    const auto result = tradeswift::data_catalog_route(request.method, path, query, request.body);
     response = {result.status,
         result.status == 200 ? "OK" : result.status == 400 ? "Bad Request" :
         result.status == 404 ? "Not Found" : result.status == 422 ? "Unprocessable Entity" :
-        result.status == 501 ? "Not Implemented" : result.status == 405 ? "Method Not Allowed" :
+        result.status == 501 ? "Not Implemented" : result.status == 502 ? "Bad Gateway" : result.status == 405 ? "Method Not Allowed" :
         "Internal Server Error", result.body, "application/json", {}};
   } else if (request.method == "GET" && path == "/api/evaluation/schema") {
     response = json_response(200, "OK", kStrategySchema);

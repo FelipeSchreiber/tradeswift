@@ -4,15 +4,27 @@
 #include "../third_party/nlohmann/json.hpp"
 
 #include <algorithm>
+#include <array>
 #include <charconv>
+#include <cctype>
+#include <chrono>
 #include <cmath>
+#include <cstdio>
 #include <cstdint>
 #include <cstdlib>
+#include <ctime>
 #include <filesystem>
 #include <fstream>
+#include <iomanip>
 #include <iterator>
+#include <limits>
+#include <map>
+#include <optional>
+#include <regex>
+#include <sstream>
 #include <stdexcept>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace tradeswift {
@@ -201,6 +213,337 @@ std::string query_value(std::string_view query, std::string_view key) {
   return {};
 }
 
+struct BinanceCandle {
+  std::int64_t open_time, close_time, trades;
+  std::string open, high, low, close, volume, quote_volume, taker_buy_base, taker_buy_quote;
+};
+
+std::int64_t iso_to_millis(const std::string& value) {
+  static const std::regex pattern(
+      R"(^([0-9]{4})-([0-9]{2})-([0-9]{2})(?:[T ]([0-9]{2}):([0-9]{2}):([0-9]{2})(?:\.([0-9]+))?(Z|[+-][0-9]{2}:?[0-9]{2})?)?$)");
+  std::smatch match;
+  if (!std::regex_match(value, match, pattern))
+    throw std::invalid_argument("Invalid ISO datetime: " + value);
+  std::tm tm{};
+  tm.tm_year = std::stoi(match[1]) - 1900;
+  tm.tm_mon = std::stoi(match[2]) - 1;
+  tm.tm_mday = std::stoi(match[3]);
+  if (match[4].matched) {
+    tm.tm_hour = std::stoi(match[4]);
+    tm.tm_min = std::stoi(match[5]);
+    tm.tm_sec = std::stoi(match[6]);
+  }
+  const std::time_t seconds = timegm(&tm);
+  int millis = 0;
+  if (match[7].matched) {
+    std::string fraction = match[7];
+    fraction.resize(3, '0');
+    millis = std::stoi(fraction.substr(0, 3));
+  }
+  int offset_minutes = 0;
+  if (match[8].matched && match[8].str() != "Z") {
+    std::string offset = match[8];
+    const int sign = offset.front() == '-' ? -1 : 1;
+    offset.erase(offset.begin());
+    offset.erase(std::remove(offset.begin(), offset.end(), ':'), offset.end());
+    offset_minutes = sign * (std::stoi(offset.substr(0, 2)) * 60 + std::stoi(offset.substr(2, 2)));
+  }
+  const auto result = static_cast<std::int64_t>(seconds) * 1000 + millis - offset_minutes * 60'000LL;
+  if (tm.tm_mday < 1 || tm.tm_mday > 31 || tm.tm_mon < 0 || tm.tm_mon > 11 ||
+      tm.tm_hour > 23 || tm.tm_min > 59 || tm.tm_sec > 59)
+    throw std::invalid_argument("Invalid ISO datetime: " + value);
+  return result;
+}
+
+std::string url_encode(std::string_view value) {
+  constexpr char digits[] = "0123456789ABCDEF";
+  std::string result;
+  for (const unsigned char ch : value) {
+    if ((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') ||
+        (ch >= '0' && ch <= '9') || ch == '-' || ch == '_' || ch == '.' || ch == '~') {
+      result.push_back(static_cast<char>(ch));
+    } else {
+      result.push_back('%');
+      result.push_back(digits[ch >> 4]);
+      result.push_back(digits[ch & 15]);
+    }
+  }
+  return result;
+}
+
+std::string curl_get(const std::string& url) {
+  // URL components are percent encoded above; shell quoting keeps the complete
+  // URI as one argument without allowing request data to become shell syntax.
+  std::string command = "curl --fail --silent --show-error --max-time 15 '";
+  for (char ch : url) {
+    if (ch == '\'') command += "'\\''";
+    else command.push_back(ch);
+  }
+  command += "'";
+  FILE* pipe = popen(command.c_str(), "r");
+  if (!pipe) throw std::runtime_error("could not start curl for Binance request");
+  std::string response;
+  std::array<char, 8192> buffer{};
+  while (const auto count = std::fread(buffer.data(), 1, buffer.size(), pipe))
+    response.append(buffer.data(), count);
+  const int status = pclose(pipe);
+  if (status != 0) throw std::runtime_error("Binance HTTP request failed");
+  return response;
+}
+
+std::string canonical_number(const std::string& value) {
+  const double number = std::stod(value);
+  if (!std::isfinite(number)) throw std::invalid_argument("non-finite Binance value");
+  char buffer[64];
+  const auto result = std::to_chars(buffer, buffer + sizeof(buffer), number,
+                                    std::chars_format::general);
+  if (result.ec != std::errc{}) throw std::runtime_error("number formatting failed");
+  std::string text(buffer, result.ptr);
+  if (text.find_first_of(".eE") == std::string::npos) text += ".0";
+  return text;
+}
+
+std::string csv_escape(const std::string& value) {
+  if (value.find_first_of(",\"\r\n") == std::string::npos) return value;
+  std::string out = "\"";
+  for (char ch : value) {
+    if (ch == '"') out.push_back('"');
+    out.push_back(ch);
+  }
+  out.push_back('"');
+  return out;
+}
+
+std::string timestamp_text(std::int64_t millis) {
+  const auto seconds = static_cast<std::time_t>(millis / 1000);
+  const int remainder = static_cast<int>(millis % 1000);
+  std::tm tm{};
+  gmtime_r(&seconds, &tm);
+  std::ostringstream out;
+  out << std::put_time(&tm, "%Y-%m-%d %H:%M:%S");
+  if (remainder != 0) out << '.' << std::setw(6) << std::setfill('0') << remainder * 1000;
+  out << "+00:00";
+  return out.str();
+}
+
+std::string date_text(std::int64_t millis) {
+  const auto seconds = static_cast<std::time_t>(millis / 1000);
+  std::tm tm{};
+  gmtime_r(&seconds, &tm);
+  std::ostringstream out;
+  out << std::put_time(&tm, "%Y-%m-%d");
+  return out.str();
+}
+
+std::string utc_now() {
+  const auto now = std::chrono::system_clock::now();
+  const auto seconds = std::chrono::system_clock::to_time_t(now);
+  std::tm tm{};
+  gmtime_r(&seconds, &tm);
+  std::ostringstream out;
+  out << std::put_time(&tm, "%Y-%m-%dT%H:%M:%S+00:00");
+  return out.str();
+}
+
+std::string sha256(std::string_view input) {
+  static constexpr std::array<std::uint32_t, 64> k = {
+      0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+      0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+      0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+      0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+      0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+      0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+      0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+      0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2};
+  std::array<std::uint32_t, 8> h = {0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,
+                                     0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19};
+  std::vector<unsigned char> data(input.begin(), input.end());
+  const std::uint64_t bit_length = static_cast<std::uint64_t>(data.size()) * 8;
+  data.push_back(0x80);
+  while (data.size() % 64 != 56) data.push_back(0);
+  for (int shift = 56; shift >= 0; shift -= 8) data.push_back(static_cast<unsigned char>(bit_length >> shift));
+  auto rotate = [](std::uint32_t value, unsigned int bits) { return (value >> bits) | (value << (32 - bits)); };
+  for (std::size_t offset = 0; offset < data.size(); offset += 64) {
+    std::array<std::uint32_t, 64> w{};
+    for (std::size_t i = 0; i < 16; ++i) {
+      const std::size_t j = offset + i * 4;
+      w[i] = (static_cast<std::uint32_t>(data[j]) << 24) | (static_cast<std::uint32_t>(data[j+1]) << 16) |
+             (static_cast<std::uint32_t>(data[j+2]) << 8) | data[j+3];
+    }
+    for (std::size_t i = 16; i < 64; ++i) {
+      const std::uint32_t s0 = rotate(w[i-15], 7) ^ rotate(w[i-15], 18) ^ (w[i-15] >> 3);
+      const std::uint32_t s1 = rotate(w[i-2], 17) ^ rotate(w[i-2], 19) ^ (w[i-2] >> 10);
+      w[i] = w[i-16] + s0 + w[i-7] + s1;
+    }
+    auto [a0,b0,c0,d0,e0,f0,g0,h0] = h;
+    for (std::size_t i = 0; i < 64; ++i) {
+      const std::uint32_t s1 = rotate(e0, 6) ^ rotate(e0, 11) ^ rotate(e0, 25);
+      const std::uint32_t ch = (e0 & f0) ^ (~e0 & g0);
+      const std::uint32_t temp1 = h0 + s1 + ch + k[i] + w[i];
+      const std::uint32_t s0 = rotate(a0, 2) ^ rotate(a0, 13) ^ rotate(a0, 22);
+      const std::uint32_t maj = (a0 & b0) ^ (a0 & c0) ^ (b0 & c0);
+      const std::uint32_t temp2 = s0 + maj;
+      h0=g0; g0=f0; f0=e0; e0=d0+temp1; d0=c0; c0=b0; b0=a0; a0=temp1+temp2;
+    }
+    h[0]+=a0; h[1]+=b0; h[2]+=c0; h[3]+=d0; h[4]+=e0; h[5]+=f0; h[6]+=g0; h[7]+=h0;
+  }
+  std::ostringstream out;
+  out << std::hex << std::setfill('0');
+  for (auto value : h) out << std::setw(8) << value;
+  return out.str();
+}
+
+EvaluationResponse ingest_binance(const std::string& body) {
+  try {
+    const J request = body.empty() ? J::object() : J::parse(body);
+    const std::string symbol = request.value("symbol", "BTCUSDT");
+    const std::string interval = request.value("interval", "1d");
+    const std::string start = request.contains("start") && !request["start"].is_null()
+                                  ? request["start"].get<std::string>() : "";
+    const std::string end = request.contains("end") && !request["end"].is_null()
+                                ? request["end"].get<std::string>() : "";
+    std::optional<std::int64_t> requested_limit = 1000;
+    if (request.contains("limit")) {
+      if (request["limit"].is_null()) requested_limit.reset();
+      else if (request["limit"].is_number_integer()) requested_limit = request["limit"].get<std::int64_t>();
+      else if (request["limit"].is_string()) {
+        const auto text = request["limit"].get<std::string>();
+        std::int64_t value = 0;
+        const auto parsed = std::from_chars(text.data(), text.data() + text.size(), value);
+        if (parsed.ec != std::errc{} || parsed.ptr != text.data() + text.size()) return error(422, "limit must be an integer");
+        requested_limit = value;
+      } else return error(422, "limit must be an integer");
+    }
+    if (!std::regex_match(symbol, std::regex("[A-Za-z0-9_]{1,30}")))
+      throw std::invalid_argument("Invalid Binance symbol");
+    static const std::map<std::string, std::int64_t> intervals = {
+        {"1m",60000},{"3m",180000},{"5m",300000},{"15m",900000},{"30m",1800000},
+        {"1h",3600000},{"2h",7200000},{"4h",14400000},{"6h",21600000},{"8h",28800000},
+        {"12h",43200000},{"1d",86400000},{"3d",259200000},{"1w",604800000}};
+    const auto step_it = intervals.find(interval);
+    if (step_it == intervals.end()) throw std::invalid_argument("Intervalo inválido: '" + interval + "'");
+    const auto step = step_it->second;
+    std::optional<std::int64_t> start_ms, end_ms;
+    if (!start.empty()) start_ms = iso_to_millis(start);
+    if (!end.empty()) end_ms = iso_to_millis(end);
+    const auto limit = start.empty() ? requested_limit : std::optional<std::int64_t>{};
+    if (!start_ms && limit) {
+      const auto anchor = end_ms.value_or(std::chrono::duration_cast<std::chrono::milliseconds>(
+          std::chrono::system_clock::now().time_since_epoch()).count());
+      start_ms = anchor - *limit * step;
+    }
+
+    std::map<std::int64_t, BinanceCandle> unique;
+    std::optional<std::int64_t> cursor = start_ms;
+    std::size_t seen = 0;
+    while (true) {
+      std::string url = "https://api.binance.com/api/v3/klines?symbol=" + url_encode(symbol) +
+          "&interval=" + url_encode(interval) + "&limit=1000";
+      if (cursor) url += "&startTime=" + std::to_string(*cursor);
+      if (end_ms) url += "&endTime=" + std::to_string(*end_ms);
+      const J batch = J::parse(curl_get(url));
+      if (!batch.is_array()) throw std::runtime_error("Resposta inválida da Binance.");
+      if (batch.empty()) break;
+      for (const auto& raw : batch) {
+        if (!raw.is_array() || raw.size() < 12) throw std::runtime_error("Kline inválida recebida da Binance.");
+        BinanceCandle candle{raw[0].get<std::int64_t>(), raw[6].get<std::int64_t>(), raw[8].get<std::int64_t>(),
+            raw[1].get<std::string>(), raw[2].get<std::string>(), raw[3].get<std::string>(),
+            raw[4].get<std::string>(), raw[5].get<std::string>(), raw[7].get<std::string>(),
+            raw[9].get<std::string>(), raw[10].get<std::string>()};
+        unique[candle.open_time] = std::move(candle);
+      }
+      seen += batch.size();
+      if (limit && start.empty() && static_cast<std::int64_t>(seen) >= *limit) break;
+      if (batch.size() < 1000) break;
+      cursor = batch.back()[0].get<std::int64_t>() + step;
+      if (end_ms && *cursor > *end_ms) break;
+      std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    }
+    std::vector<BinanceCandle> candles;
+    for (auto& [time, candle] : unique) {
+      (void)time;
+      candles.push_back(std::move(candle));
+    }
+    if (limit && static_cast<std::int64_t>(candles.size()) > *limit) {
+      if (*limit < 0) throw std::runtime_error("limit must be non-negative");
+      candles.erase(candles.begin(), candles.end() - *limit);
+    }
+    if (candles.empty()) throw std::runtime_error("Nenhum candle retornado para " + symbol + " " + interval + ".");
+
+    const std::string sym = [&] { auto v=symbol; std::transform(v.begin(),v.end(),v.begin(),[](unsigned char c){return static_cast<char>(std::tolower(c));}); return v; }();
+    const std::string ival = [&] { auto v=interval; std::transform(v.begin(),v.end(),v.begin(),[](unsigned char c){return static_cast<char>(std::tolower(c));}); return v; }();
+    const std::string dataset_name = "binance-" + sym + "-" + ival;
+    const std::string resource_name = sym + "-" + ival;
+    const std::string columns[] = {"symbol","interval","open_time","open","high","low","close","volume","close_time","quote_volume","trades","taker_buy_base","taker_buy_quote"};
+    std::string csv;
+    for (std::size_t i=0;i<std::size(columns);++i) { if(i)csv+=','; csv+=columns[i]; }
+    csv+='\n';
+    for (const auto& c : candles) {
+      const std::string fields[] = {symbol,interval,timestamp_text(c.open_time),canonical_number(c.open),canonical_number(c.high),
+          canonical_number(c.low),canonical_number(c.close),canonical_number(c.volume),timestamp_text(c.close_time),
+          canonical_number(c.quote_volume),std::to_string(c.trades),canonical_number(c.taker_buy_base),canonical_number(c.taker_buy_quote)};
+      for (std::size_t i=0;i<std::size(fields);++i) { if(i)csv+=','; csv+=csv_escape(fields[i]); }
+      csv+='\n';
+    }
+    const auto root = ckan_root();
+    const auto directory = root / "binance" / dataset_name;
+    std::filesystem::create_directories(directory);
+    const auto data_path = directory / (resource_name + ".csv");
+    { std::ofstream output(data_path, std::ios::binary); if(!output)throw std::runtime_error("cannot write CKAN resource"); output.write(csv.data(), static_cast<std::streamsize>(csv.size())); }
+    const std::string now = utc_now();
+    const std::string coverage_start = date_text(candles.front().open_time);
+    const std::string coverage_end = date_text(candles.back().open_time);
+    J fields = J::array();
+    const std::map<std::string,std::string> docs = {
+      {"symbol","Par negociado (ex.: BTCUSDT)."},{"interval","Intervalo do candle (ex.: 1d)."},
+      {"open_time","Início do candle (UTC)."},{"open","Preço de abertura."},{"high","Máxima do período."},
+      {"low","Mínima do período."},{"close","Preço de fechamento."},{"volume","Volume na moeda base."},
+      {"close_time","Fim do candle (UTC)."},{"quote_volume","Volume na moeda de cotação."},
+      {"trades","Número de negócios no período."},{"taker_buy_base","Volume comprador (base)."},
+      {"taker_buy_quote","Volume comprador (cotação)."}};
+    for (const auto& column : columns) {
+      std::string type = column == "open_time" || column == "close_time" ? "datetime" : column == "trades" ? "integer" :
+          (column == "open" || column == "high" || column == "low" || column == "close" || column == "volume" ||
+           column == "quote_volume" || column == "taker_buy_base" || column == "taker_buy_quote") ? "number" : "string";
+      fields.push_back({{"name",column},{"type",type},{"description",docs.at(column)}});
+    }
+    const auto hash = "sha256:" + sha256(csv);
+    J resource = {{"name",resource_name},{"path",resource_name+".csv"},{"format","csv"},{"mediatype","text/csv"},
+        {"encoding","utf-8"},{"description","OHLCV "+symbol+" "+interval+" (1 linha por candle)."},
+        {"created",now},{"last_modified",now},{"bytes",csv.size()},{"hash",hash},{"rowcount",candles.size()},
+        {"schema",{{"fields",fields},{"primaryKey",J::array({"open_time"})}}}};
+    const std::string title = "Binance " + symbol + " " + interval + " OHLCV";
+    J datapackage = {{"name",dataset_name},{"title",title},
+        {"description","Candles históricos OHLCV de "+symbol+" no intervalo "+interval+
+            ", coletados da Binance Spot API. Cobertura: "+coverage_start+" a "+coverage_end+"."},
+        {"owner_org","binance"},{"version","1.0.0"},{"keywords",J::array({"crypto","ohlcv","binance",sym,interval})},
+        {"created",now},{"last_modified",now},{"licenses",J::array({{{"name","binance-terms"},{"title","Binance API Terms of Use"},{"path","https://www.binance.com/en/terms"}}})},
+        {"sources",J::array({{{"title","Binance Spot API · klines"},{"path","https://api.binance.com/api/v3/klines"}}})},
+        {"extras",{{"symbol",symbol},{"interval",interval},{"coverage_start",coverage_start},{"coverage_end",coverage_end},{"frequency",interval}}},
+        {"resources",J::array({resource})}};
+    { std::ofstream output(directory/"datapackage.json",std::ios::binary); if(!output)throw std::runtime_error("cannot write datapackage.json"); output<<datapackage.dump(2); }
+
+    J catalog = {{"updated",nullptr},{"datasets",J::array()}};
+    const auto catalog_path = root/"catalog.json";
+    if (std::filesystem::exists(catalog_path)) catalog = read_json(catalog_path);
+    J catalog_entries = J::array();
+    for (const auto& item : catalog.value("datasets",J::array()))
+      if (item.value("id","") != "binance/"+dataset_name) catalog_entries.push_back(item);
+    catalog_entries.push_back({{"id","binance/"+dataset_name},{"name",dataset_name},{"title",title},
+        {"owner_org","binance"},{"version","1.0.0"},{"keywords",datapackage["keywords"]},
+        {"path","binance/"+dataset_name},{"resources",J::array({resource_name})},{"last_modified",now}});
+    std::sort(catalog_entries.begin(),catalog_entries.end(),[](const J& a,const J& b){return a.value("id","")<b.value("id","");});
+    catalog["updated"] = now;
+    catalog["datasets"] = std::move(catalog_entries);
+    { std::ofstream output(catalog_path,std::ios::binary); if(!output)throw std::runtime_error("cannot write catalog.json"); output<<catalog.dump(2); }
+    return {200,J{{"ok",true},{"dataset_id","binance/binance-"+sym+"-"+ival},
+        {"rows",candles.size()},{"coverage_start",coverage_start},{"coverage_end",coverage_end},
+        {"datapackage",std::filesystem::absolute(directory/"datapackage.json").lexically_normal().string()}}.dump()};
+  } catch (const std::exception& ex) {
+    return error(502, std::string("Falha na ingestão: ") + ex.what());
+  }
+}
+
 EvaluationResponse error(int status, const std::string& detail) {
   return {status, J{{"detail", detail}}.dump()};
 }
@@ -298,11 +641,12 @@ bool is_data_catalog_path(std::string_view path) {
 
 EvaluationResponse data_catalog_route(const std::string& method,
                                       std::string_view path,
-                                      std::string_view query) {
+                                      std::string_view query,
+                                      const std::string& body) {
   if (!path.empty() && path.back() == '/') path.remove_suffix(1);
   if (method == "GET" && path == "/api/data/catalog") return catalog_response();
   if (path == "/api/data/ingest/binance")
-    return method == "POST" ? error(501, "Binance ingestion is not ported yet")
+    return method == "POST" ? ingest_binance(body)
                              : error(405, "Method Not Allowed");
   const auto parts = split_path(path);
   if (method == "GET" && parts.size() == 5 && parts[0] == "api" && parts[1] == "data" && parts[2] == "dataset")
