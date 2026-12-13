@@ -56,7 +56,8 @@ std::map<std::string,double> portfolio_metrics(const std::vector<double>&r){
  return {{"sharpe",vol>0?ann/vol:0},{"sortino",dvol>0?ann/dvol:0},{"calmar",mdd!=0?ann/std::abs(mdd):0},{"ann_return",ann},{"total_return",capital-1},{"hit_ratio",hits/n},{"ann_vol",vol},{"max_drawdown",mdd},{"mdd_vol",vol>0?std::abs(mdd)/vol:0},{"var",value},{"cvar",count?tail/count:value},{"worst",sorted.front()}};
 }
 PortfolioOptimizationResult optimize_portfolio(const std::vector<std::vector<double>>&r,const std::string&metric,const std::string&direction,const std::string&algorithm,std::uint64_t seed,std::size_t iterations){
- if(r.empty()||r.front().empty())throw std::invalid_argument("returns matrix cannot be empty");const auto n=r.front().size();
+ if(r.empty()||r.front().empty())throw std::invalid_argument("returns matrix cannot be empty");
+ const auto n=r.front().size();
  for(const auto&row:r){if(row.size()!=n)throw std::invalid_argument("returns matrix must be rectangular");for(double x:row)if(!std::isfinite(x)||x<=-1)throw std::invalid_argument("invalid return");}
  if(std::find(metric_ids.begin(),metric_ids.end(),metric)==metric_ids.end())throw std::invalid_argument("unknown metric");
  if(direction!="higher"&&direction!="lower")throw std::invalid_argument("invalid direction");

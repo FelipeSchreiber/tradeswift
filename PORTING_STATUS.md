@@ -17,8 +17,8 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 | `src/local_vol.py` | Local-vol components present | Local-vol components present | Dupire decomposition, paths, MC price, deterministic fixtures |
 | `src/strategy_object.py` | Evaluation contract partially represented | Evaluation contract partially represented | Strict schema, dates, finite simple returns, extra-field rejection |
 | `src/strategy_eval.py` | Evaluation and metrics port in part | Evaluation and metrics port in part | Metric-by-metric parity, histograms, drawdown episodes, seeded simulation |
-| `src/portfolio_opt.py` | Simplex/softmax and asset catalog only | Asset catalog only | Full metric registry, six optimizers, convergence histories, rankings, API |
-| `src/cvm_funds.py` and `api/routers/hedge_funds.py` | CVM fund strategy endpoints present | Not ported | CSV encoding/cleaning, query validation, return series parity |
+| `src/portfolio_opt.py` | Asset simulation and experimental optimizer core | Asset simulation and experimental optimizer core | Python-parity optimizer behavior, six algorithms, convergence histories, rankings, API |
+| `src/cvm_funds.py` and `api/routers/hedge_funds.py` | CVM endpoints and AUM time series | CVM endpoints | Full hedge-fund routes, CSV edge cases and tied-order differences |
 | `data/collectors/cvm/*` | Not ported | Not ported | CVM ingestion, schemas, retry/cache, data validation |
 | `data/processors/cvm_balancos/*` | Not ported | Not ported | Balance sheet and income statement time series |
 | `data/processors/funds/*` | Not ported | Not ported | AUM, fund classification, master-feeder and category series |
@@ -45,7 +45,9 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 
 ## Current limitations
 
-This ledger is an initial source-tree inventory, not a claim that every file has been fully compared. Test files exist in both target branches, but build/test execution has not been verified by this migration assistant.
+This ledger is an initial source-tree inventory, not a claim that every file has been fully compared. Java Maven package passed 53 tests after integrating the optimizer core. C++ `make test` passed after integrating its optimizer and CVM endpoints.
+
+The optimizer cores are not wired to HTTP or verified as Python-equivalent. Their random number generation and analytic methods differ from Python. SVI/SABR calibration is not implemented: attempted bounded solvers did not reproduce SciPy reliably. CVM fund ordering is deterministic but differs from pandas for ties; a limit cutting a tie can select different funds.
 
 
 ## Portfolio optimization slice (implemented, not yet wired to HTTP)
@@ -53,4 +55,4 @@ This ledger is an initial source-tree inventory, not a claim that every file has
 - Added `cpp/portfolio_optimizer.hpp/.cpp` with 12 Python-compatible metric identifiers, long-only simplex projection, equal-weight baseline, seeded Dirichlet Monte Carlo search, and covariance-based minimum-variance / maximum-Sharpe candidates.
 - Added `tests/portfolio_optimizer_test.cpp` and wired it into `make test`.
 - SLSQP and differential evolution are intentionally not advertised as implemented; these require dedicated solver implementations and parity tests.
-- Build/test execution has not been performed in this environment.
+- `make test` passed including the optimizer test after defining its build target.
