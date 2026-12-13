@@ -49,6 +49,10 @@ assert_response() {
 }
 
 assert_response GET /api/health 200 '{"status":"ok"}'
+assert_response GET /api/portfolio/health 200 '{"status":"stub"}'
+assert_response GET /api/research/health 200 '{"status":"stub"}'
+assert_response GET /api/intelligence/health 200 '{"status":"stub"}'
+assert_response GET /api/execution/health 200 '{"status":"stub"}'
 assert_response GET "/api/health?probe=1" 200 '{"status":"ok"}'
 assert_response GET /api/defaults 200 \
   '{"market":{"spot":5.4,"rd":0.105,"rf":0.05,"seed":42,"noise_bps":15.0},"tenors":["1W","2W","1M","2M","3M","6M","9M","1Y"]}'

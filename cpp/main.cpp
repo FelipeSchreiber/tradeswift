@@ -35,6 +35,7 @@ using Clock = std::chrono::steady_clock;
 using Header = std::pair<std::string, std::string>;
 
 constexpr std::string_view kHealth = R"({"status":"ok"})";
+constexpr std::string_view kStubHealth = R"({"status":"stub"})";
 constexpr std::string_view kDefaults =
     R"({"market":{"spot":5.4,"rd":0.105,"rf":0.05,"seed":42,"noise_bps":15.0},"tenors":["1W","2W","1M","2M","3M","6M","9M","1Y"]})";
 constexpr std::string_view kStrategySchema =
@@ -475,6 +476,8 @@ Response route_request(const Request& request, unsigned short port) {
 
   Response response;
   if (path == "/api/health/" || path == "/api/defaults/" ||
+      path == "/api/portfolio/health/" || path == "/api/research/health/" ||
+      path == "/api/intelligence/health/" || path == "/api/execution/health/" ||
       path == "/api/evaluation/evaluate/" || path == "/api/surface/" ||
       path == "/api/interpolation/" || path == "/api/localvol/surface/" ||
       path == "/api/localvol/price/" ||
@@ -500,6 +503,10 @@ Response route_request(const Request& request, unsigned short port) {
                                   std::string(query)}}};
   } else if (request.method == "GET" && path == "/api/health") {
     response = json_response(200, "OK", kHealth);
+  } else if (request.method == "GET" &&
+             (path == "/api/portfolio/health" || path == "/api/research/health" ||
+              path == "/api/intelligence/health" || path == "/api/execution/health")) {
+    response = json_response(200, "OK", kStubHealth);
   } else if (request.method == "GET" && path == "/api/defaults") {
     response = json_response(200, "OK", kDefaults);
   } else if (request.method == "GET" && path == "/api/evaluation/schema") {
@@ -563,6 +570,8 @@ Response route_request(const Request& request, unsigned short port) {
     response = json_response(405, "Method Not Allowed", kMethodNotAllowed);
     response.headers.emplace_back("Allow", "POST");
   } else if (path == "/api/health" || path == "/api/defaults" ||
+             path == "/api/portfolio/health" || path == "/api/research/health" ||
+             path == "/api/intelligence/health" || path == "/api/execution/health" ||
              path == "/api/evaluation/schema" || path == "/api/evaluation/strategies" ||
              path == "/api/evaluation/cvm-funds" || path == "/api/evaluation/cvm-fund" ||
              path == "/api/hedge-funds/aum-time-series" ||

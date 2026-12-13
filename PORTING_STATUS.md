@@ -29,7 +29,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 | `strategies/forecasting_returns/*` | Not ported | Not ported | Model pipeline, feature engineering and reproducible evaluation |
 | `lib/strategy_and_portfolio_obj.py` | Not ported | Not ported | Strategy/portfolio domain model contracts |
 | `api/routers/options.py` | Surface, interpolation, local-vol surface and price routes present | Surface, interpolation, local-vol surface and price routes present | Full request/response and seeded numerical parity; malformed input parity |
-| `api/routers/data_catalog.py`, `research.py`, `portfolio.py`, `execution.py`, `intelligence.py` | Partial / not ported | Partial / not ported | Endpoint-by-endpoint request/response and error parity |
+| `api/routers/data_catalog.py`, `research.py`, `portfolio.py`, `execution.py`, `intelligence.py` | Data catalog partial; four domain health stubs ported | Data catalog partial; four domain health stubs ported | Data catalog routes and domain services beyond stubs |
 | `execution/*`, `research/*`, `evaluation/*` | Not fully implemented | Not fully implemented | Domain services, interfaces and integration tests |
 | `frontend/*` | Not ported as a Java UI | Not ported as a C++ UI | Preserve existing React UI or document replacement boundary |
 
