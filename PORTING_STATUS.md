@@ -27,7 +27,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 | `etl/*` | Not ported | Not ported | ETL stages, schemas, idempotency and error handling |
 | `strategies/indicators/*` | Nine technical-indicator cores, carry ratio, rolling mode, EWMA correlation/covariance ported | Nine technical-indicator cores, carry ratio, rolling mode, EWMA correlation/covariance ported | Determinant and zero-mean Mahalanobis numeric cores added; CSV/plot wrappers and broad missing-data parity remain |
 | `strategies/forecasting_returns/*` | Not ported | Not ported | Model pipeline, feature engineering and reproducible evaluation |
-| `lib/strategy_and_portfolio_obj.py` | Not ported | Not ported | Strategy/portfolio domain model contracts |
+| `lib/strategy_and_portfolio_obj.py` | Signal-return calculation, Strategy/Portfolio models and JSON persistence | Signal-return calculation, Strategy/Portfolio models and JSON persistence | Legacy Python pickle conversion and full pandas missing/non-finite parity |
 | `api/routers/options.py` | Surface, interpolation, local-vol surface and price routes present | Surface, interpolation, local-vol surface and price routes present | Full request/response and seeded numerical parity; malformed input parity |
 | `api/routers/data_catalog.py`, `research.py`, `portfolio.py`, `execution.py`, `intelligence.py` | Catalog/dataset/CSV-JSON-NDJSON preview and Binance ingest routes; four domain health stubs | Catalog/dataset/CSV-JSON-NDJSON preview and Binance ingest routes; four domain health stubs | Parquet preview, verified Python CSV/hash parity, and domain services beyond health stubs |
 | `execution/*`, `research/*`, `evaluation/*` | Not fully implemented | Not fully implemented | Domain services, interfaces and integration tests |
@@ -78,6 +78,11 @@ CSV/JSON/NDJSON resources, and fetch and ingest Binance OHLCV through the
 public Spot API. Parquet preview and exact pandas CSV/hash parity remain
 unverified. Catalog roots default to `data_lake/ckan` and can be overridden
 with `TRADESWIFT_CKAN_DIR` or the `tradeswift.ckan.dir` system property.
+
+The strategy and portfolio domain objects now have native Java models,
+signal-to-return calculations, cumulative-return calculations, and JSON
+persistence shared in shape with C++. Python pickle files still need a
+conversion path; pickle bytes are not a portable Java/C++ interchange format.
 
 ## Portfolio optimization slice (experimental; parity incomplete)
 
