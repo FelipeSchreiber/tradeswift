@@ -26,7 +26,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 | `data/collectors/market/*`, `data/collectors/macro/*` | Not ported | Not ported | Market/macro ingestion interfaces and fixtures |
 | `etl/*` | Not ported | Not ported | ETL stages, schemas, idempotency and error handling |
 | `backtest_engine/backtest_engine.py` | Not ported | Not ported | Signal lag, PnL, costs, equity and drawdown parity |
-| `strategies/indicators/*` | Not ported | Not ported | Indicator formulas and warm-up/NaN semantics |
+| `strategies/indicators/*` | EWMA volatility core ported | EWMA volatility core ported | Remaining indicator formulas, signal generation, CSV/plot wrappers, and warm-up/NaN parity |
 | `strategies/forecasting_returns/*` | Not ported | Not ported | Model pipeline, feature engineering and reproducible evaluation |
 | `lib/strategy_and_portfolio_obj.py` | Not ported | Not ported | Strategy/portfolio domain model contracts |
 | `api/routers/data_catalog.py`, `research.py`, `portfolio.py`, `execution.py`, `intelligence.py` | Partial / not ported | Partial / not ported | Endpoint-by-endpoint request/response and error parity |
