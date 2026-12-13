@@ -43,6 +43,40 @@ class Pipe {
     return descriptor;
   }
 
+  std::filesystem::path ingest_csv(const std::vector<std::string>& columns,
+                                   const std::vector<std::vector<Json>>& rows,
+                                   Dataset& dataset, Resource& resource) const {
+    if (resource.format != "csv") throw std::invalid_argument("ingest_csv requires a csv resource format");
+    if (resource.encoding != "utf-8" && resource.encoding != "utf8")
+      throw std::invalid_argument("C++ CKAN CSV serialization currently requires UTF-8 encoding");
+    std::string bytes;
+    auto escape = [](const std::string& cell) {
+      if (cell.find_first_of(",\"\r\n") == std::string::npos) return cell;
+      std::string escaped = "\"";
+      for (char ch : cell) { escaped.push_back(ch); if (ch == '"') escaped.push_back('"'); }
+      escaped.push_back('"');
+      return escaped;
+    };
+    auto cell_text = [](const Json& value) {
+      if (value.is_null()) return std::string{};
+      if (value.is_string()) return value.get<std::string>();
+      if (value.is_boolean()) return value.get<bool>() ? std::string("True") : std::string("False");
+      return value.dump();
+    };
+    auto write_row = [&](const std::vector<std::string>& row) {
+      for (std::size_t i = 0; i < row.size(); ++i) { if (i) bytes.push_back(','); bytes += escape(row[i]); }
+      bytes.push_back('\n');
+    };
+    write_row(columns);
+    for (const auto& row : rows) {
+      if (row.size() != columns.size()) throw std::invalid_argument("CSV row width does not match columns");
+      std::vector<std::string> cells; cells.reserve(row.size());
+      for (const auto& value : row) cells.push_back(cell_text(value));
+      write_row(cells);
+    }
+    return ingest(bytes, rows.size(), dataset, resource);
+  }
+
   Json load_datapackage(const std::string& owner, const std::string& name) const {
     return read_json(dataset_dir(owner, name) / "datapackage.json", "datapackage.json não encontrado: ");
   }

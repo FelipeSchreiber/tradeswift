@@ -1,7 +1,9 @@
 #include "../cpp/ckan_pipe.hpp"
 #include <cassert>
 #include <filesystem>
+#include <fstream>
 #include <iostream>
+#include <iterator>
 
 int main() {
   using namespace tradeswift::ckan;
@@ -21,6 +23,17 @@ int main() {
   pipe.ingest(csv, 1, dataset, resource);
   assert(pipe.load_datapackage("acme", "prices")["resources"].size() == 1);
   assert(pipe.load_catalog()["datasets"].size() == 1);
+
+  Dataset typed_dataset("Typed Prices", "Typed Prices", "Acme");
+  Resource typed_resource; typed_resource.name = "typed-bars"; typed_resource.path = "typed-bars.csv";
+  const std::vector<std::string> columns = {"name", "value", "flag", "missing"};
+  const std::vector<std::vector<Json>> rows = {
+      {"alpha", 1.0, true, nullptr}, {"item,2", 1.25, false, nullptr}, {"say \"hi\"", 2.0, true, nullptr}};
+  pipe.ingest_csv(columns, rows, typed_dataset, typed_resource);
+  std::ifstream fixture("tests/fixtures/ckan-csv/reference.csv", std::ios::binary);
+  const std::string expected((std::istreambuf_iterator<char>(fixture)), {});
+  assert(pipe.read_resource("acme", "typed-prices", "typed-bars") == expected);
+  assert(pipe.load_datapackage("acme", "typed-prices")["resources"][0]["rowcount"] == 3);
   std::filesystem::remove_all(root);
   std::cout << "CKAN pipe persistence and upsert tests passed\n";
 }

@@ -1,0 +1,4 @@
+name,value,flag,missing
+alpha,1.0,True,
+"item,2",1.25,False,
+"say ""hi""",2.0,True,
