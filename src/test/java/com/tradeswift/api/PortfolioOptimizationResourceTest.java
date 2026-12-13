@@ -75,6 +75,16 @@ class PortfolioOptimizationResourceTest {
     }
 
     @Test
+    void simulatedAnalyticalWeightsMatchPythonCovarianceFixture() {
+        var response = given().contentType("application/json")
+                .body("{\"metric\":\"sharpe\",\"algorithms\":[\"min_variance\",\"max_sharpe\"],\"seed\":7,\"n_assets\":2,\"n\":60}")
+                .post("/api/portfolio-opt/optimize");
+        assertEquals(200, response.statusCode());
+        assertEquals(0.5423845880853169, response.jsonPath().getDouble("results[0].weights[0]"), 2e-6);
+        assertEquals(0.3431956358295728, response.jsonPath().getDouble("results[1].weights[0]"), 2e-6);
+    }
+
+    @Test
     void routesExperimentalOptimizer() {
         var path = "/api/experimental/portfolio-opt/optimize";
         var redirect = given().redirects().follow(false).queryParam("x", "1")

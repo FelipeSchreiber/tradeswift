@@ -76,6 +76,16 @@ joins, per-asset index formatting, and date ordering.
 
 The optimizer cores are not verified as Python-equivalent. Java exposes `/api/portfolio-opt/optimize` with all six comparison algorithms and keeps the matrix endpoint at `/api/experimental/portfolio-opt/optimize`. Its SLSQP and differential-evolution routines are approximations; RNG streams, DE initialization, stopping/convergence histories, and numerical results can differ from SciPy. SVI/SABR slice fits now use bounded damped least squares; SVI fit parameters can differ from SciPy's trust-region reflective solver even when fitted-vol RMSE is comparable. Slice grouping and the options API remain unported. CVM fund ordering is deterministic but differs from pandas for ties; a limit cutting a tie can select different funds.
 
+Python-generated covariance fixtures revealed that the analytical portfolio
+candidates must normalize the inverse-covariance solution before projecting
+onto the long-only simplex. Java and C++ now follow that order; deterministic
+two-asset tests verify minimum-variance and maximum-Sharpe weights. The small
+fixture matches within 2e-6, while NumPy pseudoinverse/singularity behavior and
+the larger SciPy optimizer routines remain different.
+The public simulated API is also checked against the Python seed-7, 2-asset,
+60-observation fixture (minimum-variance weight 0.5423845881 and maximum-Sharpe
+weight 0.3431956358, each within 2e-6).
+
 The fund risk-budget allocation objective is now available in Java and C++ with
 long-only simplex constraints and a projected-gradient solve. It covers the
 `calculate_risk_budget_weights` numerical core, but its weights are not expected

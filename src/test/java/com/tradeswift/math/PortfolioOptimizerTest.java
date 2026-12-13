@@ -27,6 +27,13 @@ class PortfolioOptimizerTest {
         assertTrue(java.util.Arrays.stream(a.weights()).allMatch(x -> x >= 0));
         assertEquals(1, java.util.Arrays.stream(a.weights()).sum(), 1e-12);
     }
+    @Test void analyticalCandidatesNormalizeCovarianceSolutionsBeforeSimplexProjection() {
+        double[][] returns = {{.01,.03},{-.02,.01},{.04,-.01},{0,.02},{-.01,.04},{.02,0}};
+        var minVariance = PortfolioOptimizer.optimize(returns, "sharpe", "higher", "min_variance", 7, 50);
+        assertArrayEquals(new double[]{.4563591022443891,.543640897755611}, minVariance.weights(), 2e-6);
+        var maxSharpe = PortfolioOptimizer.optimize(returns, "sharpe", "higher", "max_sharpe", 7, 50);
+        assertArrayEquals(new double[]{.41648106904231624,.5835189309576838}, maxSharpe.weights(), 2e-6);
+    }
     @Test void exposesCompletePythonEvaluationMetricBlock() {
         var m = PortfolioOptimizer.metrics(new double[]{.1, -.1, .2, -.2});
         assertEquals(4.0, m.get("n"));

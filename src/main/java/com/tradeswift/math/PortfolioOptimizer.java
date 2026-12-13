@@ -31,7 +31,14 @@ public final class PortfolioOptimizer {
         } else if (algorithm.equals("random_search")) {
             for (int k = 0; k < iterations; k++) tracker.evaluate(dirichletOne(random, assets));
         } else if (algorithm.equals("min_variance") || algorithm.equals("max_sharpe")) {
-            tracker.evaluate(projectSimplex(analyticalWeights(returns, algorithm)));
+            double[] weights = analyticalWeights(returns, algorithm);
+            double sum = Arrays.stream(weights).sum();
+            if (Math.abs(sum) > 1e-12) {
+                for (int i = 0; i < weights.length; i++) weights[i] /= sum;
+            } else {
+                Arrays.fill(weights, 1.0 / weights.length);
+            }
+            tracker.evaluate(projectSimplex(weights));
         } else if (algorithm.equals("slsqp")) {
             int maxIterations = 200;
             for (int restart = 0; restart < 6; restart++) localSearch(tracker::evaluate, dirichletOne(random, assets), maxIterations);
