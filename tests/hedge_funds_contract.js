@@ -25,6 +25,12 @@ async function request(base, suffix = '', options = {}) {
   return {status: response.status, headers: response.headers,
     body: response.headers.get('content-type')?.includes('json') ? JSON.parse(text) : text};
 }
+async function route(path, options = {}) {
+  const response = await fetch(target + path, {redirect:'manual', ...options});
+  const text=await response.text();
+  return {status:response.status,headers:response.headers,
+    body:response.headers.get('content-type')?.includes('json')?JSON.parse(text):text};
+}
 
 async function main() {
   let ready = false;
@@ -58,13 +64,33 @@ async function main() {
   assert.equal((await request(target)).status, 500);
   fs.writeFileSync(csv, 'DT_COMPTC,VL_PATRIM_LIQ\n2024-01-02,not-a-number\n');
   assert.equal((await request(target)).status, 500);
-  console.log('Hedge-fund AUM loading, reference comparison, errors and routing passed');
+
+  const base='/api/hedge-funds';
+  assert.deepEqual((await route(base+'/fund-table')).body,{title:'Fund Table',data:[]});
+  for(const [path,title] of [['top-quant-funds','Top Quant Funds'],['selected-quant-funds','Selected Quant Funds'],['all-quant-funds','All Quant Funds'],['industry-funds','Industry Funds']])
+    assert.deepEqual((await route(`${base}/${path}`)).body,{title,series:{}});
+
+  fs.writeFileSync(path.join(funds,'cdi_quant_feeder_funds.csv'),
+    'CNPJ_FUNDO,DT_COMPTC,VL_PATRIM_LIQ,nome_fundo_42000\nA,2024-01-01,1000000000,Fund A\nA,2024-01-02,2000000000,Fund A\nB,2024-01-02,1000000000,Fund B\nC,2024-01-02,-1,Fund C\n');
+  assert.deepEqual((await route(base+'/fund-table')).body,{title:'Active Quant Funds',data:[
+    {cnpj:'A',name:'Fund A',aum_mm:2000,pct_total:66.67},
+    {cnpj:'B',name:'Fund B',aum_mm:1000,pct_total:33.33}
+  ]});
+  fs.writeFileSync(path.join(funds,'top_funds_quant.csv'),
+    'fund_name,DT_COMPTC,same_base_VL_QUOTA\nAlpha,2024-01-02,1.1\nAlpha,2024-01-01,1.0\n');
+  fs.writeFileSync(path.join(funds,'cdi_data.csv'),
+    'data_90200,indice_di_90200\n2024-01-02,1.2\n2024-01-01,1.0\n');
+  assert.deepEqual((await route(base+'/top-quant-funds')).body,{title:'Top Quant Funds Performance',series:{
+    Alpha:{dates:['2024-01-01','2024-01-02'],values:[1.0,1.1]},
+    CDI:{dates:['2024-01-01','2024-01-02'],values:[1.0,1.2]}
+  }});
+  console.log('Hedge-fund table and performance routes, AUM loading, errors and routing passed');
 }
 
 main().catch(error => { console.error(error); process.exitCode = 1; })
   .finally(() => {
     child.kill('SIGTERM');
-    if (fs.existsSync(csv)) fs.unlinkSync(csv);
+    if (fs.existsSync(funds)) for (const file of fs.readdirSync(funds)) fs.unlinkSync(path.join(funds,file));
     fs.rmdirSync(funds);
     fs.rmdirSync(processors);
     fs.rmdirSync(data);

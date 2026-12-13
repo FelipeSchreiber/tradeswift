@@ -486,6 +486,9 @@ Response route_request(const Request& request, unsigned short port) {
       path == "/api/evaluation/cvm-funds/" ||
       path == "/api/evaluation/cvm-fund/" ||
       path == "/api/hedge-funds/aum-time-series/" ||
+      path == "/api/hedge-funds/fund-table/" || path == "/api/hedge-funds/top-quant-funds/" ||
+      path == "/api/hedge-funds/selected-quant-funds/" || path == "/api/hedge-funds/all-quant-funds/" ||
+      path == "/api/hedge-funds/industry-funds/" ||
       path == "/api/portfolio-opt/catalog/" || path == "/api/portfolio-opt/assets/" ||
       path == "/api/experimental/portfolio-opt/optimize/") {
     const auto host = request.header("host");
@@ -518,6 +521,15 @@ Response route_request(const Request& request, unsigned short port) {
     response = {result.status, result.status == 200 ? "OK" :
         result.status == 422 ? "Unprocessable Entity" : "Internal Server Error",
         result.body, result.status == 500 ? "text/plain; charset=utf-8" : "application/json", {}};
+  } else if (request.method == "GET" && path == "/api/hedge-funds/fund-table") {
+    const auto result=tradeswift::hedge_fund_table_response();
+    response={result.status,result.status==200?"OK":"Internal Server Error",result.body,"application/json",{}};
+  } else if (request.method == "GET" &&
+      (path == "/api/hedge-funds/top-quant-funds" || path == "/api/hedge-funds/selected-quant-funds" ||
+       path == "/api/hedge-funds/all-quant-funds" || path == "/api/hedge-funds/industry-funds")) {
+    const std::string name(path.substr(path.find_last_of('/')+1));
+    const auto result=tradeswift::hedge_fund_performance_response(name);
+    response={result.status,result.status==200?"OK":"Internal Server Error",result.body,"application/json",{}};
   } else if (request.method == "GET" && path == "/api/hedge-funds/aum-time-series") {
     const auto result = tradeswift::hedge_fund_aum_response();
     response = {result.status, result.status == 200 ? "OK" : "Internal Server Error",
@@ -575,6 +587,9 @@ Response route_request(const Request& request, unsigned short port) {
              path == "/api/evaluation/schema" || path == "/api/evaluation/strategies" ||
              path == "/api/evaluation/cvm-funds" || path == "/api/evaluation/cvm-fund" ||
              path == "/api/hedge-funds/aum-time-series" ||
+             path == "/api/hedge-funds/fund-table" || path == "/api/hedge-funds/top-quant-funds" ||
+             path == "/api/hedge-funds/selected-quant-funds" || path == "/api/hedge-funds/all-quant-funds" ||
+             path == "/api/hedge-funds/industry-funds" ||
              path == "/api/portfolio-opt/catalog" || path == "/api/portfolio-opt/assets") {
     response = json_response(405, "Method Not Allowed", kMethodNotAllowed);
     response.headers.emplace_back("Allow", "GET");
