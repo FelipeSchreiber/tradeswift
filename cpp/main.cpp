@@ -28,6 +28,7 @@
 #include "ibov_composition.hpp"
 #include "ibov_analytics.hpp"
 #include "other_data.hpp"
+#include "binance_options.hpp"
 #include "hedge_funds.hpp"
 #include "surface_api.hpp"
 #include "options_api.hpp"
@@ -490,6 +491,7 @@ Response route_request(const Request& request, unsigned short port) {
       path == "/api/greeks/" ||
       path == "/api/simulate/" ||
       path == "/api/price/" ||
+      path == "/api/binance/options/chain/" || path == "/api/binance/status/" ||
       path == "/api/localvol/price/" ||
       path == "/api/observed-vol/" || path == "/api/evaluation/schema/" ||
       path == "/api/evaluation/strategies/" ||
@@ -615,6 +617,10 @@ Response route_request(const Request& request, unsigned short port) {
   } else if (request.method == "POST" && path == "/api/price") {
     const auto result=tradeswift::price_response(request.body);
     response={result.status,result.status==200?"OK":"Unprocessable Entity",result.body,"application/json",{}};
+  } else if (request.method == "GET" && path == "/api/binance/status") {
+    const auto result=tradeswift::binance_status_response();response={result.status,"OK",result.body,"application/json",{}};
+  } else if (request.method == "GET" && path == "/api/binance/options/chain") {
+    const auto result=tradeswift::binance_options_chain_response(query);response={result.status,result.status==200?"OK":"Bad Gateway",result.body,"application/json",{}};
   } else if (request.method == "POST" && path == "/api/localvol/price") {
     const auto result=tradeswift::local_vol_price_response(request.body);
     response={result.status,result.status==200?"OK":"Unprocessable Entity",result.body,"application/json",{}};
@@ -647,6 +653,7 @@ Response route_request(const Request& request, unsigned short port) {
              path == "/api/valuation-credito/companies" || path == "/api/valuation-credito/balance-sheet" ||
              path == "/api/setores/industria-fundos/aum-por-categoria" || path == "/api/ibov/composition" || path == "/api/ibov/analytics" ||
              path == "/api/other-data/cvm-balancos/status" || path == "/api/other-data/cvm-balancos/plan" ||
+             path == "/api/binance/status" || path == "/api/binance/options/chain" ||
              path == "/api/portfolio-opt/catalog" || path == "/api/portfolio-opt/assets") {
     response = json_response(405, "Method Not Allowed", kMethodNotAllowed);
     response.headers.emplace_back("Allow", "GET");
