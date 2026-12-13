@@ -1,5 +1,8 @@
 #pragma once
+#include <cstddef>
+#include <cstdint>
 #include <map>
+#include <utility>
 #include <string>
 #include <vector>
 
