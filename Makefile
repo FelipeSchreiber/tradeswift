@@ -17,6 +17,7 @@ TECH_INDICATORS_TEST := $(BUILD_DIR)/technical-indicators-test
 STRATEGY_PORTFOLIO_TEST := $(BUILD_DIR)/strategy-portfolio-test
 DAILY_RETURNS_TEST := $(BUILD_DIR)/daily-returns-test
 FINANCIAL_UTILS_TEST := $(BUILD_DIR)/cvm-financial-utils-test
+FUND_BACKFILL_TEST := $(BUILD_DIR)/fund-type-backfill-test
 MATH_SOURCES := cpp/black_scholes.cpp cpp/volatility_models.cpp cpp/local_vol_surface.cpp cpp/log_spot_simulation.cpp cpp/numpy_random.cpp cpp/market_surface.cpp cpp/smile_interpolation.cpp cpp/backtest_engine.cpp cpp/ewma_volatility.cpp
 MATH_HEADERS := cpp/black_scholes.hpp cpp/volatility_models.hpp cpp/local_vol_surface.hpp cpp/log_spot_simulation.hpp cpp/numpy_random.hpp cpp/market_surface.hpp cpp/smile_interpolation.hpp cpp/backtest_engine.hpp cpp/ewma_volatility.hpp
 
@@ -88,7 +89,11 @@ $(FINANCIAL_UTILS_TEST): tests/cvm_financial_utils_test.cpp cpp/cvm_financial_ut
 	mkdir -p $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) tests/cvm_financial_utils_test.cpp cpp/cvm_financial_utils.cpp -o $@
 
-test: $(PORTFOLIO_OPT_TEST) $(BACKTEST_TEST) $(EWMA_TEST) $(TECH_INDICATORS_TEST) $(STRATEGY_PORTFOLIO_TEST) $(DAILY_RETURNS_TEST) $(FINANCIAL_UTILS_TEST) $(SERVER) $(PRICING_TEST) $(VOLATILITY_TEST) $(LOCAL_VOL_TEST) $(SIMULATION_TEST) $(RANDOM_TEST) $(MARKET_TEST) $(INTERPOLATION_TEST) $(STRATEGY_TEST)
+$(FUND_BACKFILL_TEST): tests/tp_fundo_backfill_test.cpp cpp/tp_fundo_backfill.cpp cpp/tp_fundo_backfill.hpp
+	mkdir -p $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) tests/tp_fundo_backfill_test.cpp cpp/tp_fundo_backfill.cpp -o $@
+
+test: $(PORTFOLIO_OPT_TEST) $(BACKTEST_TEST) $(EWMA_TEST) $(TECH_INDICATORS_TEST) $(STRATEGY_PORTFOLIO_TEST) $(DAILY_RETURNS_TEST) $(FINANCIAL_UTILS_TEST) $(FUND_BACKFILL_TEST) $(SERVER) $(PRICING_TEST) $(VOLATILITY_TEST) $(LOCAL_VOL_TEST) $(SIMULATION_TEST) $(RANDOM_TEST) $(MARKET_TEST) $(INTERPOLATION_TEST) $(STRATEGY_TEST)
 	bash tests/http_contract.sh "$(abspath $(SERVER))"
 	$(PRICING_TEST)
 	$(VOLATILITY_TEST)
@@ -105,6 +110,7 @@ test: $(PORTFOLIO_OPT_TEST) $(BACKTEST_TEST) $(EWMA_TEST) $(TECH_INDICATORS_TEST
 	$(STRATEGY_PORTFOLIO_TEST)
 	$(DAILY_RETURNS_TEST)
 	$(FINANCIAL_UTILS_TEST)
+	$(FUND_BACKFILL_TEST)
 	node tests/evaluation_contract.js "$(abspath $(SERVER))"
 	node tests/surface_contract.js "$(abspath $(SERVER))"
 	node tests/strategies_contract.js "$(abspath $(SERVER))"
