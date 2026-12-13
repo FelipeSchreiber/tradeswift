@@ -121,7 +121,44 @@ class Pipe {
     }
     // Python's CKANPipe calls DataFrame.to_json(orient="records") for both
     // labels, so the historical ndjson branch also writes one JSON array.
-    return ingest(records.dump(), rows.size(), dataset, resource);
+    const std::string compact = records.dump();
+    std::string ascii_json; ascii_json.reserve(compact.size());
+    bool in_string = false;
+    constexpr char hex[] = "0123456789abcdef";
+    for (std::size_t i = 0; i < compact.size();) {
+      const unsigned char ch = static_cast<unsigned char>(compact[i]);
+      if (!in_string) {
+        ascii_json.push_back(static_cast<char>(ch));
+        if (ch == '"') in_string = true;
+        ++i; continue;
+      }
+      if (ch == '"') { ascii_json.push_back('"'); in_string = false; ++i; continue; }
+      if (ch == '\\') { ascii_json.push_back(compact[i++]); if (i < compact.size()) ascii_json.push_back(compact[i++]); continue; }
+      if (ch < 0x80) { ascii_json.push_back(static_cast<char>(ch)); ++i; continue; }
+      std::uint32_t codepoint = 0; std::size_t length = 0;
+      if ((ch & 0xe0) == 0xc0) { codepoint = ch & 0x1f; length = 2; }
+      else if ((ch & 0xf0) == 0xe0) { codepoint = ch & 0x0f; length = 3; }
+      else if ((ch & 0xf8) == 0xf0) { codepoint = ch & 0x07; length = 4; }
+      else throw std::invalid_argument("invalid UTF-8 in CKAN JSON row");
+      if (i + length > compact.size()) throw std::invalid_argument("truncated UTF-8 in CKAN JSON row");
+      for (std::size_t j = 1; j < length; ++j) {
+        const auto continuation = static_cast<unsigned char>(compact[i + j]);
+        if ((continuation & 0xc0) != 0x80) throw std::invalid_argument("invalid UTF-8 in CKAN JSON row");
+        codepoint = (codepoint << 6) | (continuation & 0x3f);
+      }
+      auto escape_unit = [&](std::uint16_t unit) {
+        ascii_json += "\\u";
+        for (int shift : {12, 8, 4, 0}) ascii_json.push_back(hex[(unit >> shift) & 0xf]);
+      };
+      if (codepoint <= 0xffff) escape_unit(static_cast<std::uint16_t>(codepoint));
+      else {
+        codepoint -= 0x10000;
+        escape_unit(static_cast<std::uint16_t>(0xd800 + (codepoint >> 10)));
+        escape_unit(static_cast<std::uint16_t>(0xdc00 + (codepoint & 0x3ff)));
+      }
+      i += length;
+    }
+    return ingest(ascii_json, rows.size(), dataset, resource);
   }
 
   Json load_datapackage(const std::string& owner, const std::string& name) const {

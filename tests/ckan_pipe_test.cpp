@@ -53,6 +53,11 @@ int main() {
   std::ifstream latin1_fixture("tests/fixtures/ckan-csv/latin1-reference.csv", std::ios::binary);
   const std::string expected_latin1((std::istreambuf_iterator<char>(latin1_fixture)), {});
   assert(pipe.read_resource("acme", "typed-prices", "latin1") == expected_latin1);
+  Resource unicode_json; unicode_json.name = "unicode-json"; unicode_json.path = "unicode.json"; unicode_json.format = "json";
+  pipe.ingest_records({"name", "value"}, {{"ação", 1.0}, {"São Paulo", 2.0}}, typed_dataset, unicode_json);
+  std::ifstream unicode_fixture("tests/fixtures/ckan-csv/unicode-reference.json", std::ios::binary);
+  const std::string expected_unicode((std::istreambuf_iterator<char>(unicode_fixture)), {});
+  assert(pipe.read_resource("acme", "typed-prices", "unicode-json") == expected_unicode);
   std::filesystem::remove_all(root);
   std::cout << "CKAN pipe persistence and upsert tests passed\n";
 }
