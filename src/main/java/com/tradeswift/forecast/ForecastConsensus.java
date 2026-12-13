@@ -18,23 +18,35 @@ public final class ForecastConsensus {
     private ForecastConsensus() {}
 
     public record Prediction(String date, Double predicted) {}
+    public record NumericRow(String date, List<Double> values) {}
     public record Consensus(String date, int count, double sum, Integer signal) {}
 
     public static List<Consensus> combine(List<Prediction> di, List<Prediction> ibov, List<Prediction> usdbrl) {
-        Map<String, Double[]> byDate = new TreeMap<>();
-        List<List<Prediction>> assets = List.of(di, ibov, usdbrl);
-        for (int asset = 0; asset < assets.size(); asset++) {
-            for (Prediction prediction : assets.get(asset)) {
-                Double[] values = byDate.computeIfAbsent(prediction.date(), ignored -> new Double[3]);
-                if (values[asset] != null) throw new IllegalArgumentException("Duplicate forecast date: " + prediction.date());
-                values[asset] = prediction.predicted();
+        return combineNumeric(List.of(toNumeric(di), toNumeric(ibov), toNumeric(usdbrl)));
+    }
+
+    private static List<NumericRow> toNumeric(List<Prediction> predictions) {
+        return predictions.stream().map(row -> new NumericRow(row.date(), java.util.Collections.singletonList(row.predicted()))).toList();
+    }
+
+    public static List<Consensus> combineNumeric(List<List<NumericRow>> assets) {
+        Map<String, double[]> byDate = new TreeMap<>();
+        for (List<NumericRow> asset : assets) {
+            Map<String, Boolean> seen = new java.util.HashMap<>();
+            for (NumericRow row : asset) {
+                if (seen.putIfAbsent(row.date(), true) != null)
+                    throw new IllegalArgumentException("Duplicate forecast date: " + row.date());
+                double[] totals = byDate.computeIfAbsent(row.date(), ignored -> new double[2]);
+                for (Double value : row.values()) if (value != null && !value.isNaN()) {
+                    totals[0] += 1;
+                    totals[1] += value;
+                }
             }
         }
         List<Consensus> result = new ArrayList<>();
         for (var entry : byDate.entrySet()) {
-            int count = 0;
-            double sum = 0;
-            for (Double value : entry.getValue()) if (value != null && !value.isNaN()) { count++; sum += value; }
+            int count = (int) entry.getValue()[0];
+            double sum = entry.getValue()[1];
             Integer signal = count == 3 ? (sum == 3.0 ? 1 : -1) : null;
             result.add(new Consensus(entry.getKey(), count, sum, signal));
         }
@@ -42,7 +54,7 @@ public final class ForecastConsensus {
     }
 
     public static List<Consensus> run(Path di, Path ibov, Path usdbrl, Path output) throws IOException {
-        var rows = combine(read(di), read(ibov), read(usdbrl));
+        var rows = combineNumeric(List.of(readNumeric(di), readNumeric(ibov), readNumeric(usdbrl)));
         if (output.getParent() != null) Files.createDirectories(output.getParent());
         try (var writer = Files.newBufferedWriter(output, StandardCharsets.UTF_8);
              CSVPrinter printer = new CSVPrinter(writer, CSVFormat.DEFAULT)) {
@@ -53,16 +65,33 @@ public final class ForecastConsensus {
         return rows;
     }
 
-    private static List<Prediction> read(Path input) throws IOException {
-        List<Prediction> rows = new ArrayList<>();
+    private static List<NumericRow> readNumeric(Path input) throws IOException {
+        List<NumericRow> rows = new ArrayList<>();
         try (CSVParser parser = CSVParser.parse(input, StandardCharsets.UTF_8, INPUT)) {
             Map<String, Integer> header = parser.getHeaderMap();
-            Integer date = header.get("date"), predicted = header.get("predicted");
-            if (date == null || predicted == null) throw new IllegalArgumentException("Forecast CSV must contain date and predicted columns: " + input);
-            for (var row : parser) {
-                String raw = row.get(predicted).strip();
-                Double value = raw.isEmpty() || raw.equalsIgnoreCase("nan") || raw.equalsIgnoreCase("na") ? null : parse(raw, input);
-                rows.add(new Prediction(row.get(date), value));
+            Integer date = header.get("date");
+            if (date == null) throw new IllegalArgumentException("Forecast CSV must contain a date column: " + input);
+            List<org.apache.commons.csv.CSVRecord> records = parser.getRecords();
+            List<Integer> numericColumns = new ArrayList<>();
+            for (var column : header.entrySet()) {
+                if (column.getKey().equals("date")) continue;
+                boolean numeric = true;
+                for (var record : records) {
+                    String raw = record.get(column.getValue()).strip();
+                    if (!raw.isEmpty() && !raw.equalsIgnoreCase("nan") && !raw.equalsIgnoreCase("na")) {
+                        try { Double.parseDouble(raw); } catch (NumberFormatException error) { numeric = false; break; }
+                    }
+                }
+                if (numeric) numericColumns.add(column.getValue());
+            }
+            for (var row : records) {
+                List<Double> values = new ArrayList<>();
+                for (int column : numericColumns) {
+                    String raw = row.get(column).strip();
+                    values.add(raw.isEmpty() || raw.equalsIgnoreCase("nan") || raw.equalsIgnoreCase("na")
+                            ? null : parse(raw, input));
+                }
+                rows.add(new NumericRow(row.get(date), values));
             }
         }
         return rows;
