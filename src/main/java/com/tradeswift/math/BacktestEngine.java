@@ -19,7 +19,7 @@ public final class BacktestEngine {
 
     public record BacktestPoint(LocalDate date, double close, double position,
                                 double marketReturn, double strategyReturn,
-                                double cumulativeReturn) {}
+                                double cumulativeReturn, Double signal) {}
 
     /**
      * Applies the prior row's signal to each close-to-close price return, after
@@ -47,7 +47,7 @@ public final class BacktestEngine {
                 if (!Double.isNaN(strategyReturn)) {
                     equity *= 1.0 + strategyReturn;
                     result.add(new BacktestPoint(price.date(), price.close(), position,
-                            marketReturn, strategyReturn, equity));
+                            marketReturn, strategyReturn, equity, signal));
                 }
             }
             previousClose = effectiveClose;
@@ -68,7 +68,7 @@ public final class BacktestEngine {
                 if (!Double.isNaN(strategyReturn)) {
                     equity *= 1 + strategyReturn;
                     result.add(new BacktestPoint(row.date(), row.close(), previousSignal,
-                            marketReturn, strategyReturn, equity));
+                            marketReturn, strategyReturn, equity, row.signal()));
                 }
             }
             previousClose = close; previousSignal = row.signal();

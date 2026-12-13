@@ -18,7 +18,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 | `src/strategy_object.py` | Reusable model, builder, aliased JSON/table serialization and schema; simulated producer and evaluator use the model | Reusable model, builder, aliased JSON/table serialization and schema; simulated producer and evaluator use the model | Remaining direct-parser coercion/error details and cross-language edge fixtures |
 | `src/strategy_eval.py` | HTTP evaluation plus reusable metric, date-range, period-grouping and drawdown-episode helpers | HTTP evaluation plus reusable metric, date-range, period-grouping and drawdown-episode helpers | Numeric edge parity, broader pandas period/date parsing, and complete seeded simulation parity |
 | `src/portfolio_opt.py` | Asset simulation, six optimizer IDs, experimental optimizer core, risk-budget weights | Asset simulation, six optimizer IDs, experimental optimizer core, risk-budget weights | SciPy SLSQP and DE initialization/RNG/convergence parity, exact comparison fixtures, full error/history parity, API limits |
-| `backtest_engine/backtest_engine.py` | Backtest core, CSV ingestion and duplicate-index joins | Backtest core, CSV ingestion and duplicate-index joins | Plotly chart/shading output and full malformed-input/date parity |
+| `backtest_engine/backtest_engine.py` | Backtest core, CSV ingestion/duplicate-index joins, and Plotly-compatible figure JSON with signal-position shading | Backtest core, CSV ingestion/duplicate-index joins, and Plotly-compatible figure JSON with signal-position shading | Full malformed-input/date parity and renderer/version default-template parity |
 | `src/cvm_funds.py` and `api/routers/hedge_funds.py` | CVM routes, AUM, fund table and four performance routes | CVM routes, AUM, fund table and four performance routes | CSV/date edge cases, pandas ordering and rounding parity |
 | `data/collectors/cvm/*` | CDA, class history, consolidated registry, annual FCA, open-fund archive/aggregation, and daily-informe workflows | CDA, class history, consolidated registry, annual FCA, open-fund archive/aggregation, and daily-informe workflows | Remaining CVM collectors, retry/cache, schemas, validation, integration; open-fund gather retains the Python 2020–2025 filename window |
 | `data/processors/cvm_balancos/*` | Shared utilities, balance-sheet and DRE/DVA YTD/LTM builders, Latin-1 CSV ingestion and CSV outputs ported | Shared utilities, balance-sheet and DRE/DVA YTD/LTM builders, Latin-1 CSV ingestion and CSV outputs ported | Python CLI summaries and exact pandas CSV formatting parity remain |
@@ -46,7 +46,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 
 ## Current limitations
 
-This ledger is an initial source-tree inventory, not a claim that every file has been fully compared. Latest Java 21 `mvn -q test` passed all 158 tests, including reusable strategy and evaluation metric helpers, the paginated Binance collector, and pandas `adjust=False` EWMA variance-covariance fixtures. Latest C++ `make test` passed with strategy/evaluation helper tests, the complete API contract scripts, paginated Binance, EWMA, and daily-informe fixtures.
+This ledger is an initial source-tree inventory, not a claim that every file has been fully compared. Latest Java 21 `mvn -q test` passed all 159 tests, including Python-figure backtest parity, reusable strategy/evaluation metric helpers, the paginated Binance collector, and pandas `adjust=False` EWMA variance-covariance fixtures. Latest C++ `make test` passed with Python-figure backtest parity, strategy/evaluation helper tests, the complete API contract scripts, paginated Binance, EWMA, and daily-informe fixtures.
 
 Java and C++ Black-Scholes pricing now accept arbitrary-rank array inputs for
 the four array-capable `gk_price` arguments, including NumPy-style trailing-axis
@@ -56,8 +56,10 @@ implied-vol fixtures remain acceptance work.
 Java and C++ implement the backtest's close-to-close return core with a
 one-row signal lag, left-joined signal dates, forward-filled missing closes,
 and compounded strategy equity. Their CSV adapters load prices and signals,
-preserve duplicate-date join expansion, and can write result CSVs. The Plotly
-chart and shading wrapper and full malformed-input/date parity remain open.
+preserve duplicate-date join expansion, and can write result CSVs. Their
+Plotly-compatible figure JSON includes both traces, subplot axes, annotations,
+and long/short shading with the source transition and trailing-run opacity.
+Full malformed-input/date and renderer/version default-template parity remain open.
 
 Java and C++ implement the volatility calculation and CSV file workflow from
 `calculate_ewma_volatility` / `process_price_data`, using pandas adjusted EWMA
