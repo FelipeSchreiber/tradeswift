@@ -116,7 +116,10 @@ class Pipe {
     for (const auto& row : rows) {
       if (row.size() != columns.size()) throw std::invalid_argument("JSON row width does not match columns");
       Json record = Json::object();
-      for (std::size_t i = 0; i < columns.size(); ++i) record[columns[i]] = row[i];
+      for (std::size_t i = 0; i < columns.size(); ++i) {
+        if (row[i].is_number_float()) record[columns[i]] = std::nearbyint(row[i].get<double>() * 1e10) / 1e10;
+        else record[columns[i]] = row[i];
+      }
       records.push_back(std::move(record));
     }
     // Python's CKANPipe calls DataFrame.to_json(orient="records") for both

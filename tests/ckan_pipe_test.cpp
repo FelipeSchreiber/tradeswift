@@ -58,6 +58,11 @@ int main() {
   std::ifstream unicode_fixture("tests/fixtures/ckan-csv/unicode-reference.json", std::ios::binary);
   const std::string expected_unicode((std::istreambuf_iterator<char>(unicode_fixture)), {});
   assert(pipe.read_resource("acme", "typed-prices", "unicode-json") == expected_unicode);
+  Resource precision_json; precision_json.name = "precision-json"; precision_json.path = "precision.json"; precision_json.format = "json";
+  pipe.ingest_records({"value"}, {{1.123456789012}, {1.23456789125}, {1.2345e-11}}, typed_dataset, precision_json);
+  std::ifstream precision_fixture("tests/fixtures/ckan-csv/precision-reference.json", std::ios::binary);
+  const std::string expected_precision((std::istreambuf_iterator<char>(precision_fixture)), {});
+  assert(pipe.read_resource("acme", "typed-prices", "precision-json") == expected_precision);
   std::filesystem::remove_all(root);
   std::cout << "CKAN pipe persistence and upsert tests passed\n";
 }

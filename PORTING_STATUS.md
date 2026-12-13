@@ -286,4 +286,6 @@ CKAN resource readback now returns typed JSON records for CSV, JSON, and NDJSON 
 
 C++ CKAN CSV serialization now supports Latin-1 aliases as well as UTF-8, converting UTF-8 row strings to the requested bytes and rejecting characters outside the Latin-1 repertoire. Java and C++ both match a pandas Latin-1 fixture with accented values. Other Python codec aliases remain unsupported in C++.
 
-JSON record serialization now follows pandas ASCII escaping for accented text. Java and C++ match a pandas-generated Unicode JSON fixture; additional non-BMP and precision cases remain.
+JSON record serialization now follows pandas ASCII escaping for accented text. Java and C++ match a pandas-generated Unicode JSON fixture; additional non-BMP and rounding-boundary cases remain.
+
+JSON record numeric serialization now rounds floating-point values to the pandas default of ten decimal places. Java and C++ match fixtures covering normal precision, a rounding tie, and a value that rounds to zero. Typed date values and edge-case floating-point parity remain open.
