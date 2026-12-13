@@ -48,6 +48,11 @@ int main() {
   Resource ndjson_resource; ndjson_resource.name = "typed-ndjson"; ndjson_resource.path = "typed.ndjson"; ndjson_resource.format = "ndjson";
   pipe.ingest_records(columns, rows, typed_dataset, ndjson_resource);
   assert(pipe.read_resource("acme", "typed-prices", "typed-ndjson") == expected_json);
+  Resource latin1_resource; latin1_resource.name = "latin1"; latin1_resource.path = "latin1.csv"; latin1_resource.encoding = "ISO-8859-1";
+  pipe.ingest_csv({"name", "value"}, {{"ação", 1}, {"São Paulo", 2}}, typed_dataset, latin1_resource);
+  std::ifstream latin1_fixture("tests/fixtures/ckan-csv/latin1-reference.csv", std::ios::binary);
+  const std::string expected_latin1((std::istreambuf_iterator<char>(latin1_fixture)), {});
+  assert(pipe.read_resource("acme", "typed-prices", "latin1") == expected_latin1);
   std::filesystem::remove_all(root);
   std::cout << "CKAN pipe persistence and upsert tests passed\n";
 }

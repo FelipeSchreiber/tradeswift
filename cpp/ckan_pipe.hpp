@@ -7,7 +7,9 @@
 #include <algorithm>
 #include <charconv>
 #include <cmath>
+#include <cctype>
 #include <cstdlib>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -50,8 +52,11 @@ class Pipe {
                                    const std::vector<std::vector<Json>>& rows,
                                    Dataset& dataset, Resource& resource) const {
     if (resource.format != "csv") throw std::invalid_argument("ingest_csv requires a csv resource format");
-    if (resource.encoding != "utf-8" && resource.encoding != "utf8")
-      throw std::invalid_argument("C++ CKAN CSV serialization currently requires UTF-8 encoding");
+    std::string encoding = resource.encoding;
+    std::transform(encoding.begin(), encoding.end(), encoding.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    const bool latin1 = encoding == "latin-1" || encoding == "latin1" || encoding == "iso-8859-1" || encoding == "iso8859-1";
+    if (encoding != "utf-8" && encoding != "utf8" && !latin1)
+      throw std::invalid_argument("unsupported C++ CKAN CSV encoding: " + resource.encoding);
     std::string bytes;
     auto escape = [](const std::string& cell) {
       if (cell.find_first_of(",\"\r\n") == std::string::npos) return cell;
@@ -76,6 +81,27 @@ class Pipe {
       std::vector<std::string> cells; cells.reserve(row.size());
       for (const auto& value : row) cells.push_back(cell_text(value));
       write_row(cells);
+    }
+    if (latin1) {
+      std::string encoded; encoded.reserve(bytes.size());
+      for (std::size_t i = 0; i < bytes.size();) {
+        const auto lead = static_cast<unsigned char>(bytes[i]);
+        if (lead < 0x80) { encoded.push_back(static_cast<char>(lead)); ++i; continue; }
+        std::uint32_t codepoint = 0; std::size_t length = 0;
+        if ((lead & 0xe0) == 0xc0) { codepoint = lead & 0x1f; length = 2; }
+        else if ((lead & 0xf0) == 0xe0) { codepoint = lead & 0x0f; length = 3; }
+        else if ((lead & 0xf8) == 0xf0) { codepoint = lead & 0x07; length = 4; }
+        else throw std::invalid_argument("invalid UTF-8 input for Latin-1 CKAN encoding");
+        if (i + length > bytes.size()) throw std::invalid_argument("truncated UTF-8 input for Latin-1 CKAN encoding");
+        for (std::size_t j = 1; j < length; ++j) {
+          const auto continuation = static_cast<unsigned char>(bytes[i + j]);
+          if ((continuation & 0xc0) != 0x80) throw std::invalid_argument("invalid UTF-8 input for Latin-1 CKAN encoding");
+          codepoint = (codepoint << 6) | (continuation & 0x3f);
+        }
+        if (codepoint > 0xff) throw std::invalid_argument("CSV text cannot be represented in Latin-1");
+        encoded.push_back(static_cast<char>(codepoint)); i += length;
+      }
+      bytes = std::move(encoded);
     }
     return ingest(bytes, rows.size(), dataset, resource);
   }

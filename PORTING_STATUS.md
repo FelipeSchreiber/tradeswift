@@ -283,3 +283,5 @@ The carry-ratio file workflow inner-joins CDI `data` to volatility `date`, prese
 The EWMA correlation file workflow now date-joins the two close-price CSVs, preserves duplicate-date Cartesian expansion, computes the source log-return covariance divided by adjusted EWMA volatilities, and writes `date,Correlation`. Java and C++ match a pandas fixture with duplicate dates. Correlation chart rendering and malformed-input parity remain open.
 
 CKAN resource readback now returns typed JSON records for CSV, JSON, and NDJSON labels. Scalar CSV columns infer integer, numeric, boolean, or string values with nulls; the JSON-family formats parse the records array emitted by the source pipe. This matches the shared scalar pandas fixture; broader pandas dtype inference and Parquet remain open.
+
+C++ CKAN CSV serialization now supports Latin-1 aliases as well as UTF-8, converting UTF-8 row strings to the requested bytes and rejecting characters outside the Latin-1 repertoire. Java and C++ both match a pandas Latin-1 fixture with accented values. Other Python codec aliases remain unsupported in C++.
