@@ -36,6 +36,11 @@ public class OptionsAnalyticsResource {
         public String tenor = "3M";
         public double beta = .5;
     }
+    public static class DecomposeInput {
+        public MarketInput market = new MarketInput();
+        public String method = "svi";
+        public double k = 0, T = .5;
+    }
     public static class PriceInput {
         public MarketInput market = new MarketInput();
         public String option = "call";
@@ -97,6 +102,24 @@ public class OptionsAnalyticsResource {
             local.add(localRow); implied.add(impliedRow);
         }
         return Map.of("ks", toList(ks), "Ts", toList(ts), "local", local, "implied", implied);
+    }
+
+    @POST @Path("/localvol/decompose")
+    public Map<String,Object> localVolDecompose(DecomposeInput input) {
+        if (input == null || input.market == null) throw new IllegalArgumentException("market is required");
+        String method = List.of("svi", "sabr", "poly", "linear").contains(input.method) ? input.method : "svi";
+        var lv = buildLocalVol(input.market);
+        double min = MarketSurface.tenors().getFirst().time(), max = MarketSurface.tenors().getLast().time();
+        double time = Math.max(min, Math.min(max, input.T));
+        var d = lv.decompose(input.k, time);
+        Map<String,Object> result = new LinkedHashMap<>();
+        result.put("method", method); result.put("T_min", min); result.put("T_max", max);
+        result.put("k", d.k()); result.put("T", d.time()); result.put("w", d.w()); result.put("implied_vol", d.impliedVol());
+        result.put("dwdk", d.dwdk()); result.put("d2wdk2", d.d2wdk2()); result.put("dwdT", d.dwdT());
+        result.put("term_skew", d.termSkew()); result.put("term_quartic", d.termQuartic());
+        result.put("term_curv", d.termCurvature()); result.put("denom", d.denominator());
+        result.put("v_loc", d.localVariance()); result.put("sigma_lv", d.localVol());
+        return result;
     }
 
     @POST @Path("/localvol/price")
