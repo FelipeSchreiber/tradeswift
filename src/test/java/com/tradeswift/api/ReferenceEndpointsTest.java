@@ -27,6 +27,15 @@ class ReferenceEndpointsTest {
     }
 
     @Test
+    void mountedDomainRoutersExposeTheirStubHealth() throws Exception {
+        for (String route : List.of("portfolio", "research", "intelligence", "execution")) {
+            assertResponse("/api/" + route + "/health", """
+                    {"status":"stub"}
+                    """);
+        }
+    }
+
+    @Test
     void defaultsMatchOriginalMarketAndOrderedTenors() throws Exception {
         assertResponse("/api/defaults", """
                 {"market":{"spot":5.4,"rd":0.105,"rf":0.05,"seed":42,"noise_bps":15.0},

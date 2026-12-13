@@ -38,6 +38,17 @@ public class ReferenceResource {
         return Map.of("status", "ok");
     }
 
+    @GET @Path("/portfolio/health")
+    public Response portfolioHealth() { return stubResponse(); }
+    @GET @Path("/research/health")
+    public Response researchHealth() { return stubResponse(); }
+    @GET @Path("/intelligence/health")
+    public Response intelligenceHealth() { return stubResponse(); }
+    @GET @Path("/execution/health")
+    public Response executionHealth() { return stubResponse(); }
+    private static Map<String,String> stubHealth() { return Map.of("status","stub"); }
+    private static Response stubResponse() { return Response.ok(stubHealth()).type(MediaType.APPLICATION_JSON_TYPE).build(); }
+
     @GET
     @Path("/defaults")
     public Defaults defaults() {
