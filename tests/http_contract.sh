@@ -56,8 +56,20 @@ assert_response GET /api/execution/health 200 '{"status":"stub"}'
 assert_response GET "/api/health?probe=1" 200 '{"status":"ok"}'
 assert_response GET /api/defaults 200 \
   '{"market":{"spot":5.4,"rd":0.105,"rf":0.05,"seed":42,"noise_bps":15.0},"tenors":["1W","2W","1M","2M","3M","6M","9M","1Y"]}'
-assert_response GET /api/price 404 '{"detail":"Not Found"}'
+assert_response GET /api/price 405 '{"detail":"Method Not Allowed"}'
 assert_response POST /api/health 405 '{"detail":"Method Not Allowed"}'
+
+price_response="$(curl --silent --show-error --write-out $'\n%{http_code}' \
+  --header 'Content-Type: application/json' \
+  --data '{"n_paths":2}' "$base_url/api/price")"
+price_status="${price_response##*$'\n'}"
+price_body="${price_response%$'\n'*}"
+if [[ "$price_status" != "200" ]] || [[ "$price_body" != *'"style":"european"'* ]]; then
+  echo "POST /api/price did not match the legacy Python route contract" >&2
+  echo "status: $price_status" >&2
+  echo "body: $price_body" >&2
+  exit 1
+fi
 
 assert_curl_response() {
   local expected_status="$1"
@@ -240,4 +252,4 @@ for pending_fd in "${pending_fds[@]}"; do
 done
 exec {overload_fd}>&-
 
-echo "HTTP contract and hardening tests passed (27 assertions)"
+echo "HTTP contract and hardening tests passed (28 assertions)"

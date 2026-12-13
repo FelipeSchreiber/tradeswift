@@ -131,13 +131,13 @@ persistence shared in shape with Java. `lib/strategy_pickle_to_json.py` converts
 trusted legacy Strategy pickles to that JSON schema; its Python unit test passes.
 The Java and C++ runtimes do not load pickle bytes.
 
-Latest full acceptance run (2026-12-13): Java `mvn -q test` and C++ `make test`
-both passed after the strategy-allocation port. C++ exercised HTTP hardening,
-all API contracts, allocation, daily-return CSV, forecast consensus and anomaly
-workflows, signal data gatherer, and the CVM collector/processor suite. The Python
-pickle converter test also passed separately. This verifies the current local branches only; live
-Binance access, Python-generated forecast numeric-column parity, and byte-for-byte
-pandas CSV/hash parity remain unverified.
+Latest full acceptance run (2026-12-13): Java 21 `mvn -q test` passed all 144
+tests and C++ `make test` passed after correcting the legacy `/api/price`
+contract. C++ exercised HTTP hardening, API contracts, allocation, daily-return
+CSV, forecast consensus and anomaly workflows, signal data gatherer, and the CVM
+collector/processor suite. The Python pickle converter test also passed
+separately. Live Binance access and byte-for-byte pandas CSV/hash parity remain
+unverified.
 
 
 ## Portfolio optimization slice (experimental)
