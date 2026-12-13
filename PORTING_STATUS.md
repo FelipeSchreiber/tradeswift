@@ -21,7 +21,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 | `backtest_engine/backtest_engine.py` | Backtest return/equity core | Backtest return/equity core | CSV ingestion, duplicate dates, Plotly output, and full input edge-case parity |
 | `src/cvm_funds.py` and `api/routers/hedge_funds.py` | CVM endpoints and AUM time series | CVM endpoints and AUM time series | Full hedge-fund routes, CSV edge cases and tied-order differences |
 | `data/collectors/cvm/*` | Not ported | Not ported | CVM ingestion, schemas, retry/cache, data validation |
-| `data/processors/cvm_balancos/*` | Not ported | Not ported | Balance sheet and income statement time series |
+| `data/processors/cvm_balancos/*` | Shared description, period, scale, refiling and account-classification utilities ported | Shared description, period, scale, refiling and account-classification utilities ported | Balance-sheet and income-statement series builders and CSV ingestion remain |
 | `data/processors/funds/*` | Not ported | Not ported | AUM, fund classification, master-feeder and category series |
 | `data/collectors/market/*`, `data/collectors/macro/*` | Not ported | Not ported | Market/macro ingestion interfaces and fixtures |
 | `etl/*` | Threshold signal, daily close-return, policy-signal split, first-difference and daily OHLC transforms ported | Threshold signal, daily close-return, policy-signal split, first-difference and daily OHLC transforms ported | Remaining file wrappers, ETL stages, schemas, idempotency and error handling |
@@ -79,9 +79,10 @@ signal-to-return calculations, cumulative-return calculations, and JSON
 persistence shared in shape with Java. Python pickle files still need a
 conversion path; pickle bytes are not a portable Java/C++ interchange format.
 
-Latest acceptance run: `make clean test` passed after adding daily-return,
-policy-signal, first-difference and daily OHLC ETL coverage. Live Binance access
-and byte-for-byte pandas CSV/hash parity remain unverified.
+Latest full acceptance run: `make clean test` passed with daily-return,
+policy-signal, first-difference, daily OHLC and CVM normalization coverage. The
+CVM utility target also passed after adding account classification. Live
+Binance access and byte-for-byte pandas CSV/hash parity remain unverified.
 
 
 ## Portfolio optimization slice (experimental)

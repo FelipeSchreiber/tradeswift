@@ -16,6 +16,7 @@ EWMA_TEST := $(BUILD_DIR)/ewma-volatility-test
 TECH_INDICATORS_TEST := $(BUILD_DIR)/technical-indicators-test
 STRATEGY_PORTFOLIO_TEST := $(BUILD_DIR)/strategy-portfolio-test
 DAILY_RETURNS_TEST := $(BUILD_DIR)/daily-returns-test
+FINANCIAL_UTILS_TEST := $(BUILD_DIR)/cvm-financial-utils-test
 MATH_SOURCES := cpp/black_scholes.cpp cpp/volatility_models.cpp cpp/local_vol_surface.cpp cpp/log_spot_simulation.cpp cpp/numpy_random.cpp cpp/market_surface.cpp cpp/smile_interpolation.cpp cpp/backtest_engine.cpp cpp/ewma_volatility.cpp
 MATH_HEADERS := cpp/black_scholes.hpp cpp/volatility_models.hpp cpp/local_vol_surface.hpp cpp/log_spot_simulation.hpp cpp/numpy_random.hpp cpp/market_surface.hpp cpp/smile_interpolation.hpp cpp/backtest_engine.hpp cpp/ewma_volatility.hpp
 
@@ -23,9 +24,9 @@ MATH_HEADERS := cpp/black_scholes.hpp cpp/volatility_models.hpp cpp/local_vol_su
 
 all: $(SERVER)
 
-$(SERVER): cpp/main.cpp cpp/evaluation.cpp cpp/evaluation.hpp cpp/cvm_funds.cpp cpp/cvm_funds.hpp cpp/csv.hpp cpp/hedge_funds.cpp cpp/hedge_funds.hpp cpp/data_catalog.cpp cpp/data_catalog.hpp cpp/strategy_portfolio.cpp cpp/strategy_portfolio.hpp cpp/daily_returns.cpp cpp/daily_returns.hpp cpp/surface_api.cpp cpp/surface_api.hpp cpp/options_api.cpp cpp/options_api.hpp cpp/portfolio_api.cpp cpp/portfolio_api.hpp cpp/portfolio_optimizer.cpp cpp/portfolio_optimizer.hpp cpp/strategy_simulation.cpp cpp/strategy_simulation.hpp $(MATH_SOURCES) $(MATH_HEADERS) third_party/nlohmann/json.hpp
+$(SERVER): cpp/main.cpp cpp/evaluation.cpp cpp/evaluation.hpp cpp/cvm_funds.cpp cpp/cvm_funds.hpp cpp/cvm_financial_utils.cpp cpp/cvm_financial_utils.hpp cpp/csv.hpp cpp/hedge_funds.cpp cpp/hedge_funds.hpp cpp/data_catalog.cpp cpp/data_catalog.hpp cpp/strategy_portfolio.cpp cpp/strategy_portfolio.hpp cpp/daily_returns.cpp cpp/daily_returns.hpp cpp/surface_api.cpp cpp/surface_api.hpp cpp/options_api.cpp cpp/options_api.hpp cpp/portfolio_api.cpp cpp/portfolio_api.hpp cpp/portfolio_optimizer.cpp cpp/portfolio_optimizer.hpp cpp/strategy_simulation.cpp cpp/strategy_simulation.hpp $(MATH_SOURCES) $(MATH_HEADERS) third_party/nlohmann/json.hpp
 	mkdir -p $(BUILD_DIR)
-	$(CXX) $(CXXFLAGS) cpp/main.cpp cpp/evaluation.cpp cpp/cvm_funds.cpp cpp/hedge_funds.cpp cpp/data_catalog.cpp cpp/strategy_portfolio.cpp cpp/daily_returns.cpp cpp/surface_api.cpp cpp/options_api.cpp cpp/portfolio_api.cpp cpp/portfolio_optimizer.cpp cpp/strategy_simulation.cpp $(MATH_SOURCES) -o $@
+	$(CXX) $(CXXFLAGS) cpp/main.cpp cpp/evaluation.cpp cpp/cvm_funds.cpp cpp/cvm_financial_utils.cpp cpp/hedge_funds.cpp cpp/data_catalog.cpp cpp/strategy_portfolio.cpp cpp/daily_returns.cpp cpp/surface_api.cpp cpp/options_api.cpp cpp/portfolio_api.cpp cpp/portfolio_optimizer.cpp cpp/strategy_simulation.cpp $(MATH_SOURCES) -o $@
 
 $(PRICING_TEST): tests/black_scholes_test.cpp tests/fixtures/black-scholes-grid.json cpp/black_scholes.cpp cpp/black_scholes.hpp third_party/nlohmann/json.hpp
 	mkdir -p $(BUILD_DIR)
@@ -83,7 +84,11 @@ $(DAILY_RETURNS_TEST): tests/daily_returns_test.cpp cpp/daily_returns.cpp cpp/da
 	mkdir -p $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) tests/daily_returns_test.cpp cpp/daily_returns.cpp -o $@
 
-test: $(PORTFOLIO_OPT_TEST) $(BACKTEST_TEST) $(EWMA_TEST) $(TECH_INDICATORS_TEST) $(STRATEGY_PORTFOLIO_TEST) $(DAILY_RETURNS_TEST) $(SERVER) $(PRICING_TEST) $(VOLATILITY_TEST) $(LOCAL_VOL_TEST) $(SIMULATION_TEST) $(RANDOM_TEST) $(MARKET_TEST) $(INTERPOLATION_TEST) $(STRATEGY_TEST)
+$(FINANCIAL_UTILS_TEST): tests/cvm_financial_utils_test.cpp cpp/cvm_financial_utils.cpp cpp/cvm_financial_utils.hpp
+	mkdir -p $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) tests/cvm_financial_utils_test.cpp cpp/cvm_financial_utils.cpp -o $@
+
+test: $(PORTFOLIO_OPT_TEST) $(BACKTEST_TEST) $(EWMA_TEST) $(TECH_INDICATORS_TEST) $(STRATEGY_PORTFOLIO_TEST) $(DAILY_RETURNS_TEST) $(FINANCIAL_UTILS_TEST) $(SERVER) $(PRICING_TEST) $(VOLATILITY_TEST) $(LOCAL_VOL_TEST) $(SIMULATION_TEST) $(RANDOM_TEST) $(MARKET_TEST) $(INTERPOLATION_TEST) $(STRATEGY_TEST)
 	bash tests/http_contract.sh "$(abspath $(SERVER))"
 	$(PRICING_TEST)
 	$(VOLATILITY_TEST)
@@ -99,6 +104,7 @@ test: $(PORTFOLIO_OPT_TEST) $(BACKTEST_TEST) $(EWMA_TEST) $(TECH_INDICATORS_TEST
 	$(TECH_INDICATORS_TEST)
 	$(STRATEGY_PORTFOLIO_TEST)
 	$(DAILY_RETURNS_TEST)
+	$(FINANCIAL_UTILS_TEST)
 	node tests/evaluation_contract.js "$(abspath $(SERVER))"
 	node tests/surface_contract.js "$(abspath $(SERVER))"
 	node tests/strategies_contract.js "$(abspath $(SERVER))"
