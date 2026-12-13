@@ -25,6 +25,13 @@ int main() {
   std::ifstream in(root / "out" / "result.csv");
   const std::string written(std::istreambuf_iterator<char>(in), {});
   assert(written == "date,count,sum,signal\n2024-01-01,3,3,1\n");
+  put(root / "di-extra.csv", "date,predicted,auxiliary,label\n2024-01-01,NaN,1,ignored\n");
+  put(root / "ibov-extra.csv", "date,predicted\n2024-01-01,1\n");
+  put(root / "usd-extra.csv", "date,predicted\n2024-01-01,1\n");
+  tradeswift::forecast::run_csv(root / "di-extra.csv", root / "ibov-extra.csv", root / "usd-extra.csv", root / "out" / "extra.csv");
+  std::ifstream extra_in(root / "out" / "extra.csv");
+  const std::string extra_written(std::istreambuf_iterator<char>(extra_in), {});
+  assert(extra_written == "date,count,sum,signal\n2024-01-01,3,3,1\n");
   std::filesystem::remove_all(root);
   std::cout << "Forecast consensus tests passed\n";
 }

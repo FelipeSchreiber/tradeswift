@@ -81,6 +81,8 @@ model-selection workflows remain outside this port.
 The forecast consensus CSV runner includes every numeric forecast column when
 computing per-date non-null counts and sums, matching the source dataframe's
 column selection rather than assuming a single `predicted` field.
+Focused C++ tests now cover extra numeric columns, duplicate-date Cartesian
+joins, per-asset index formatting, and date ordering.
 
 The optimizer cores are not verified as Python-equivalent. Java and C++ now offer all six catalog algorithms in the simulated endpoint. SLSQP is implemented as a finite-difference, BFGS sequential-quadratic search with simplex projection; differential evolution uses seeded deferred generations and SLSQP-style polishing. NumPy/SciPy RNG streams and SciPy's SLSQP/Sobol initialization are not replicated, and numerical fixture parity remains. The matrix-based experimental API remains at `/api/experimental/portfolio-opt/optimize`. Analytic covariance methods can differ from NumPy pseudoinverse behavior. SVI/SABR slice fits now use bounded damped least squares; SVI fit parameters can differ from SciPy's trust-region reflective solver even when fitted-vol RMSE is comparable. The shared options API routes and all five local-vol method selections are present, but seeded response fixtures and edge-case parity remain. CVM fund ordering is deterministic but differs from pandas for ties; a limit cutting a tie can select different funds.
 
