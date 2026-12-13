@@ -33,7 +33,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 | `data/lake.py` | `DataLake` root/category creation, `.parquet` asset paths, clear, and representation | `DataLake` root/category creation, `.parquet` asset paths, clear, and representation | Default root/configuration convention differences; data formats are handled by callers |
 | `data/ckan/schema.py`, `data/ckan/pipe.py`; `data/collectors/market/binance.py`, `binance_ckan.py`; `data/collectors/macro/*` | Frictionless metadata model plus CKAN file materialization, SHA-256/statistics, datapackage/catalog upserts and readback of resource bytes; paginated Binance Spot collection; macro collector package is empty | Same CKAN metadata/persistence functions; paginated Binance Spot collection; macro collector package is empty | Python DataFrame serialization/readback, exact JSON/NDJSON/CSV byte parity, parquet engine; broader Python/C++/Java collector parity; no macro functions currently exist to port |
 | `etl/*` | Threshold signal, daily close-return wrapper/CLI, signal CSV gather/outer join, policy-signal split, first-difference/daily OHLC workflows, daily-informe full/incremental collector with schema normalization/append/truncate, seeded mock OHLCV and legacy RandomState simulated-price generators ported; hedge-fund NAV/EWMA/inverse-volatility core, NAV CSV→index CLI, quant-DI registry/liquidation filter, fund-return/index CSV outputs, and quant AUM streaming/CSV/JSON outputs ported | Threshold signal, daily close-return wrapper/CLI, signal CSV gather/outer join, policy-signal split, first-difference/daily OHLC workflows, daily-informe full/incremental collector with schema normalization/append/truncate, seeded mock OHLCV and legacy RandomState simulated-price generators ported; hedge-fund NAV/EWMA/inverse-volatility core, NAV CSV→index CLI, quant-DI registry/liquidation filter, fund-return/index CSV outputs, and quant AUM streaming/CSV/JSON outputs ported | Remaining file workflows, other AUM workflows, Plotly output, schemas/idempotency/error handling, seeded file fixtures and pandas missing/duplicate-date parity; real source data was unavailable for some ports |
-| `strategies/indicators/*` | Nine technical-indicator cores, trend strength, carry ratio, EWMA volatility file workflow, rolling mode, EWMA correlation/covariance, and three-file rolling determinant CSV workflow ported; hedge-fund index vs CDI raw and 63-row smoothed signal CSV workflow ported | Same numerical cores and determinant CSV workflow ported; hedge-fund index vs CDI raw and 63-row smoothed signal CSV workflow ported | Determinant chart rendering, other CSV/plot wrappers and broad missing-data parity remain |
+| `strategies/indicators/*` | Nine technical-indicator cores, trend strength, carry ratio, EWMA volatility file workflow, rolling mode, EWMA correlation/covariance, rolling determinant merge/CSV, and MACD signal CSV workflow ported; hedge-fund index vs CDI raw and 63-row smoothed signal CSV workflow ported | Same numerical cores and file workflows ported; hedge-fund index vs CDI raw and 63-row smoothed signal CSV workflow ported | Determinant/MACD chart and PDF rendering, other CSV/plot wrappers and broad missing-data parity remain |
 | `strategies/forecasting_returns/*` | Three-asset forecast consensus and forecast-vs-return anomaly CSV workflows ported | Three-asset forecast consensus and forecast-vs-return anomaly CSV workflows ported | XGBoost/model-selection workflows, ROC and Plotly output, date parsing and reproducible evaluation |
 | `lib/strategy_and_portfolio_obj.py` | Signal-return calculation, Strategy/Portfolio models and JSON persistence; legacy pickle-to-JSON converter | Signal-return calculation, Strategy/Portfolio models and JSON persistence; legacy pickle-to-JSON converter | Full pandas missing/non-finite parity; converter only accepts trusted pickles and a schema-matched Strategy object |
 | `src/binance_data.py` | Public EAPI status and option-chain proxy | Public EAPI status and option-chain proxy | Exchange cache TTL, response/error details and live EAPI contract fixtures |
@@ -238,12 +238,17 @@ pipe accepts already serialized bytes; Python DataFrame encoding/decoding,
 exact CSV/JSON/NDJSON byte parity, and parquet support remain open. The
 standalone DataLake path manager is ported and tested.
 
-After the schema, DataLake, CKAN persistence, and rolling determinant additions,
-the complete C++ `make test` suite passed, including Python-generated fixtures
-and all API contract scripts.
+After the schema, DataLake, CKAN persistence, rolling determinant, and MACD CSV
+workflow additions, the complete C++ `make test` suite passed, including
+Python-generated fixtures and all API contract scripts.
 
 The deprecated rolling correlation-determinant script now has Java and C++
 file adapters. They inner-join all three `date,Correlation` CSVs with pandas'
 duplicate-key Cartesian expansion, apply the initial missing window, write the
 renamed correlation columns and determinant, and match a pandas-generated
 fixture. Plotly rendering for this workflow remains open.
+
+The MACD CSV runner also writes the source EMA/MACD columns and the
+one-observation-lagged crossover signal from the Python process workflow. Java
+and C++ match a pandas-generated 15-row fixture with custom spans; source PDF
+chart generation is still unported.
