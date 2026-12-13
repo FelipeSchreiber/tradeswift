@@ -23,6 +23,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 | `data/collectors/cvm/*` | CDA, class history, consolidated registry, annual FCA, open-fund archive/aggregation, and daily-informe workflows | CDA, class history, consolidated registry, annual FCA, open-fund archive/aggregation, and daily-informe workflows | Remaining CVM collectors, retry/cache, schemas, validation, integration; open-fund gather retains the Python 2020–2025 filename window |
 | `data/processors/cvm_balancos/*` | Shared utilities, balance-sheet and DRE/DVA YTD/LTM builders, Latin-1 CSV ingestion and CSV outputs ported | Shared utilities, balance-sheet and DRE/DVA YTD/LTM builders, Latin-1 CSV ingestion and CSV outputs ported | Python CLI summaries and exact pandas CSV formatting parity remain |
 | `data/processors/funds/*` | TP_FUNDO correction, monthly categories, AUM indices, same-base performance, CDI excess returns, rolling AUM changes, information ratio, and risk-budget allocation ported | TP_FUNDO correction, monthly categories, AUM indices, same-base performance, CDI excess returns, rolling AUM changes, information ratio, and risk-budget allocation ported | CDA/file ingestion, plotting, and remaining workflows |
+| `data/lake.py` | `DataLake` root/category creation, `.parquet` asset paths, clear, and representation | `DataLake` root/category creation, `.parquet` asset paths, clear, and representation | Default root/configuration convention differences; data formats are handled by callers |
 | `data/ckan/schema.py`, `data/collectors/market/*`, `data/collectors/macro/*` | Frictionless `Field`/`Resource`/`Dataset` metadata model, slug/type helpers, Binance Spot collector and route ingestion; Python macro package contains no collector implementation | Frictionless `Field`/`Resource`/`Dataset` metadata model, slug/type helpers, Binance Spot collector and route ingestion | Generic CKANPipe dataframe ingest/read, DataLake manager, parquet support, and future macro collectors |
 | `etl/*` | Threshold signal, daily close-return, policy-signal split, first-difference and daily OHLC transforms ported | Threshold signal, daily close-return, policy-signal split, first-difference and daily OHLC transforms ported | Remaining file wrappers, ETL stages, schemas, idempotency and error handling |
 | `strategies/indicators/*` | Nine technical-indicator cores, trend strength, carry ratio, rolling mode, EWMA correlation/covariance and pandas `adjust=False` terminal variance-covariance matrix ported | Nine technical-indicator cores, trend strength, carry ratio, rolling mode, EWMA correlation/covariance and pandas `adjust=False` terminal variance-covariance matrix ported | Determinant and zero-mean Mahalanobis numeric cores added; CSV/plot wrappers and broad missing-data parity remain |
@@ -152,7 +153,7 @@ persistence shared in shape with C++. Python pickle files still need a
 conversion path; pickle bytes are not a portable Java/C++ interchange format.
 
 Latest full Java acceptance run (2026-12-13): Java 21 `mvn -q test` passed all
-161 tests. The suite exercised the Java API, including the legacy `POST
+163 tests. The suite exercised the Java API, including the legacy `POST
 /api/price` route and its `GET` method response. Live Binance access and
 byte-for-byte pandas CSV/hash parity remain unverified.
 
