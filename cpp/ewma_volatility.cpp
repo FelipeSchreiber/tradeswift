@@ -1,5 +1,6 @@
 #include "ewma_volatility.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <limits>
 #include <stdexcept>

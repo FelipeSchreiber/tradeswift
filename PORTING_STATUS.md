@@ -26,7 +26,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 | `data/collectors/market/*`, `data/collectors/macro/*` | Not ported | Not ported | Market/macro ingestion interfaces and fixtures |
 | `etl/*` | Not ported | Not ported | ETL stages, schemas, idempotency and error handling |
 | `backtest_engine/backtest_engine.py` | Not ported | Not ported | Signal lag, PnL, costs, equity and drawdown parity |
-| `strategies/indicators/*` | Not ported | Not ported | Indicator formulas and warm-up/NaN semantics |
+| `strategies/indicators/*` | EWMA volatility core ported | EWMA volatility core ported | Remaining indicator formulas, signal generation, CSV/plot wrappers, and warm-up/NaN parity |
 | `strategies/forecasting_returns/*` | Not ported | Not ported | Model pipeline, feature engineering and reproducible evaluation |
 | `lib/strategy_and_portfolio_obj.py` | Not ported | Not ported | Strategy/portfolio domain model contracts |
 | `api/routers/data_catalog.py`, `research.py`, `portfolio.py`, `execution.py`, `intelligence.py` | Partial / not ported | Partial / not ported | Endpoint-by-endpoint request/response and error parity |
@@ -52,6 +52,10 @@ Java and C++ now implement the backtest's close-to-close return core with a
 one-row signal lag, left-joined signal dates, forward-filled missing closes,
 and compounded strategy equity. CSV loading, duplicate-date join behavior and
 the Plotly chart wrapper remain unported.
+
+Java and C++ now also implement `calculate_ewma_volatility` using pandas
+adjusted EWMA weights, unbiased variance and missing-return weight aging. The
+Python CSV mutation and output-file wrapper remain unported.
 
 The optimizer cores are not verified as Python-equivalent. A matrix-based experimental API exists at `/api/experimental/portfolio-opt/optimize`; this is not the Python API contract. Random number generation and analytic methods differ from Python. SVI/SABR calibration is not implemented: attempted bounded solvers did not reproduce SciPy reliably. CVM fund ordering is deterministic but differs from pandas for ties; a limit cutting a tie can select different funds.
 
