@@ -85,6 +85,13 @@ $(BUILD_DIR)/quant-hedge-fund-index: cpp/quant_hedge_fund_index_cli.cpp cpp/quan
 	mkdir -p $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) cpp/quant_hedge_fund_index_cli.cpp cpp/quant_hedge_fund_index_files.cpp cpp/hedge_fund_index.cpp -o $@
 
+.PHONY: mock-ohlcv
+mock-ohlcv: $(BUILD_DIR)/mock-ohlcv
+
+$(BUILD_DIR)/mock-ohlcv: cpp/mock_ohlcv_cli.cpp cpp/mock_ohlcv.cpp cpp/mock_ohlcv.hpp cpp/numpy_random.cpp cpp/numpy_random.hpp
+	mkdir -p $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) cpp/mock_ohlcv_cli.cpp cpp/mock_ohlcv.cpp cpp/numpy_random.cpp -o $@
+
 $(DAILY_OHLC_CLI): cpp/daily_ohlc_cli.cpp cpp/daily_ohlc_files.cpp cpp/daily_ohlc_files.hpp cpp/daily_returns.cpp cpp/daily_returns.hpp cpp/csv.hpp
 	mkdir -p $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) cpp/daily_ohlc_cli.cpp cpp/daily_ohlc_files.cpp cpp/daily_returns.cpp -o $@
