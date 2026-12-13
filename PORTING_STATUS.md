@@ -85,8 +85,8 @@ persistence shared in shape with C++. Python pickle files still need a
 conversion path; pickle bytes are not a portable Java/C++ interchange format.
 
 Latest Java acceptance run: `mvn test` passed on Java 21 after adding monthly
-fund categories, AUM splits/indices and same-base fund performance. Live Binance
-access and byte-for-byte pandas CSV/hash parity remain unverified.
+fund categories, AUM splits/indices, same-base performance and date utilities.
+Live Binance access and byte-for-byte pandas CSV/hash parity remain unverified.
 
 ## Portfolio optimization slice (experimental; parity incomplete)
 
