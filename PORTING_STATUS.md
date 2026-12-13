@@ -18,7 +18,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 | `src/strategy_object.py` | Evaluation contract partially represented | Evaluation contract partially represented | Strict schema, dates, finite simple returns, extra-field rejection |
 | `src/strategy_eval.py` | Evaluation and metrics port in part | Evaluation and metrics port in part | Metric-by-metric parity, histograms, drawdown episodes, seeded simulation |
 | `src/portfolio_opt.py` | Asset simulation and experimental optimizer core | Asset simulation and experimental optimizer core | Python-parity optimizer behavior, six algorithms, convergence histories, rankings, API |
-| `src/cvm_funds.py` and `api/routers/hedge_funds.py` | CVM endpoints and AUM time series | CVM endpoints | Full hedge-fund routes, CSV edge cases and tied-order differences |
+| `src/cvm_funds.py` and `api/routers/hedge_funds.py` | CVM endpoints and AUM time series | CVM endpoints and AUM time series | Full hedge-fund routes, CSV edge cases and tied-order differences |
 | `data/collectors/cvm/*` | Not ported | Not ported | CVM ingestion, schemas, retry/cache, data validation |
 | `data/processors/cvm_balancos/*` | Not ported | Not ported | Balance sheet and income statement time series |
 | `data/processors/funds/*` | Not ported | Not ported | AUM, fund classification, master-feeder and category series |
@@ -48,6 +48,9 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 This ledger is an initial source-tree inventory, not a claim that every file has been fully compared. Java Maven package passed 53 tests after integrating the optimizer core. C++ `make test` passed after integrating its optimizer and CVM endpoints.
 
 The optimizer cores are not verified as Python-equivalent. A matrix-based experimental API exists at `/api/experimental/portfolio-opt/optimize`; this is not the Python API contract. Random number generation and analytic methods differ from Python. SVI/SABR calibration is not implemented: attempted bounded solvers did not reproduce SciPy reliably. CVM fund ordering is deterministic but differs from pandas for ties; a limit cutting a tie can select different funds.
+
+C++ AUM dates currently accept ISO dates only, and equal-date ordering is
+stable; pandas accepts other date formats and may order ties differently.
 
 
 ## Portfolio optimization slice (experimental)

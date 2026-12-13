@@ -30,6 +30,7 @@ Python runtime or Python application dependency.
 | `GET` | `/api/evaluation/strategies` | Random GBM, OU and Merton strategy objects |
 | `GET` | `/api/evaluation/cvm-funds` | CVM fund search/listing (`q`, `limit`) |
 | `GET` | `/api/evaluation/cvm-fund` | CVM fund return strategy (`cnpj`) |
+| `GET` | `/api/hedge-funds/aum-time-series` | Quant-sector AUM, in billions |
 | `POST` | `/api/observed-vol` | Noisy option prices, implied vols and delta-pivot smile |
 | `POST` | `/api/evaluation/evaluate` | Validates and evaluates a strategy return series |
 | `GET` | `/api/portfolio-opt/catalog` | Portfolio metric and algorithm catalog |
@@ -86,6 +87,13 @@ Equal-point records use deterministic ascending CNPJ ordering, including when
 search filters or `limit` values cut through a tie. This can differ from the
 original pandas/NumPy unstable quicksort ordering, which varies with the
 filtered subset and NumPy's CPU-specific sort implementation.
+
+The AUM endpoint reads `data/processors/funds/index_master_aum_weighted_pct.csv`
+by default; `TRADESWIFT_HEDGE_FUNDS_DIRECTORY` overrides the directory.
+Mount the CSV into the container when available. Missing files, empty datasets
+and missing required columns return an empty series. Dates currently require
+`YYYY-MM-DD`; pandas accepts additional date formats. Duplicate dates retain
+their file order, which can differ from pandas sorting.
 
 For evaluation, send an object with string `id`, `name`, and `model`, and at
 least two chronologically increasing `returns` entries, each with a `date` and

@@ -23,6 +23,7 @@
 
 #include "evaluation.hpp"
 #include "cvm_funds.hpp"
+#include "hedge_funds.hpp"
 #include "surface_api.hpp"
 #include "portfolio_api.hpp"
 #include "strategy_simulation.hpp"
@@ -478,6 +479,7 @@ Response route_request(const Request& request, unsigned short port) {
       path == "/api/evaluation/strategies/" ||
       path == "/api/evaluation/cvm-funds/" ||
       path == "/api/evaluation/cvm-fund/" ||
+      path == "/api/hedge-funds/aum-time-series/" ||
       path == "/api/portfolio-opt/catalog/" || path == "/api/portfolio-opt/assets/" ||
       path == "/api/experimental/portfolio-opt/optimize/") {
     const auto host = request.header("host");
@@ -506,6 +508,10 @@ Response route_request(const Request& request, unsigned short port) {
     response = {result.status, result.status == 200 ? "OK" :
         result.status == 422 ? "Unprocessable Entity" : "Internal Server Error",
         result.body, result.status == 500 ? "text/plain; charset=utf-8" : "application/json", {}};
+  } else if (request.method == "GET" && path == "/api/hedge-funds/aum-time-series") {
+    const auto result = tradeswift::hedge_fund_aum_response();
+    response = {result.status, result.status == 200 ? "OK" : "Internal Server Error",
+        result.body, result.status == 200 ? "application/json" : "text/plain; charset=utf-8", {}};
   } else if (request.method == "POST" && path == "/api/experimental/portfolio-opt/optimize") {
     const auto result = tradeswift::portfolio_optimize_response(request.body);
     response = {result.status, result.status == 200 ? "OK" : result.status == 422 ? "Unprocessable Entity" : "Internal Server Error", result.body, "application/json", {}};
@@ -542,6 +548,7 @@ Response route_request(const Request& request, unsigned short port) {
   } else if (path == "/api/health" || path == "/api/defaults" ||
              path == "/api/evaluation/schema" || path == "/api/evaluation/strategies" ||
              path == "/api/evaluation/cvm-funds" || path == "/api/evaluation/cvm-fund" ||
+             path == "/api/hedge-funds/aum-time-series" ||
              path == "/api/portfolio-opt/catalog" || path == "/api/portfolio-opt/assets") {
     response = json_response(405, "Method Not Allowed", kMethodNotAllowed);
     response.headers.emplace_back("Allow", "GET");
