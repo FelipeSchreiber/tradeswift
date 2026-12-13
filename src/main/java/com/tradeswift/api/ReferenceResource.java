@@ -25,7 +25,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import lombok.Value;
 
 @Path("/api")
 @Produces(MediaType.APPLICATION_JSON)
@@ -193,19 +192,8 @@ public class ReferenceResource {
         }
     }
 
-    @Value
-    public static class Defaults {
-        Market market;
-        List<String> tenors;
-    }
+    public record Defaults(Market market, List<String> tenors) {}
 
-    @Value
-    public static class Market {
-        double spot;
-        double rd;
-        double rf;
-        int seed;
-        @JsonProperty("noise_bps")
-        double noiseBps;
-    }
+    public record Market(double spot, double rd, double rf, int seed,
+                         @JsonProperty("noise_bps") double noiseBps) {}
 }

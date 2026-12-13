@@ -162,8 +162,11 @@ public class OptionsAnalyticsResource {
             rho.add(BlackScholes.rho(spot,input.strike,input.time,p.domesticRate(),p.foreignRate(),vol,input.option)/100.0);
         }
         String method=List.of("svi","sabr","poly","linear").contains(input.method)?input.method:"svi";
-        return Map.of("spots",spots,"iv",ivs,"delta",delta,"gamma",gamma,"vega",vega,"theta",theta,"rho",rho,
-                "method",method,"style",input.style,"spot",p.spot(),"K",input.strike,"T",input.time);
+        Map<String,Object> result=new LinkedHashMap<>();
+        result.put("spots",spots);result.put("iv",ivs);result.put("delta",delta);result.put("gamma",gamma);
+        result.put("vega",vega);result.put("theta",theta);result.put("rho",rho);result.put("method",method);
+        result.put("style",input.style);result.put("spot",p.spot());result.put("K",input.strike);result.put("T",input.time);
+        return result;
     }
 
     private static LinkedHashMap<String,List<MarketSurface.Point>> group(List<MarketSurface.Point> points) {
