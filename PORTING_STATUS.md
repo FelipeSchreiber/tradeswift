@@ -21,7 +21,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 | `backtest_engine/backtest_engine.py` | Backtest return/equity core | Backtest return/equity core | CSV ingestion, duplicate dates, Plotly output, and full input edge-case parity |
 | `src/cvm_funds.py` and `api/routers/hedge_funds.py` | CVM endpoints and AUM time series | CVM endpoints and AUM time series | Full hedge-fund routes, CSV edge cases and tied-order differences |
 | `data/collectors/cvm/*` | CDA, class history, consolidated registry, annual FCA, open-fund archive/aggregation, and DFP/ITR smart collector orchestration/CLI | CDA, class history, consolidated registry, annual FCA, open-fund archive/aggregation, and DFP/ITR smart collector orchestration/CLI | Retry/cache behavior and broader schema/integration parity; open-fund gather retains the Python 2020–2025 filename window |
-| `data/processors/cvm_balancos/*` | Shared utilities, balance-sheet and DRE/DVA YTD/LTM builders, Latin-1 CSV ingestion and CSV outputs ported | Shared utilities, balance-sheet and DRE/DVA YTD/LTM builders, Latin-1 CSV ingestion and CSV outputs ported | Python CLI summaries and exact pandas CSV formatting parity remain |
+| `data/processors/cvm_balancos/*` | Shared utilities, balance-sheet and DRE/DVA YTD/LTM builders, Latin-1 CSV ingestion, output CSVs and CLI summaries ported | Shared utilities, balance-sheet and DRE/DVA YTD/LTM builders, Latin-1 CSV ingestion, output CSVs and CLI summaries ported | Exact pandas CSV float/date formatting parity and data-backed validation remain |
 | `data/processors/funds/*` | TP_FUNDO correction, monthly categories, AUM indices, same-base performance, CDI excess returns, rolling AUM changes, information ratio, and risk-budget allocation ported | TP_FUNDO correction, monthly categories, AUM indices, same-base performance, CDI excess returns, rolling AUM changes, information ratio, and risk-budget allocation ported | CDA/file ingestion, plotting, and remaining workflows |
 | `data/collectors/market/*`, `data/collectors/macro/*` | Not ported | Not ported | Market/macro ingestion interfaces and fixtures |
 | `etl/*` | Threshold signal, daily close-return, policy-signal split, first-difference and daily OHLC transforms ported | Threshold signal, daily close-return, policy-signal split, first-difference and daily OHLC transforms ported | Remaining file wrappers, ETL stages, schemas, idempotency and error handling |
@@ -84,8 +84,10 @@ The CVM company-statement processors now discover DFP/ITR CSV files, decode
 Latin-1 semicolon input, build balance-sheet snapshots and DRE/DVA YTD/LTM
 series, and write UTF-8 processed CSVs. The calculations include current-period
 filtering, latest refilings, scale normalization, annual-flow selection,
-zero-period removal, and D&A sign normalization. CLI summaries and exact
-pandas CSV formatting parity remain.
+zero-period removal, and D&A sign normalization. The Java and C++ processor
+CLIs generate the processed datasets and print row/company/period summaries
+(plus income-item LTM coverage). Exact pandas CSV float formatting and
+validation against a broad real CVM sample remain.
 
 The DFP/ITR raw-data collectors now have smart/full planning, directory year
 discovery with fallback, HEAD metadata, local-file adoption, selective ZIP

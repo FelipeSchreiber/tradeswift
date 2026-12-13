@@ -1,6 +1,7 @@
 #include "../cpp/cvm_statement_files.hpp"
 
 #include <cassert>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -25,6 +26,10 @@ int main(){
   assert(income.size()==1&&income[0].item=="receita"&&income[0].ytd==100);
   const auto output=root/"processed";tradeswift::cvm::write_balance_sheets(output,balance);tradeswift::cvm::write_income_statements(output,income);
   assert(fs::exists(output/"bp_timeseries.csv")&&fs::exists(output/"bp_companies.csv")&&fs::exists(output/"dre_timeseries.csv"));
+  const auto cli_output=root/"cli-output";const auto raw_arg="'"+root.string()+"'",out_arg="'"+cli_output.string()+"'";
+  assert(std::system(("./build/cvm-statement-processor balance "+raw_arg+" "+out_arg).c_str())==0);
+  assert(std::system(("./build/cvm-statement-processor income "+raw_arg+" "+out_arg).c_str())==0);
+  assert(fs::exists(cli_output/"bp_timeseries.csv")&&fs::exists(cli_output/"dre_timeseries.csv"));
   fs::remove_all(root);
   std::cout<<"CVM statement file adapter tests passed\n";
 }
