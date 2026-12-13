@@ -84,6 +84,12 @@ async function main() {
     assert.deepEqual((await request('/api/data/dataset/acme/sample/resource/ndjson/preview')).body.rows, [[1],[2]]);
     assert.equal((await request('/api/data/dataset/acme/sample/resource/parquet/preview')).status, 400);
 
+    for (const invalidBody of [null, {symbol:null}, {interval:2}, {start:7}, {limit:2.5}]) {
+      const invalid = await request('/api/data/ingest/binance', {method:'POST',
+        headers:{'content-type':'application/json'}, body:JSON.stringify(invalidBody)});
+      assert.equal(invalid.status, 422, JSON.stringify(invalidBody));
+    }
+
     const ingest = await request('/api/data/ingest/binance', {method:'POST',
       headers:{'content-type':'application/json'}, body:JSON.stringify({symbol:'BTCUSDT',interval:'1d',limit:2})});
     assert.equal(ingest.status, 200, JSON.stringify(ingest.body));

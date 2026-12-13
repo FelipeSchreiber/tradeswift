@@ -396,18 +396,34 @@ std::string sha256(std::string_view input) {
 }
 
 EvaluationResponse ingest_binance(const std::string& body) {
+  struct ValidationError final : std::runtime_error { using std::runtime_error::runtime_error; };
   try {
-    const J request = body.empty() ? J::object() : J::parse(body);
-    const std::string symbol = request.value("symbol", "BTCUSDT");
-    const std::string interval = request.value("interval", "1d");
-    const std::string start = request.contains("start") && !request["start"].is_null()
-                                  ? request["start"].get<std::string>() : "";
-    const std::string end = request.contains("end") && !request["end"].is_null()
-                                ? request["end"].get<std::string>() : "";
+    if (body.empty()) return error(422, "request must be an object");
+    const J request = J::parse(body);
+    if (!request.is_object()) return error(422, "request must be an object");
+    const auto text_field = [&request](const char* name, const std::string& fallback, bool nullable) {
+      if (!request.contains(name)) return fallback;
+      if (request[name].is_null() && nullable) return std::string{};
+      if (!request[name].is_string()) throw ValidationError(std::string(name) + " must be a string");
+      return request[name].get<std::string>();
+    };
+    const std::string symbol = text_field("symbol", "BTCUSDT", false);
+    const std::string interval = text_field("interval", "1d", false);
+    const std::string start = text_field("start", "", true);
+    const std::string end = text_field("end", "", true);
     std::optional<std::int64_t> requested_limit = 1000;
     if (request.contains("limit")) {
       if (request["limit"].is_null()) requested_limit.reset();
       else if (request["limit"].is_number_integer()) requested_limit = request["limit"].get<std::int64_t>();
+      else if (request["limit"].is_boolean()) requested_limit = request["limit"].get<bool>() ? 1 : 0;
+      else if (request["limit"].is_number_float()) {
+        const auto number = request["limit"].get<double>();
+        if (!std::isfinite(number) || std::trunc(number) != number ||
+            number < static_cast<double>(std::numeric_limits<std::int64_t>::min()) ||
+            number > static_cast<double>(std::numeric_limits<std::int64_t>::max()))
+          return error(422, "limit must be an integer");
+        requested_limit = static_cast<std::int64_t>(number);
+      }
       else if (request["limit"].is_string()) {
         const auto text = request["limit"].get<std::string>();
         std::int64_t value = 0;
@@ -545,6 +561,8 @@ EvaluationResponse ingest_binance(const std::string& body) {
         {"rows",candles.size()},{"coverage_start",timestamp_text(candles.front().open_time)},
         {"coverage_end",timestamp_text(candles.back().open_time)},
         {"datapackage",std::filesystem::absolute(directory/"datapackage.json").lexically_normal().string()}}.dump()};
+  } catch (const ValidationError& ex) {
+    return error(422, ex.what());
   } catch (const std::exception& ex) {
     return error(502, std::string("Falha na ingestão: ") + ex.what());
   }
