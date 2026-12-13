@@ -29,6 +29,23 @@ class BlackScholesTest {
     }
 
     @Test
+    void priceBroadcastsAcrossMultipleDimensionsAndScalarInputs() {
+        BlackScholes.Array actual = BlackScholes.price(
+                new BlackScholes.Array(new int[] {2, 1}, new double[] {5.4, 5.5}),
+                new BlackScholes.Array(new int[] {1, 3}, new double[] {5.1, 5.4, 5.8}),
+                new BlackScholes.Array(new int[0], new double[] {0.5}), 0.105, 0.05,
+                new BlackScholes.Array(new int[] {2, 1}, new double[] {0.2, 0.25}));
+        assertArrayEquals(new int[] {2, 3}, actual.shape());
+        double[] expected = new double[6];
+        double[] spots = {5.4, 5.5}, strikes = {5.1, 5.4, 5.8}, vols = {0.2, 0.25};
+        for (int i = 0; i < spots.length; i++) for (int j = 0; j < strikes.length; j++) {
+            expected[i * strikes.length + j] = BlackScholes.price(
+                    spots[i], strikes[j], 0.5, 0.105, 0.05, vols[i]);
+        }
+        assertArrayEquals(expected, actual.values(), 0.0);
+    }
+
+    @Test
     void priceRejectsIncompatibleBroadcastLengthsAndNullInputs() {
         assertThrows(IllegalArgumentException.class, () -> BlackScholes.price(
                 new double[] {5.4, 5.5}, new double[] {5.4, 5.5, 5.6}, new double[] {1},

@@ -14,6 +14,24 @@ public final class BlackScholes {
 
     private BlackScholes() {}
 
+    /** Flat numeric array paired with a NumPy-style shape. An empty shape is a scalar. */
+    public record Array(int[] shape, double[] values) {
+        public Array {
+            if (shape == null || values == null) throw new IllegalArgumentException("shape and values are required");
+            shape = shape.clone();
+            values = values.clone();
+            int size = 1;
+            for (int dimension : shape) {
+                if (dimension < 0) throw new IllegalArgumentException("array dimensions cannot be negative");
+                size = Math.multiplyExact(size, dimension);
+            }
+            if (size != values.length) throw new IllegalArgumentException("shape does not match values length");
+        }
+
+        @Override public int[] shape() { return shape.clone(); }
+        @Override public double[] values() { return values.clone(); }
+    }
+
     public static double forward(double spot, double domesticRate, double foreignRate, double time) {
         return spot * Math.exp((domesticRate - foreignRate) * time);
     }
@@ -33,47 +51,101 @@ public final class BlackScholes {
     }
 
     /**
-     * One-dimensional NumPy-style broadcasting for the array inputs accepted by
+     * NumPy-style broadcasting for the array inputs accepted by
      * {@code quant.models.options.black_scholes.gk_price}. Each input must have
-     * the same length or length one; a length-one input broadcasts across the
-     * result. Rates remain scalar, matching the Python function signature.
+     * compatible dimensions; rates remain scalar, matching the Python signature.
      */
     public static double[] price(double[] spots, double[] strikes, double[] times,
                                  double domesticRate, double foreignRate, double[] volatilities) {
         return price(spots, strikes, times, domesticRate, foreignRate, volatilities, "call");
     }
 
+    private static Array vector(double[] values) {
+        if (values == null) throw new IllegalArgumentException("price inputs must not be null");
+        return new Array(new int[] {values.length}, values);
+    }
+
     public static double[] price(double[] spots, double[] strikes, double[] times,
                                  double domesticRate, double foreignRate, double[] volatilities,
                                  String option) {
-        int length = broadcastLength(spots, strikes, times, volatilities);
-        double[] result = new double[length];
-        for (int i = 0; i < length; i++) {
-            result[i] = price(valueAt(spots, i), valueAt(strikes, i), valueAt(times, i),
-                    domesticRate, foreignRate, valueAt(volatilities, i), option);
+        Array result = price(vector(spots), vector(strikes), vector(times), domesticRate,
+                foreignRate, vector(volatilities), option);
+        return result.values();
+    }
+
+    public static Array price(Array spots, Array strikes, Array times, double domesticRate,
+                              double foreignRate, Array volatilities) {
+        return price(spots, strikes, times, domesticRate, foreignRate, volatilities, "call");
+    }
+
+    public static Array price(Array spots, Array strikes, Array times, double domesticRate,
+                              double foreignRate, Array volatilities, String option) {
+        Array[] inputs = {spots, strikes, times, volatilities};
+        int[] outputShape = broadcastShape(inputs);
+        int outputSize = sizeOf(outputShape);
+        double[] output = new double[outputSize];
+        int[][] strides = new int[inputs.length][];
+        for (int i = 0; i < inputs.length; i++) strides[i] = strides(inputs[i].shape);
+        int[] offsets = new int[inputs.length];
+        int[] coordinates = new int[outputShape.length];
+        for (int flat = 0; flat < outputSize; flat++) {
+            int rest = flat;
+            for (int axis = outputShape.length - 1; axis >= 0; axis--) {
+                coordinates[axis] = rest % outputShape[axis];
+                rest /= outputShape[axis];
+            }
+            for (int i = 0; i < inputs.length; i++) {
+                int leading = outputShape.length - inputs[i].shape.length;
+                int offset = 0;
+                for (int axis = 0; axis < inputs[i].shape.length; axis++) {
+                    int coordinate = inputs[i].shape[axis] == 1 ? 0 : coordinates[leading + axis];
+                    offset += coordinate * strides[i][axis];
+                }
+                offsets[i] = offset;
+            }
+            output[flat] = price(spots.values[offsets[0]], strikes.values[offsets[1]],
+                    times.values[offsets[2]], domesticRate, foreignRate,
+                    volatilities.values[offsets[3]], option);
+        }
+        return new Array(outputShape, output);
+    }
+
+    private static int[] broadcastShape(Array[] inputs) {
+        int rank = 0;
+        for (Array input : inputs) {
+            if (input == null) throw new IllegalArgumentException("price inputs must not be null");
+            rank = Math.max(rank, input.shape.length);
+        }
+        int[] result = new int[rank];
+        java.util.Arrays.fill(result, 1);
+        for (Array input : inputs) {
+            int offset = rank - input.shape.length;
+            for (int axis = 0; axis < input.shape.length; axis++) {
+                int dimension = input.shape[axis];
+                int current = result[offset + axis];
+                if (current != dimension && current != 1 && dimension != 1) {
+                    throw new IllegalArgumentException("price inputs cannot be broadcast");
+                }
+                result[offset + axis] = current == 1 ? dimension : current;
+            }
         }
         return result;
     }
 
-    private static int broadcastLength(double[]... inputs) {
-        int length = 1;
-        for (double[] input : inputs) {
-            if (input == null) throw new IllegalArgumentException("price inputs must not be null");
-            if (input.length == 0) {
-                if (length > 1) throw new IllegalArgumentException("price inputs cannot be broadcast");
-                length = 0;
-            } else if (input.length != 1) {
-                if (length != 1 && length != input.length) {
-                    throw new IllegalArgumentException("price inputs cannot be broadcast");
-                }
-                length = input.length;
-            }
-        }
-        return length;
+    private static int sizeOf(int[] shape) {
+        int size = 1;
+        for (int dimension : shape) size = Math.multiplyExact(size, dimension);
+        return size;
     }
 
-    private static double valueAt(double[] input, int index) {
-        return input[input.length == 1 ? 0 : index];
+    private static int[] strides(int[] shape) {
+        int[] result = new int[shape.length];
+        int stride = 1;
+        for (int axis = shape.length - 1; axis >= 0; axis--) {
+            result[axis] = stride;
+            stride = Math.multiplyExact(stride, shape[axis]);
+        }
+        return result;
     }
 
     public static double delta(double spot, double strike, double time, double domesticRate,
