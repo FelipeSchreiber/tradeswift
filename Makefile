@@ -46,12 +46,19 @@ CVM_BALANCE_PLAN_TEST := $(BUILD_DIR)/cvm-balance-collector-plan-test
 CVM_BALANCE_ARCHIVE_TEST := $(BUILD_DIR)/cvm-balance-collector-archive-test
 CVM_BALANCE_COLLECTOR_TEST := $(BUILD_DIR)/cvm-balance-collector-test
 CVM_BALANCE_COLLECTOR_CLI := $(BUILD_DIR)/cvm-balance-collector
+IBOV_TICKER_MAP_CLI := $(BUILD_DIR)/ibov-ticker-map
 MATH_SOURCES := cpp/black_scholes.cpp cpp/volatility_models.cpp cpp/local_vol_surface.cpp cpp/log_spot_simulation.cpp cpp/numpy_random.cpp cpp/market_surface.cpp cpp/smile_interpolation.cpp cpp/backtest_engine.cpp cpp/ewma_volatility.cpp
 MATH_HEADERS := cpp/black_scholes.hpp cpp/volatility_models.hpp cpp/local_vol_surface.hpp cpp/log_spot_simulation.hpp cpp/numpy_random.hpp cpp/market_surface.hpp cpp/smile_interpolation.hpp cpp/backtest_engine.hpp cpp/ewma_volatility.hpp
 
-.PHONY: all test clean
+.PHONY: all test clean ibov-ticker-map
 
 all: $(SERVER)
+
+ibov-ticker-map: $(IBOV_TICKER_MAP_CLI)
+
+$(IBOV_TICKER_MAP_CLI): cpp/ibov_ticker_map_cli.cpp cpp/ibov_ticker_map.cpp cpp/ibov_ticker_map.hpp cpp/csv.hpp
+	mkdir -p $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) cpp/ibov_ticker_map_cli.cpp cpp/ibov_ticker_map.cpp -o $@
 
 $(SERVER): cpp/main.cpp cpp/evaluation.cpp cpp/evaluation.hpp cpp/cvm_funds.cpp cpp/cvm_funds.hpp cpp/valuation_credit.cpp cpp/valuation_credit.hpp cpp/sector_aum.cpp cpp/sector_aum.hpp cpp/ibov_composition.cpp cpp/ibov_composition.hpp cpp/ibov_analytics.cpp cpp/ibov_analytics.hpp cpp/cvm_financial_utils.cpp cpp/cvm_financial_utils.hpp cpp/csv.hpp cpp/hedge_funds.cpp cpp/hedge_funds.hpp cpp/data_catalog.cpp cpp/data_catalog.hpp cpp/strategy_portfolio.cpp cpp/strategy_portfolio.hpp cpp/daily_returns.cpp cpp/daily_returns.hpp cpp/surface_api.cpp cpp/surface_api.hpp cpp/options_api.cpp cpp/options_api.hpp cpp/portfolio_api.cpp cpp/portfolio_api.hpp cpp/portfolio_optimizer.cpp cpp/portfolio_optimizer.hpp cpp/strategy_simulation.cpp cpp/strategy_simulation.hpp $(MATH_SOURCES) $(MATH_HEADERS) third_party/nlohmann/json.hpp
 	mkdir -p $(BUILD_DIR)
