@@ -62,6 +62,11 @@ Java and C++ now also implement `calculate_ewma_volatility` using pandas
 adjusted EWMA weights, unbiased variance and missing-return weight aging. The
 Python CSV mutation and output-file wrapper remain unported.
 
+The forecast anomaly CSV workflow now retains Pandas many-to-many expansion for
+duplicate dates, writes the per-asset CSV index column, and sorts combined
+outer-join rows by date. Pandas date parsing, ROC/Plotly output, and the XGBoost
+model-selection workflows remain outside this port.
+
 The optimizer cores are not verified as Python-equivalent. Java now exposes `/api/portfolio-opt/optimize` with simulated assets and full comparison-shaped responses for the four implemented algorithms; it is still partial parity because default selection omits SLSQP and differential evolution. The existing matrix endpoint remains at `/api/experimental/portfolio-opt/optimize`. Random number generation and analytic methods differ from Python. SVI/SABR slice fits now use bounded damped least squares; SVI fit parameters can differ from SciPy's trust-region reflective solver even when fitted-vol RMSE is comparable. Slice grouping and the options API remain unported. CVM fund ordering is deterministic but differs from pandas for ties; a limit cutting a tie can select different funds.
 
 The fund risk-budget allocation objective is now available in Java and C++ with

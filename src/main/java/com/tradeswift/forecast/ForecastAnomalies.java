@@ -5,6 +5,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -50,8 +51,11 @@ public final class ForecastAnomalies {
             Path output = priceDirectory.resolve("anomaly_" + asset + ".csv");
             try (var writer = Files.newBufferedWriter(output, StandardCharsets.UTF_8);
                  CSVPrinter printer = new CSVPrinter(writer, CSVFormat.DEFAULT)) {
-                printer.printRecord("date", "anomaly_" + asset);
-                for (var flag : flags) printer.printRecord(flag.date(), flag.anomaly());
+                printer.printRecord("", "date", "anomaly_" + asset);
+                for (int i = 0; i < flags.size(); i++) {
+                    var flag = flags.get(i);
+                    printer.printRecord(i, flag.date(), flag.anomaly());
+                }
             }
         }
         Map<String, List<Integer>> ibov = byDate(byAsset.get("ibov"));
@@ -62,11 +66,12 @@ public final class ForecastAnomalies {
             if (ibovValues == null || usdbrlValues == null) continue;
             for (int ibovValue : ibovValues) {
                 for (int usdbrlValue : usdbrlValues) {
-                complete.add(new Summary(di.date(), di.anomaly(), ibovValue, usdbrlValue,
-                        di.anomaly() + ibovValue + usdbrlValue));
+                    complete.add(new Summary(di.date(), di.anomaly(), ibovValue, usdbrlValue,
+                            di.anomaly() + ibovValue + usdbrlValue));
                 }
             }
         }
+        complete.sort(Comparator.comparing(Summary::date));
         Path output = priceDirectory.resolve("combined_anomalies.csv");
         try (var writer = Files.newBufferedWriter(output, StandardCharsets.UTF_8);
              CSVPrinter printer = new CSVPrinter(writer, CSVFormat.DEFAULT)) {
