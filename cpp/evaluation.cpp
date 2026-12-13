@@ -13,6 +13,7 @@
 #include <map>
 #include <numeric>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -297,8 +298,9 @@ double sample_std(const std::vector<double>& r) {
   return std::sqrt(sum(squares) / (r.size() - 1));
 }
 
-J metrics(const std::vector<double>& r) {
+J metrics_impl(const std::vector<double>& r, int frequency = 252, double alpha = 0.05) {
   const auto n = r.size();
+  if (n == 0) return nullptr;
   double eq = 1, peak = 0, mdd = 0, gains = 0, losses = 0;
   std::vector<double> neg;
   for (double x : r) {
@@ -309,12 +311,12 @@ J metrics(const std::vector<double>& r) {
     if (x < 0) { losses -= x; neg.push_back(x); }
   }
   const double mean = sum(r) / n;
-  const double daily = sample_std(r), vol = daily * std::sqrt(252.0);
-  const double down = sample_std(neg) * std::sqrt(252.0);
-  const double ann = std::pow(eq, 252.0 / n) - 1;
+  const double daily = sample_std(r), vol = daily * std::sqrt(static_cast<double>(frequency));
+  const double down = sample_std(neg) * std::sqrt(static_cast<double>(frequency));
+  const double ann = std::pow(eq, static_cast<double>(frequency) / n) - 1;
   auto sorted = r;
   std::sort(sorted.begin(), sorted.end());
-  const double index = 0.05 * (n - 1);
+  const double index = alpha * (n - 1);
   const auto left = static_cast<std::size_t>(index);
   const double var = sorted[left] + (sorted[std::min(left + 1, n - 1)] - sorted[left]) * (index - left);
   double tail_sum = 0;
@@ -339,6 +341,29 @@ J metrics(const std::vector<double>& r) {
           {"best",sorted.back()},{"worst",sorted.front()},{"mean_daily",mean},{"vol_daily",daily}};
 }
 
+std::vector<J> episodes_impl(const std::vector<double>& equity,
+                             const std::vector<std::string>& dates) {
+  std::vector<J> episodes;
+  if (equity.empty() || equity.size() != dates.size()) return episodes;
+  double peak = equity.front();
+  std::size_t start = 0;
+  bool active = false;
+  auto add_episode = [&](std::size_t end, bool recovered) {
+    const double low = *std::min_element(equity.begin() + start, equity.begin() + end);
+    const double depth = std::nearbyint((low / peak - 1) * 1000000) / 10000;
+    episodes.push_back({{"start", dates[start]}, {"depth_pct", depth},
+                        {"duration_days", end - start}, {"recovered", recovered}});
+  };
+  for (std::size_t i = 0; i < equity.size(); ++i) {
+    if (equity[i] >= peak) {
+      if (active) { add_episode(i, true); active = false; }
+      peak = equity[i];
+    } else if (!active) { start = i; active = true; }
+  }
+  if (active) add_episode(equity.size(), false);
+  return episodes;
+}
+
 bool finite_json(const J& j) {
   if (j.is_number_float()) return std::isfinite(j.get<double>());
   if (j.is_structured()) for (const auto& v : j) if (!finite_json(v)) return false;
@@ -357,23 +382,10 @@ J calculate(const J& obj, const std::vector<Point>& points) {
     equity.push_back(current);
     drawdown.push_back(current / peak - 1);
   }
-  std::vector<J> episodes;
-  peak = equity.front();
-  std::size_t start = 0;
-  bool active = false;
-  auto add_episode = [&](std::size_t end, bool recovered) {
-    double low = *std::min_element(equity.begin()+start, equity.begin()+end);
-    double depth = std::nearbyint((low / peak - 1) * 1000000) / 10000;
-    episodes.push_back({{"start",points[start].date},{"depth_pct",depth},
-                        {"duration_days",end-start},{"recovered",recovered}});
-  };
-  for (std::size_t i = 0; i < equity.size(); ++i) {
-    if (equity[i] >= peak) {
-      if (active) { add_episode(i, true); active = false; }
-      peak = equity[i];
-    } else if (!active) { start = i; active = true; }
-  }
-  if (active) add_episode(equity.size(), false);
+  std::vector<std::string> point_dates;
+  point_dates.reserve(points.size());
+  for (const auto& point : points) point_dates.push_back(point.date);
+  std::vector<J> episodes = episodes_impl(equity, point_dates);
   auto by_depth = episodes, by_duration = episodes;
   std::stable_sort(by_depth.begin(), by_depth.end(), [](const J& a, const J& b) { return a["depth_pct"].get<double>() < b["depth_pct"].get<double>(); });
   std::stable_sort(by_duration.begin(), by_duration.end(), [](const J& a, const J& b) { return a["duration_days"].get<std::size_t>() > b["duration_days"].get<std::size_t>(); });
@@ -401,15 +413,190 @@ J calculate(const J& obj, const std::vector<Point>& points) {
     const std::string year = points[i].date.substr(0,4);
     std::vector<double> group;
     while (i < points.size() && points[i].date.substr(0,4) == year) group.push_back(points[i++].value);
-    periods.push_back({{"period",std::to_string(std::stoi(year))},{"metrics",metrics(group)}});
+    periods.push_back({{"period",std::to_string(std::stoi(year))},{"metrics",metrics_impl(group)}});
   }
-  J total = metrics(returns);
+  J total = metrics_impl(returns);
   periods.push_back({{"period","Total"},{"metrics",total}});
   return {{"dates",dates},{"equity",equity},{"drawdown",drawdown},{"returns",returns},
           {"worst_drawdowns",by_depth},{"worst_underwater",by_duration},
           {"hist",{{"x",centers},{"density",density}}},{"metrics",total},{"by_period",periods},
           {"id",obj["id"]},{"name",obj["name"]},{"model",obj["model"]}};
 }
+}
+
+std::vector<double> equity_curve(const std::vector<double>& returns) {
+  std::vector<double> equity;
+  equity.reserve(returns.size());
+  double capital = 1;
+  for (double value : returns) equity.push_back(capital *= 1 + value);
+  return equity;
+}
+
+std::vector<double> drawdown_series(const std::vector<double>& returns) {
+  const auto equity = equity_curve(returns);
+  std::vector<double> result;
+  result.reserve(equity.size());
+  double peak = 0;
+  for (double value : equity) {
+    peak = std::max(peak, value);
+    result.push_back(value / peak - 1);
+  }
+  return result;
+}
+
+nlohmann::ordered_json compute_metrics(const std::vector<double>& returns, int frequency) {
+  return metrics_impl(returns, frequency);
+}
+
+double total_return(const std::vector<double>& returns) {
+  const auto equity = equity_curve(returns);
+  return equity.empty() ? 0 : equity.back() - 1;
+}
+
+double annualized_return(const std::vector<double>& returns, int frequency) {
+  const auto equity = equity_curve(returns);
+  return equity.empty() ? 0 : std::pow(equity.back(), static_cast<double>(frequency) / equity.size()) - 1;
+}
+
+double annualized_vol(const std::vector<double>& returns, int frequency) {
+  return sample_std(returns) * std::sqrt(static_cast<double>(frequency));
+}
+
+double downside_vol(const std::vector<double>& returns, int frequency) {
+  std::vector<double> negative;
+  std::copy_if(returns.begin(), returns.end(), std::back_inserter(negative), [](double x) { return x < 0; });
+  return sample_std(negative) * std::sqrt(static_cast<double>(frequency));
+}
+
+double sharpe_ratio(const std::vector<double>& returns, int frequency) {
+  const double vol = annualized_vol(returns, frequency);
+  return vol > 0 ? annualized_return(returns, frequency) / vol : 0;
+}
+
+double sortino_ratio(const std::vector<double>& returns, int frequency) {
+  const double vol = downside_vol(returns, frequency);
+  return vol > 0 ? annualized_return(returns, frequency) / vol : 0;
+}
+
+double max_drawdown(const std::vector<double>& returns) {
+  const auto drawdown = drawdown_series(returns);
+  return drawdown.empty() ? 0 : *std::min_element(drawdown.begin(), drawdown.end());
+}
+
+double calmar_ratio(const std::vector<double>& returns, int frequency) {
+  const double drawdown = std::abs(max_drawdown(returns));
+  return drawdown > 0 ? annualized_return(returns, frequency) / drawdown : 0;
+}
+
+double value_at_risk(const std::vector<double>& returns, double alpha) {
+  if (returns.empty()) return 0;
+  if (!(alpha >= 0 && alpha <= 1)) throw std::invalid_argument("alpha must be between 0 and 1");
+  auto sorted = returns;
+  std::sort(sorted.begin(), sorted.end());
+  const double index = alpha * (sorted.size() - 1);
+  const auto left = static_cast<std::size_t>(index);
+  return sorted[left] + (sorted[std::min(left + 1, sorted.size() - 1)] - sorted[left]) * (index - left);
+}
+
+double conditional_var(const std::vector<double>& returns, double alpha) {
+  if (returns.empty()) return 0;
+  const double var = value_at_risk(returns, alpha);
+  double sum = 0;
+  std::size_t count = 0;
+  for (double value : returns) if (value <= var) { sum += value; ++count; }
+  return count ? sum / count : var;
+}
+
+double worst_return(const std::vector<double>& returns) {
+  return returns.empty() ? 0 : *std::min_element(returns.begin(), returns.end());
+}
+
+double mdd_vol_ratio(const std::vector<double>& returns, int frequency) {
+  const double vol = annualized_vol(returns, frequency);
+  return vol > 0 ? std::abs(max_drawdown(returns)) / vol : 0;
+}
+
+double hit_ratio(const std::vector<double>& returns) {
+  if (returns.empty()) return 0;
+  return static_cast<double>(std::count_if(returns.begin(), returns.end(), [](double x) { return x > 0; })) / returns.size();
+}
+
+double omega_ratio(const std::vector<double>& returns, double threshold) {
+  double gains = 0, losses = 0;
+  for (double value : returns) {
+    if (value > threshold) gains += value - threshold;
+    else if (value < threshold) losses += threshold - value;
+  }
+  return losses > 0 ? gains / losses : std::numeric_limits<double>::infinity();
+}
+
+double skewness(const std::vector<double>& returns) {
+  if (returns.size() <= 2) return 0;
+  return metrics_impl(returns)["skew"].get<double>();
+}
+
+double excess_kurtosis(const std::vector<double>& returns) {
+  if (returns.size() <= 3) return 0;
+  return metrics_impl(returns)["kurtosis"].get<double>();
+}
+
+nlohmann::ordered_json metrics_by_period(const std::vector<std::string>& dates,
+                                         const std::vector<double>& returns,
+                                         int frequency, const std::string& by) {
+  if (dates.size() != returns.size()) throw std::invalid_argument("dates and returns must have equal lengths");
+  std::vector<std::size_t> order(dates.size());
+  std::iota(order.begin(), order.end(), 0);
+  std::stable_sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) { return dates[a] < dates[b]; });
+  std::map<std::string, std::vector<double>> groups;
+  for (auto index : order) {
+    if (dates[index].size() < 7) throw std::invalid_argument("date must be at least YYYY-MM");
+    std::string period;
+    if (by == "year" || by == "Y" || by == "A" || by == "annual") period = dates[index].substr(0, 4);
+    else if (by == "quarter" || by == "Q") {
+      const int month = std::stoi(dates[index].substr(5, 2));
+      period = dates[index].substr(0, 4) + "Q" + std::to_string((month - 1) / 3 + 1);
+    } else if (by == "month" || by == "M") period = dates[index].substr(0, 7);
+    else throw std::invalid_argument("unsupported period frequency: " + by);
+    groups[period].push_back(returns[index]);
+  }
+  nlohmann::ordered_json result = nlohmann::ordered_json::array();
+  for (const auto& [period, values] : groups)
+    result.push_back({{"period", period}, {"metrics", metrics_impl(values, frequency)}});
+  result.push_back({{"period", "Total"}, {"metrics", metrics_impl(returns, frequency)}});
+  return result;
+}
+
+nlohmann::ordered_json metrics_for_range(const std::vector<std::string>& dates,
+                                         const std::vector<double>& returns,
+                                         const std::string& start, const std::string& end,
+                                         int frequency) {
+  if (dates.size() != returns.size()) throw std::invalid_argument("dates and returns must have equal lengths");
+  std::vector<std::size_t> order(dates.size());
+  std::iota(order.begin(), order.end(), 0);
+  std::stable_sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) { return dates[a] < dates[b]; });
+  std::vector<double> selected;
+  for (auto index : order)
+    if ((start.empty() || dates[index] >= start) && (end.empty() || dates[index] <= end))
+      selected.push_back(returns[index]);
+  return metrics_impl(selected, frequency);
+}
+
+std::pair<nlohmann::ordered_json, nlohmann::ordered_json> drawdown_episodes(
+    const std::vector<double>& equity, const std::vector<std::string>& dates, std::size_t top_n) {
+  if (equity.empty() || equity.size() != dates.size())
+    throw std::invalid_argument("equity and dates must have equal, nonzero lengths");
+  auto episodes = episodes_impl(equity, dates);
+  auto by_depth = episodes, by_duration = episodes;
+  std::stable_sort(by_depth.begin(), by_depth.end(), [](const J& a, const J& b) {
+    return a["depth_pct"].get<double>() < b["depth_pct"].get<double>();
+  });
+  std::stable_sort(by_duration.begin(), by_duration.end(), [](const J& a, const J& b) {
+    return a["duration_days"].get<std::size_t>() > b["duration_days"].get<std::size_t>();
+  });
+  nlohmann::ordered_json depth = nlohmann::ordered_json::array(), duration = nlohmann::ordered_json::array();
+  for (std::size_t i = 0; i < std::min(top_n, by_depth.size()); ++i) depth.push_back(by_depth[i]);
+  for (std::size_t i = 0; i < std::min(top_n, by_duration.size()); ++i) duration.push_back(by_duration[i]);
+  return {depth, duration};
 }
 
 EvaluationResponse evaluate(const std::string& body, bool json_input) {
