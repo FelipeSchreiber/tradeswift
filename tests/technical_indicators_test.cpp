@@ -3,6 +3,7 @@
 #include <cassert>
 #include <cmath>
 #include <iostream>
+#include <limits>
 
 int main() {
   using namespace tradeswift::technical_indicators;
@@ -72,6 +73,19 @@ int main() {
   assert(std::abs(covariances[2][0][0]-.002075)<1e-15&&std::abs(covariances[2][0][1]-.001725)<1e-15);
   const auto correlations=covariance_to_correlation(covariances[2]);
   assert(correlations[0][0]==1&&std::abs(correlations[0][1]-.4878670903589642)<1e-12);
+  const double nan=std::numeric_limits<double>::quiet_NaN();
+  const auto adjust_false=ewma_variance_covariance({{1,2,3},{2,1,nan},{4,5,2},{3,6,4}},2);
+  const double ewm_expected[][3]={{.8791208791208796,1,-.7596153846153845},
+      {1,4.241758241758243,.9903846153846159},{-.7596153846153845,.9903846153846159,1.7115384615384615}};
+  for(std::size_t i=0;i<3;++i)for(std::size_t j=0;j<3;++j)assert(std::abs(adjust_false[i][j]-ewm_expected[i][j])<1e-12);
+  const auto ewm_span_three=ewma_variance_covariance({{1,2,3},{2,1,nan},{4,5,2},{3,6,4}},3);
+  assert(std::abs(ewm_span_three[0][0]-1.3095238095238095)<1e-12);
+  assert(std::abs(ewm_span_three[0][1]-1.8333333333333333)<1e-12);
+  const auto ewm_leading_missing=ewma_variance_covariance({{nan,2},{1,3},{2,nan},{4,5}},2);
+  assert(std::abs(ewm_leading_missing[0][0]-2.6)<1e-12);
+  assert(std::abs(ewm_leading_missing[0][1]-3)<1e-12);
+  assert(std::abs(ewm_leading_missing[1][1]-2.75)<1e-12);
+  assert(std::isnan(ewma_variance_covariance({{1,2},{3,4}},1)[0][0]));
   const auto trend=trend_strength({{1,5},{2,5},{1,3},{1,4},{NAN,6},{2,8}},
                                   {"close","other"},2);
   assert((trend.columns==std::vector<std::string>{"close.trend_strength","other.trend_strength"}));

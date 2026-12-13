@@ -82,5 +82,7 @@ std::vector<std::vector<std::vector<double>>> ewma_covariance_sequence(
     const std::vector<std::vector<double>>& returns, double lambda = .94);
 std::vector<std::vector<double>> covariance_to_correlation(
     const std::vector<std::vector<double>>& covariance);
+std::vector<std::vector<double>> ewma_variance_covariance(
+    const std::vector<std::vector<double>>& observations, std::size_t span);
 
 }  // namespace tradeswift::technical_indicators

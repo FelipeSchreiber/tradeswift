@@ -272,4 +272,44 @@ std::vector<std::vector<double>> covariance_to_correlation(const std::vector<std
   return correlation;
 }
 
+namespace {
+double ewma_covariance(const std::vector<std::vector<double>>& values,std::size_t left,std::size_t right,std::size_t span){
+  const double alpha=2.0/(static_cast<double>(span)+1.0),decay=1-alpha,new_weight=alpha;
+  double sum_weight=1,sum_squared_weight=1,old_weight=1,covariance=0;
+  double mean_left=values.front()[left],mean_right=values.front()[right];
+  if(std::isnan(mean_left)||std::isnan(mean_right))mean_left=mean_right=std::numeric_limits<double>::quiet_NaN();
+  for(std::size_t row=1;row<values.size();++row){
+    const double x=values[row][left],y=values[row][right];
+    const bool observed=!std::isnan(x)&&!std::isnan(y);
+    if(!std::isnan(mean_left)){
+      sum_weight*=decay;sum_squared_weight*=decay*decay;old_weight*=decay;
+      if(observed){
+        const double old_mean_left=mean_left,old_mean_right=mean_right;
+        if(mean_left!=x)mean_left=(old_weight*old_mean_left+new_weight*x)/(old_weight+new_weight);
+        if(mean_right!=y)mean_right=(old_weight*old_mean_right+new_weight*y)/(old_weight+new_weight);
+        covariance=(old_weight*(covariance+(old_mean_left-mean_left)*(old_mean_right-mean_right))+
+                    new_weight*(x-mean_left)*(y-mean_right))/(old_weight+new_weight);
+        sum_weight+=new_weight;sum_squared_weight+=new_weight*new_weight;old_weight+=new_weight;
+        sum_weight/=old_weight;sum_squared_weight/=(old_weight*old_weight);old_weight=1;
+      }
+    }else if(observed){mean_left=x;mean_right=y;}
+  }
+  const double numerator=sum_weight*sum_weight,denominator=numerator-sum_squared_weight;
+  return denominator>0?(numerator/denominator)*covariance:std::numeric_limits<double>::quiet_NaN();
+}
+}
+
+std::vector<std::vector<double>> ewma_variance_covariance(
+    const std::vector<std::vector<double>>& observations,std::size_t span){
+  if(observations.empty()||span==0)throw std::invalid_argument("non-empty observations and positive span are required");
+  const auto columns=observations.front().size();
+  if(columns==0)throw std::invalid_argument("at least one column is required");
+  for(const auto& row:observations)if(row.size()!=columns)throw std::invalid_argument("observations must be rectangular");
+  std::vector<std::vector<double>> result(columns,std::vector<double>(columns));
+  for(std::size_t i=0;i<columns;++i)for(std::size_t j=i;j<columns;++j){
+    const double value=ewma_covariance(observations,i,j,span);result[i][j]=value;result[j][i]=value;
+  }
+  return result;
+}
+
 }  // namespace tradeswift::technical_indicators
