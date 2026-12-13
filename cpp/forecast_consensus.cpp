@@ -8,37 +8,55 @@
 #include <iomanip>
 #include <iterator>
 #include <map>
+#include <set>
 #include <stdexcept>
 
 namespace tradeswift::forecast {
 namespace {
-std::vector<Prediction> read(const std::filesystem::path& path) {
+std::vector<NumericRow> read(const std::filesystem::path& path) {
   std::ifstream input(path, std::ios::binary);
   if (!input) throw std::runtime_error("cannot read forecast CSV: " + path.string());
   const std::string content((std::istreambuf_iterator<char>(input)), {});
   const auto rows = tradeswift::parse_csv(content);
   if (rows.empty()) throw std::invalid_argument("Forecast CSV must contain date and predicted columns");
   const auto date = std::find(rows.front().begin(), rows.front().end(), "date");
-  const auto predicted = std::find(rows.front().begin(), rows.front().end(), "predicted");
-  if (date == rows.front().end() || predicted == rows.front().end())
-    throw std::invalid_argument("Forecast CSV must contain date and predicted columns: " + path.string());
+  if (date == rows.front().end())
+    throw std::invalid_argument("Forecast CSV must contain a date column: " + path.string());
   const auto date_column = static_cast<std::size_t>(date - rows.front().begin());
-  const auto value_column = static_cast<std::size_t>(predicted - rows.front().begin());
-  std::vector<Prediction> result;
-  for (std::size_t i = 1; i < rows.size(); ++i) {
-    if (rows[i].size() <= std::max(date_column, value_column)) throw std::invalid_argument("malformed forecast CSV row");
-    const auto& raw = rows[i][value_column];
-    std::optional<double> value;
-    if (!raw.empty() && raw != "NaN" && raw != "nan" && raw != "NA" && raw != "na") {
+  std::vector<std::size_t> numeric_columns;
+  for (std::size_t column = 0; column < rows.front().size(); ++column) {
+    if (column == date_column) continue;
+    bool numeric = true;
+    for (std::size_t i = 1; i < rows.size(); ++i) {
+      if (rows[i].size() <= column) throw std::invalid_argument("malformed forecast CSV row");
+      const auto& raw = rows[i][column];
+      if (raw.empty() || raw == "NaN" || raw == "nan" || raw == "NA" || raw == "na") continue;
       try {
         std::size_t used = 0;
-        const double parsed = std::stod(raw, &used);
-        if (used != raw.size()) throw std::runtime_error("Invalid prediction in " + path.string() + ": " + raw);
-        value = parsed;
-      } catch (const std::invalid_argument&) { throw std::runtime_error("Invalid prediction in " + path.string() + ": " + raw); }
-      catch (const std::out_of_range&) { throw std::runtime_error("Invalid prediction in " + path.string() + ": " + raw); }
+        (void)std::stod(raw, &used);
+        if (used != raw.size()) { numeric = false; break; }
+      } catch (const std::exception&) { numeric = false; break; }
     }
-    result.push_back({rows[i][date_column], value});
+    if (numeric) numeric_columns.push_back(column);
+  }
+  std::vector<NumericRow> result;
+  for (std::size_t i = 1; i < rows.size(); ++i) {
+    if (rows[i].size() <= date_column) throw std::invalid_argument("malformed forecast CSV row");
+    NumericRow row{rows[i][date_column], {}};
+    for (const auto column : numeric_columns) {
+      const auto& raw = rows[i][column];
+      if (raw.empty() || raw == "NaN" || raw == "nan" || raw == "NA" || raw == "na") {
+        row.values.push_back(std::nullopt);
+      } else {
+        try {
+          std::size_t used = 0;
+          const double value = std::stod(raw, &used);
+          if (used != raw.size()) throw std::runtime_error("Invalid numeric value in " + path.string() + ": " + raw);
+          row.values.push_back(value);
+        } catch (const std::exception&) { throw std::runtime_error("Invalid numeric value in " + path.string() + ": " + raw); }
+      }
+    }
+    result.push_back(std::move(row));
   }
   return result;
 }
@@ -53,21 +71,30 @@ std::string quote(const std::string& value) {
 std::vector<Consensus> combine(const std::vector<Prediction>& di,
                                const std::vector<Prediction>& ibov,
                                const std::vector<Prediction>& usdbrl) {
-  std::map<std::string, std::vector<std::optional<double>>> dates;
+  std::vector<std::vector<NumericRow>> rows(3);
   const std::vector<const std::vector<Prediction>*> assets{&di, &ibov, &usdbrl};
-  for (std::size_t asset = 0; asset < assets.size(); ++asset) {
-    for (const auto& row : *assets[asset]) {
-      auto [it, inserted] = dates.try_emplace(row.date, 3);
-      (void)inserted;
-      if (it->second[asset]) throw std::invalid_argument("Duplicate forecast date: " + row.date);
-      it->second[asset] = row.value;
+  for (std::size_t i = 0; i < assets.size(); ++i)
+    for (const auto& row : *assets[i]) rows[i].push_back({row.date, {row.value}});
+  return combine_numeric(rows);
+}
+
+std::vector<Consensus> combine_numeric(const std::vector<std::vector<NumericRow>>& assets) {
+  std::map<std::string, std::pair<int, double>> dates;
+  for (const auto& asset : assets) {
+    std::set<std::string> seen;
+    for (const auto& row : asset) {
+      if (!seen.insert(row.date).second) throw std::invalid_argument("Duplicate forecast date: " + row.date);
+      auto& totals = dates[row.date];
+      for (const auto& value : row.values) if (value && !std::isnan(*value)) {
+        ++totals.first;
+        totals.second += *value;
+      }
     }
   }
   std::vector<Consensus> result;
-  for (const auto& [date, values] : dates) {
-    int count = 0;
-    double sum = 0.0;
-    for (const auto& value : values) if (value && !std::isnan(*value)) { ++count; sum += *value; }
+  for (const auto& [date, totals] : dates) {
+    const int count = totals.first;
+    const double sum = totals.second;
     std::optional<int> signal;
     if (count == 3) signal = sum == 3.0 ? 1 : -1;
     result.push_back({date, count, sum, signal});
@@ -79,7 +106,7 @@ std::vector<Consensus> run_csv(const std::filesystem::path& di,
                                const std::filesystem::path& ibov,
                                const std::filesystem::path& usdbrl,
                                const std::filesystem::path& output_path) {
-  const auto rows = combine(read(di), read(ibov), read(usdbrl));
+  const auto rows = combine_numeric({read(di), read(ibov), read(usdbrl)});
   if (output_path.has_parent_path()) std::filesystem::create_directories(output_path.parent_path());
   std::ofstream output(output_path, std::ios::binary);
   if (!output) throw std::runtime_error("cannot write forecast consensus CSV: " + output_path.string());
