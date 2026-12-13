@@ -25,6 +25,17 @@ class PortfolioOptimizerTest {
         assertTrue(java.util.Arrays.stream(a.weights()).allMatch(x -> x >= 0));
         assertEquals(1, java.util.Arrays.stream(a.weights()).sum(), 1e-12);
     }
+    @Test void exposesCompletePythonEvaluationMetricBlock() {
+        var m = PortfolioOptimizer.metrics(new double[]{.1, -.1, .2, -.2});
+        assertEquals(4.0, m.get("n"));
+        assertEquals(.2, m.get("best"), 1e-12);
+        assertEquals(-.2, m.get("worst"), 1e-12);
+        assertEquals(0.0, m.get("mean_daily"), 1e-12);
+        assertEquals(Math.sqrt(.1 / 3), m.get("vol_daily"), 1e-12);
+        assertEquals(1.0, m.get("omega"), 1e-12);
+        assertEquals(0.0, m.get("skew"), 1e-12);
+        assertEquals(-1.64, m.get("kurtosis"), 1e-12);
+    }
     @Test void rejectsMalformedMatricesAndUnknownAlgorithms() {
         assertThrows(IllegalArgumentException.class, () -> PortfolioOptimizer.optimize(new double[][]{{.1}, {.2,.3}}, "sharpe", "higher", "equal_weight", 1, 10));
         assertThrows(IllegalArgumentException.class, () -> PortfolioOptimizer.optimize(new double[][]{{.1}}, "sharpe", "higher", "slsqp", 1, 10));
