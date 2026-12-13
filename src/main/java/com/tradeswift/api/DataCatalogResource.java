@@ -200,8 +200,8 @@ public class DataCatalogResource {
             ObjectNode result = mapper.createObjectNode().put("ok", true)
                     .put("dataset_id", "binance/binance-" + symbol.toLowerCase() + "-" + interval.toLowerCase())
                     .put("rows", candles.size())
-                    .put("coverage_start", LocalDate.ofInstant(Instant.ofEpochMilli(candles.get(0).openTime()), ZoneOffset.UTC).toString())
-                    .put("coverage_end", LocalDate.ofInstant(Instant.ofEpochMilli(candles.get(candles.size() - 1).openTime()), ZoneOffset.UTC).toString())
+                    .put("coverage_start", csvTime(candles.get(0).openTime()))
+                    .put("coverage_end", csvTime(candles.get(candles.size() - 1).openTime()))
                     .put("datapackage", packagePath.toString());
             return Response.ok(result).build();
         } catch (InterruptedException ex) {

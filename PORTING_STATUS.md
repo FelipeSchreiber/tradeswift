@@ -104,6 +104,9 @@ CSV/JSON/NDJSON resources, and fetch and ingest Binance OHLCV through the
 public Spot API. Parquet preview and exact pandas CSV/hash parity remain
 unverified. Catalog roots default to `data_lake/ckan` and can be overridden
 with `TRADESWIFT_CKAN_DIR` or the `tradeswift.ckan.dir` system property.
+The Binance ingest response now formats coverage bounds as UTC timestamps,
+matching the Python route; datapackage coverage extras remain date-only as in
+the Python CKAN adapter. A local mock Binance response verifies both shapes.
 
 The CVM company-statement processors now discover DFP/ITR CSV files, decode
 Latin-1 semicolon input, build balance-sheet snapshots and DRE/DVA YTD/LTM

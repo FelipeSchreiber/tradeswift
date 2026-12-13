@@ -103,12 +103,14 @@ class DataCatalogResourceTest {
             assertEquals(200, response.getStatus());
             JsonNode body = mapper.valueToTree(response.getEntity());
             assertEquals(2, body.path("rows").asInt());
-            assertEquals("2024-01-02", body.path("coverage_start").asText());
-            assertEquals("2024-01-03", body.path("coverage_end").asText());
+            assertEquals("2024-01-02 00:00:00+00:00", body.path("coverage_start").asText());
+            assertEquals("2024-01-03 00:00:00+00:00", body.path("coverage_end").asText());
             JsonNode packageResponse = mapper.readTree(Files.readString(
                     Path.of(body.path("datapackage").asText())));
             assertEquals(2, packageResponse.path("resources").get(0).path("rowcount").asInt());
             assertTrue(packageResponse.path("resources").get(0).path("hash").asText().startsWith("sha256:"));
+            assertEquals("2024-01-02", packageResponse.path("extras").path("coverage_start").asText());
+            assertEquals("2024-01-03", packageResponse.path("extras").path("coverage_end").asText());
             JsonNode catalog = mapper.valueToTree(resource.catalog().getEntity());
             assertEquals(2, catalog.path("stats").path("n_datasets").asInt());
             var preview = resource.resourcePreview("binance", "binance-btcusdt-1d", "btcusdt-1d", 2);
