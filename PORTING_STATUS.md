@@ -186,9 +186,7 @@ dataset slug normalization, pandas dtype mapping, optional metadata
 serialization, and CKAN persistence/upsert flow are represented in both
 targets. Java and C++ serialize the same Python-generated datapackage fixture.
 Pipe tests verify resource bytes, SHA-256/statistics, readback, and idempotent
-resource/catalog upserts. The pipe accepts already serialized bytes; Python
-DataFrame encoding/decoding, exact CSV/JSON/NDJSON byte parity, and parquet
-support remain open. The standalone DataLake path manager is ported and tested.
+resource/catalog upserts. The pipe serializes ordered scalar rows to fixture-matched CSV and JSON/NDJSON record arrays. Typed readback, JSON date/precision/Unicode edges, Parquet, and broad pandas CSV parity remain open. The standalone DataLake path manager is ported and tested.
 Java 21 `mvn -q test` passed all 179 tests after these additions.
 
 The deprecated rolling correlation-determinant script now has Java and C++
