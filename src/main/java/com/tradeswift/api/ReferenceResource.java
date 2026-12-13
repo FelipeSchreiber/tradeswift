@@ -150,6 +150,7 @@ public class ReferenceResource {
                     || "/api/other-data/cvm-balancos/plan/".equals(path)
                     || "/api/other-data/cvm-balancos/pull/".equals(path)
                     || "/api/localvol/decompose/".equals(path) || "/api/greeks/".equals(path) || "/api/simulate/".equals(path) || "/api/price/".equals(path)
+                    || "/api/binance/status/".equals(path) || "/api/binance/options/chain/".equals(path)
                     || "/api/experimental/portfolio-opt/optimize/".equals(path)) {
                 String url = request.getUriInfo().getRequestUri().toASCIIString();
                 int query = url.indexOf('?');
@@ -163,12 +164,13 @@ public class ReferenceResource {
                     "/api/hedge-funds/all-quant-funds", "/api/hedge-funds/industry-funds", "/api/portfolio-opt/catalog",
                     "/api/portfolio-opt/assets", "/api/valuation-credito/companies", "/api/valuation-credito/balance-sheet",
                     "/api/setores/industria-fundos/aum-por-categoria", "/api/ibov/composition", "/api/ibov/analytics",
-                    "/api/other-data/cvm-balancos/status", "/api/other-data/cvm-balancos/plan").contains(path)
+                    "/api/other-data/cvm-balancos/status", "/api/other-data/cvm-balancos/plan",
+                    "/api/binance/status", "/api/binance/options/chain").contains(path)
                     && !"GET".equals(request.getMethod()))
                     || (Set.of("/api/experimental/portfolio-opt/optimize", "/api/evaluation/evaluate", "/api/surface",
                     "/api/observed-vol", "/api/interpolation", "/api/localvol/surface", "/api/localvol/decompose",
                     "/api/localvol/price", "/api/greeks", "/api/simulate", "/api/price", "/api/other-data/cvm-balancos/pull").contains(path)
-                    && !"POST".equals(request.getMethod())) {
+                    && !"POST".equals(request.getMethod()))) {
                 request.abortWith(Response.status(405).header("Allow",
                         Set.of("/api/experimental/portfolio-opt/optimize", "/api/evaluation/evaluate", "/api/surface",
                                 "/api/observed-vol", "/api/interpolation", "/api/localvol/surface", "/api/localvol/decompose",
