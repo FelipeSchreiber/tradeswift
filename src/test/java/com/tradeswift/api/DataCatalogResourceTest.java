@@ -119,4 +119,12 @@ class DataCatalogResourceTest {
             server.stop(0);
         }
     }
+
+    @Test void binanceIngestRejectsInvalidRequestTypesBeforeFetching() throws Exception {
+        assertEquals(422, resource.ingestBinance(mapper.readTree("null")).getStatus());
+        assertEquals(422, resource.ingestBinance(mapper.readTree("{\"symbol\":null}")).getStatus());
+        assertEquals(422, resource.ingestBinance(mapper.readTree("{\"interval\":2}")).getStatus());
+        assertEquals(422, resource.ingestBinance(mapper.readTree("{\"start\":7}")).getStatus());
+        assertEquals(422, resource.ingestBinance(mapper.readTree("{\"limit\":2.5}")).getStatus());
+    }
 }

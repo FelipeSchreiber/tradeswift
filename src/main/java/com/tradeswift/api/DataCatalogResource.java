@@ -182,14 +182,28 @@ public class DataCatalogResource {
     @Path("/ingest/binance")
     @Consumes(MediaType.APPLICATION_JSON)
     public Response ingestBinance(JsonNode request) {
+        if (request == null || !request.isObject()) return error(422, "request must be an object");
+        for (String field : List.of("symbol", "interval")) {
+            JsonNode value = request.get(field);
+            if (value != null && !value.isTextual()) return error(422, field + " must be a string");
+        }
+        for (String field : List.of("start", "end")) {
+            JsonNode value = request.get(field);
+            if (value != null && !value.isNull() && !value.isTextual())
+                return error(422, field + " must be a string or null");
+        }
         String symbol = request.path("symbol").asText("BTCUSDT");
         String interval = request.path("interval").asText("1d");
         String start = optionalText(request, "start");
         String end = optionalText(request, "end");
         JsonNode limitNode = request.get("limit");
-        Integer requestedLimit = limitNode == null ? 1000 : limitNode.isNull() ? null
-                : limitNode.isNumber() && limitNode.asDouble() == limitNode.asInt() ? limitNode.asInt()
-                : limitNode.isTextual() ? parseLimit(limitNode.asText()) : null;
+        Integer requestedLimit;
+        if (limitNode == null) requestedLimit = 1000;
+        else if (limitNode.isNull()) requestedLimit = null;
+        else if (limitNode.isNumber() && limitNode.asDouble() == limitNode.asInt()) requestedLimit = limitNode.asInt();
+        else if (limitNode.isTextual()) requestedLimit = parseLimit(limitNode.asText());
+        else if (limitNode.isBoolean()) requestedLimit = limitNode.asBoolean() ? 1 : 0;
+        else requestedLimit = null;
         try {
             if (limitNode != null && !limitNode.isNull() && requestedLimit == null)
                 return error(422, "limit must be an integer");
