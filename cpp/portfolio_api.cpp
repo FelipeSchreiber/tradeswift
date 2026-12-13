@@ -1,5 +1,6 @@
 #include "portfolio_api.hpp"
 #include "numpy_random.hpp"
+#include "portfolio_optimizer.hpp"
 #include "../third_party/nlohmann/json.hpp"
 
 #include <cmath>
@@ -161,4 +162,41 @@ EvaluationResponse portfolio_assets_response(std::string_view query) {
     return {500, "Internal Server Error"};
   }
 }
+
+EvaluationResponse portfolio_optimize_response(std::string_view body) {
+  try {
+    const auto input = J::parse(body);
+    if (!input.is_object() || !input.contains("returns") || !input["returns"].is_array())
+      return {422, R"({"detail":"returns must be a two-dimensional array"})"};
+    std::vector<std::vector<double>> returns;
+    for (const auto& row : input["returns"]) {
+      if (!row.is_array()) return {422, R"({"detail":"returns must be a two-dimensional array"})"};
+      std::vector<double> values;
+      for (const auto& value : row) {
+        if (!value.is_number()) return {422, R"({"detail":"returns must contain only numbers"})"};
+        values.push_back(value.get<double>());
+      }
+      returns.push_back(std::move(values));
+    }
+    const auto metric = input.value("metric", std::string("sharpe"));
+    const auto direction = input.value("direction", std::string("higher"));
+    const auto algorithm = input.value("algorithm", std::string("random_search"));
+    const auto seed = input.value("seed", std::uint64_t{7});
+    const auto iterations = input.value("iterations", std::size_t{4000});
+    const auto result = optimize_portfolio(returns, metric, direction, algorithm, seed, iterations);
+    J history = J::array();
+    for (const auto& item : result.history) history.push_back({{"n", item.first}, {"value", item.second}});
+    return {200, J({{"weights", result.weights}, {"metrics", result.metrics},
+                    {"objective", result.metrics.at(metric)},
+                    {"n_eval", result.evaluations}, {"history", history}}).dump()};
+  } catch (const nlohmann::json::exception&) {
+    return {422, R"({"detail":"invalid JSON or field type"})"};
+  } catch (const std::invalid_argument& error) {
+    return {422, J({{"detail", error.what()}}).dump()};
+  } catch (const std::exception& error) {
+    std::cerr << "portfolio optimization failed: " << error.what() << '\n';
+    return {500, "Internal Server Error"};
+  }
+}
+
 }

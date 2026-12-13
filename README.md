@@ -34,8 +34,12 @@ Python runtime or Python application dependency.
 | `POST` | `/api/evaluation/evaluate` | Validates and evaluates a strategy return series |
 | `GET` | `/api/portfolio-opt/catalog` | Portfolio metric and algorithm catalog |
 | `GET` | `/api/portfolio-opt/assets` | Seeded synthetic asset metadata and business dates |
+| `POST` | `/api/experimental/portfolio-opt/optimize` | Experimental caller-supplied return-matrix optimizer |
 
 Other paths are intentionally not implemented in this batch.
+The experimental optimizer is not compatible with the original optimization
+endpoint and has not been validated for numerical parity. The catalog matches
+the original, but SLSQP and differential evolution are not implemented.
 The surface endpoint currently supports non-negative seeds up to 2^64-1;
 unusual JSON parsing and validation diagnostics may differ from the original.
 The observed-vol endpoint accepts the same market object, uses seed + 1 and

@@ -47,12 +47,12 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 
 This ledger is an initial source-tree inventory, not a claim that every file has been fully compared. Java Maven package passed 53 tests after integrating the optimizer core. C++ `make test` passed after integrating its optimizer and CVM endpoints.
 
-The optimizer cores are not wired to HTTP or verified as Python-equivalent. Their random number generation and analytic methods differ from Python. SVI/SABR calibration is not implemented: attempted bounded solvers did not reproduce SciPy reliably. CVM fund ordering is deterministic but differs from pandas for ties; a limit cutting a tie can select different funds.
+The optimizer cores are not verified as Python-equivalent. A matrix-based experimental API exists at `/api/experimental/portfolio-opt/optimize`; this is not the Python API contract. Random number generation and analytic methods differ from Python. SVI/SABR calibration is not implemented: attempted bounded solvers did not reproduce SciPy reliably. CVM fund ordering is deterministic but differs from pandas for ties; a limit cutting a tie can select different funds.
 
 
-## Portfolio optimization slice (implemented, not yet wired to HTTP)
+## Portfolio optimization slice (experimental)
 
 - Added `cpp/portfolio_optimizer.hpp/.cpp` with 12 Python-compatible metric identifiers, long-only simplex projection, equal-weight baseline, seeded Dirichlet Monte Carlo search, and covariance-based minimum-variance / maximum-Sharpe candidates.
-- Added `tests/portfolio_optimizer_test.cpp` and wired it into `make test`.
-- SLSQP and differential evolution are intentionally not advertised as implemented; these require dedicated solver implementations and parity tests.
+- Added `tests/portfolio_optimizer_test.cpp` and wired it into `make test`; corrected the test target variable in the Makefile.
+- The original catalog includes SLSQP and differential evolution; neither is implemented in the experimental optimizer.
 - `make test` passed including the optimizer test after defining its build target.
