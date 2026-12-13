@@ -21,7 +21,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 | `backtest_engine/backtest_engine.py` | Backtest return/equity core | Backtest return/equity core | CSV ingestion, duplicate dates, Plotly output, and full input edge-case parity |
 | `src/cvm_funds.py` and `api/routers/hedge_funds.py` | CVM endpoints and AUM time series | CVM endpoints and AUM time series | Full hedge-fund routes, CSV edge cases and tied-order differences |
 | `data/collectors/cvm/*` | Not ported | Not ported | CVM ingestion, schemas, retry/cache, data validation |
-| `data/processors/cvm_balancos/*` | Shared utilities and balance-sheet series builder ported | Shared utilities and balance-sheet series builder ported | Income-statement builder and CSV ingestion remain |
+| `data/processors/cvm_balancos/*` | Shared utilities, balance-sheet builder, and DRE/DVA YTD/LTM builder ported | Shared utilities, balance-sheet builder, and DRE/DVA YTD/LTM builder ported | Raw CSV ingestion and output-file wrappers remain |
 | `data/processors/funds/*` | TP_FUNDO correction, monthly categories, AUM indices, same-base performance, CDI excess returns and rolling AUM changes ported | TP_FUNDO correction, monthly categories, AUM indices, same-base performance, CDI excess returns and rolling AUM changes ported | CDA/file ingestion and remaining fund performance/category workflows |
 | `data/collectors/market/*`, `data/collectors/macro/*` | Not ported | Not ported | Market/macro ingestion interfaces and fixtures |
 | `etl/*` | Threshold signal, daily close-return, policy-signal split, first-difference and daily OHLC transforms ported | Threshold signal, daily close-return, policy-signal split, first-difference and daily OHLC transforms ported | Remaining file wrappers, ETL stages, schemas, idempotency and error handling |
@@ -73,6 +73,12 @@ public Spot API. The C++ target uses the `curl` executable for HTTPS requests.
 Parquet preview and exact pandas CSV/hash parity remain unverified. Catalog
 roots default to `data_lake/ckan` and can be overridden with
 `TRADESWIFT_CKAN_DIR`.
+
+The CVM company-statement processors now build balance-sheet snapshots and
+DRE/DVA YTD/LTM series in memory, including current-period filtering, latest
+refilings, scale normalization, annual-flow selection, zero-period removal,
+and D&A sign normalization. CSV discovery/decoding and the Python output-file
+wrappers are still unported.
 
 The strategy and portfolio domain objects now have native C++ models,
 signal-to-return calculations, cumulative-return calculations, and JSON
