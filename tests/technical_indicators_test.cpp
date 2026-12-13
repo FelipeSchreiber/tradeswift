@@ -23,5 +23,20 @@ int main() {
   const auto averages=moving_average(close,2,3);
   assert(std::abs(averages.fast[1]-9.5)<1e-12&&std::abs(averages.slow[2]-9)<1e-12&&std::abs(averages.difference[2]+.5)<1e-12);
   assert((moving_average_signals(close.size())==std::vector<int>(close.size(),0)));
+  const std::vector<double> macd_close={10,9,8,7,6,7,8,9,10,9,8,7,8,9,10};
+  const auto macd_result=macd(macd_close,3,5,2);
+  assert(std::abs(macd_result.fast_ema[4]-6.9375)<1e-12);
+  assert(std::abs(macd_result.signal_line[4]+.5941358024691368)<1e-12);
+  assert(std::abs(macd_result.histogram[5]-.05319787379972574)<1e-12);
+  assert((macd_signals(macd_result.histogram)==std::vector<int>{0,-1,0,0,0,1,0,0,0,-1,0,0,1,0,0}));
+  std::vector<double> high,low;for(double value:macd_close){high.push_back(value+1);low.push_back(value-1);}
+  const auto stochastic_result=stochastic(high,low,macd_close,3,2);
+  assert(std::abs(stochastic_result.percent_k[2]-25)<1e-12);
+  assert(std::abs(stochastic_result.percent_d[5]-45.83333333333333)<1e-12);
+  assert(std::abs(stochastic_result.stochastic_signal[5]-33.33333333333334)<1e-12);
+  assert((stochastic_signals(stochastic_result.percent_k,stochastic_result.percent_d)==std::vector<int>{0,0,0,0,0,1,0,0,0,-1,0,0,1,0,0}));
+  const auto cci_result=cci(high,low,macd_close,3);
+  assert(std::abs(cci_result.cci[2]+100)<1e-10&&std::abs(cci_result.cci[5]-50)<1e-10);
+  assert((cci_signals(cci_result.cci)==std::vector<int>{0,0,0,0,0,1,0,0,0,-1,0,0,1,0,0}));
   std::cout<<"Technical indicator reference tests passed\n";
 }

@@ -11,6 +11,9 @@ struct BollingerResult {
   std::map<double,Band> bands;
 };
 struct MovingAverageResult { std::vector<double> fast, slow, difference; };
+struct MacdResult { std::vector<double> fast_ema, slow_ema, line, signal_line, histogram; };
+struct StochasticResult { std::vector<double> percent_k, percent_d, stochastic_signal; };
+struct CciResult { std::vector<double> typical_price, cci; };
 
 std::vector<double> rsi(const std::vector<double>& close, std::size_t window = 14);
 std::vector<int> rsi_signals(const std::vector<double>& rsi,
@@ -24,5 +27,16 @@ std::vector<int> bollinger_signals(const std::vector<double>& close,
 MovingAverageResult moving_average(const std::vector<double>& close,
                                    std::size_t fast_window, std::size_t slow_window);
 std::vector<int> moving_average_signals(std::size_t size);
+MacdResult macd(const std::vector<double>& close, std::size_t short_window = 12,
+                std::size_t long_window = 26, std::size_t signal_window = 9);
+std::vector<int> macd_signals(const std::vector<double>& histogram);
+StochasticResult stochastic(const std::vector<double>& high, const std::vector<double>& low,
+                            const std::vector<double>& close, std::size_t k_window = 14,
+                            std::size_t d_window = 3);
+std::vector<int> stochastic_signals(const std::vector<double>& percent_k,
+                                    const std::vector<double>& percent_d);
+CciResult cci(const std::vector<double>& high, const std::vector<double>& low,
+              const std::vector<double>& close, std::size_t window = 20);
+std::vector<int> cci_signals(const std::vector<double>& cci, double threshold = 100);
 
 }  // namespace tradeswift::technical_indicators
