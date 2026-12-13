@@ -57,7 +57,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 
 ## Current limitations
 
-This ledger is an initial source-tree inventory, not a claim that every file has been fully compared. Latest Java 21 `mvn -q test` passed all 159 tests, including Python-figure backtest parity, reusable strategy/evaluation metric helpers, the paginated Binance collector, EWMA variance-covariance fixtures, and CVM daily-informe file-workflow fixtures. Latest C++ `make test` passed, including Python-figure backtest parity, the strategy metric helper tests, the complete API contract scripts, and CVM daily-informe fixtures.
+This ledger is an initial source-tree inventory, not a claim that every file has been fully compared. Latest Java 21 `mvn -q test` passed all 179 tests with zero failures. Latest C++ `make test` passed with the full API contract scripts and the pandas-backed indicator, CKAN, ETL, CVM, and market fixtures.
 
 Java and C++ Black-Scholes pricing now accept arbitrary-rank array inputs for
 the four array-capable `gk_price` arguments, including NumPy-style trailing-axis
@@ -234,9 +234,10 @@ serialization, and CKAN persistence/upsert flow are represented in both
 target languages. A shared Python-generated datapackage fixture checks
 optional-field omission, resource schema/primary key, byte/hash/row statistics,
 and timestamps. Pipe tests cover resource readback and idempotent upserts. The
-pipe accepts already serialized bytes; Python DataFrame encoding/decoding,
-exact CSV/JSON/NDJSON byte parity, and parquet support remain open. The
-standalone DataLake path manager is ported and tested.
+pipe serializes ordered scalar rows to fixture-matched CSV and JSON/NDJSON
+record arrays. Typed readback, JSON date/precision/Unicode edges, Parquet, C++
+non-UTF-8 CSV encoding, and broad pandas CSV parity remain open. The standalone
+DataLake path manager is ported and tested.
 
 After the schema, DataLake, CKAN persistence, rolling determinant, and MACD CSV
 workflow additions, the complete C++ `make test` suite passed, including
