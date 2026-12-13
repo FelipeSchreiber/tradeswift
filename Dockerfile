@@ -3,7 +3,7 @@ WORKDIR /src
 COPY cpp/ cpp/
 COPY third_party/ third_party/
 RUN g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -pthread \
-    cpp/main.cpp cpp/evaluation.cpp cpp/cvm_funds.cpp cpp/hedge_funds.cpp cpp/data_catalog.cpp cpp/surface_api.cpp cpp/portfolio_api.cpp cpp/portfolio_optimizer.cpp cpp/strategy_simulation.cpp cpp/black_scholes.cpp cpp/volatility_models.cpp \
+    cpp/main.cpp cpp/evaluation.cpp cpp/cvm_funds.cpp cpp/hedge_funds.cpp cpp/data_catalog.cpp cpp/strategy_portfolio.cpp cpp/surface_api.cpp cpp/portfolio_api.cpp cpp/portfolio_optimizer.cpp cpp/strategy_simulation.cpp cpp/black_scholes.cpp cpp/volatility_models.cpp \
     cpp/local_vol_surface.cpp cpp/log_spot_simulation.cpp cpp/numpy_random.cpp \
     cpp/market_surface.cpp cpp/smile_interpolation.cpp -o /tradeswift-api
 
