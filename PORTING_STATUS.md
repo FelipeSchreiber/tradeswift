@@ -24,7 +24,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 | `data/processors/cvm_balancos/*` | Shared utilities, balance-sheet and DRE/DVA YTD/LTM builders, Latin-1 CSV ingestion and CSV outputs ported | Shared utilities, balance-sheet and DRE/DVA YTD/LTM builders, Latin-1 CSV ingestion and CSV outputs ported | Python CLI summaries and exact pandas CSV formatting parity remain |
 | `data/processors/funds/*` | TP_FUNDO correction, monthly categories, AUM indices, same-base performance, CDI excess returns, rolling AUM changes, information ratio, and risk-budget allocation ported | TP_FUNDO correction, monthly categories, AUM indices, same-base performance, CDI excess returns, rolling AUM changes, information ratio, and risk-budget allocation ported | CDA/file ingestion, plotting, and remaining workflows |
 | `data/lake.py` | `DataLake` root/category creation, `.parquet` asset paths, clear, and representation | `DataLake` root/category creation, `.parquet` asset paths, clear, and representation | Default root/configuration convention differences; data formats are handled by callers |
-| `data/ckan/schema.py`, `data/collectors/market/*`, `data/collectors/macro/*` | Frictionless `Field`/`Resource`/`Dataset` metadata model, slug/type helpers, Binance Spot collector and route ingestion; Python macro package contains no collector implementation | Frictionless `Field`/`Resource`/`Dataset` metadata model, slug/type helpers, Binance Spot collector and route ingestion | Generic CKANPipe dataframe ingest/read, DataLake manager, parquet support, and future macro collectors |
+| `data/ckan/schema.py`, `data/ckan/pipe.py`, `data/collectors/market/*`, `data/collectors/macro/*` | Frictionless metadata model plus CKAN file materialization, SHA-256/statistics, datapackage/catalog upserts and readback of resource bytes; Binance Spot collector and route ingestion | Same CKAN metadata/persistence functions; Binance Spot collector and route ingestion | Python DataFrame serialization/readback, exact JSON/NDJSON/CSV byte parity, parquet engine, and future macro collectors |
 | `etl/*` | Threshold signal, daily close-return, policy-signal split, first-difference and daily OHLC transforms ported | Threshold signal, daily close-return, policy-signal split, first-difference and daily OHLC transforms ported | Remaining file wrappers, ETL stages, schemas, idempotency and error handling |
 | `strategies/indicators/*` | Nine technical-indicator cores, trend strength, carry ratio, rolling mode, EWMA correlation/covariance and pandas `adjust=False` terminal variance-covariance matrix ported | Nine technical-indicator cores, trend strength, carry ratio, rolling mode, EWMA correlation/covariance and pandas `adjust=False` terminal variance-covariance matrix ported | Determinant and zero-mean Mahalanobis numeric cores added; CSV/plot wrappers and broad missing-data parity remain |
 | `strategies/forecasting_returns/*` | Three-asset forecast consensus and forecast-vs-return anomaly CSV workflows ported | Three-asset forecast consensus and forecast-vs-return anomaly CSV workflows ported | XGBoost/model-selection workflows, ROC and Plotly output, date parsing and reproducible evaluation |
@@ -153,7 +153,7 @@ persistence shared in shape with C++. Python pickle files still need a
 conversion path; pickle bytes are not a portable Java/C++ interchange format.
 
 Latest full Java acceptance run (2026-12-13): Java 21 `mvn -q test` passed all
-163 tests. The suite exercised the Java API, including the legacy `POST
+165 tests. The suite exercised the Java API, including the legacy `POST
 /api/price` route and its `GET` method response. Live Binance access and
 byte-for-byte pandas CSV/hash parity remain unverified.
 
@@ -181,10 +181,11 @@ byte-for-byte pandas CSV/hash parity remain unverified.
 - GitHub reports no push-triggered workflow runs for the workflow commits at the time of inspection. CI execution is therefore not yet verified.
 
 The generic Frictionless schema model (`Field`, `Resource`, `Dataset`),
-dataset slug normalization, pandas dtype mapping, and optional metadata
-serialization are now represented in both targets. Java and C++ serialize the
-same Python-generated datapackage fixture, including omitted optional fields,
-resource schema/primary key, byte/hash/row statistics, and timestamps. Generic
-DataFrame-backed CKANPipe ingestion/readback and the standalone DataLake helper
-remain unported; this is a model/serialization slice, not completion of the
-CKAN subsystem.
+dataset slug normalization, pandas dtype mapping, optional metadata
+serialization, and CKAN persistence/upsert flow are represented in both
+targets. Java and C++ serialize the same Python-generated datapackage fixture.
+Pipe tests verify resource bytes, SHA-256/statistics, readback, and idempotent
+resource/catalog upserts. The pipe accepts already serialized bytes; Python
+DataFrame encoding/decoding, exact CSV/JSON/NDJSON byte parity, and parquet
+support remain open. The standalone DataLake path manager is ported and tested.
+Java 21 `mvn -q test` passed all 165 tests after these additions.
