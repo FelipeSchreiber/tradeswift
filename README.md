@@ -9,7 +9,10 @@ This is a **partial** Java 21 / Quarkus rewrite. `GET /api/health`,
 is not implemented.
 The experimental matrix-based optimizer is available separately at
 `POST /api/experimental/portfolio-opt/optimize`; its contract and algorithms
-do not match the Python portfolio optimization API.
+do not match the Python portfolio optimization API. It supports equal-weight,
+minimum-variance, maximum-Sharpe, and random search; generated assets, the full
+six-algorithm suite, equity/drawdown outputs, rankings, and runtime metadata
+remain outstanding.
 Scalar Black-Scholes, SVI,
 SABR, local-volatility and seeded
 simulation primitives are not exposed through the API. The PCG64 normal sampler
