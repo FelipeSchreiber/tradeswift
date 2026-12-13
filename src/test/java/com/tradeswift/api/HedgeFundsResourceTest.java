@@ -24,6 +24,24 @@ class HedgeFundsResourceTest {
     }
 
     @Test
+    void fundTableUsesLatestCompletePositiveAumRows(@TempDir Path tempDir) throws Exception {
+        Files.writeString(tempDir.resolve("cdi_quant_feeder_funds.csv"), """
+                CNPJ_FUNDO,DT_COMPTC,VL_PATRIM_LIQ,nome_fundo_42000,optional
+                A,2024-01-01,1000000000,Fund A,x
+                A,2024-01-02,2000000000,Fund A,x
+                B,2024-01-02,1000000000,Fund B,x
+                C,2024-01-02,500000000,Fund C,
+                D,2024-01-02,-1,Fund D,x
+                """);
+        assertEquals(Map.of("title","Active Quant Funds","data",List.of(
+                Map.of("cnpj","A","name","Fund A","aum_mm",2000.0,"pct_total",66.67),
+                Map.of("cnpj","B","name","Fund B","aum_mm",1000.0,"pct_total",33.33))),
+                HedgeFundsResource.fundTable(tempDir));
+        assertEquals(Map.of("title","Fund Table","data",List.of()),
+                HedgeFundsResource.fundTable(tempDir.resolve("missing")));
+    }
+
+    @Test
     void missingAndUnsupportedDataMatchOriginalFallback() throws Exception {
         assertEquals(Map.of("title", "Quant Sector AUM", "series", Map.of()),
                 HedgeFundsResource.aumTimeSeries(Path.of("data/processors/funds/index_master_aum_weighted_pct.csv")));
@@ -68,6 +86,10 @@ class HedgeFundsResourceTest {
 
     @Test
     void performanceEndpointsSupportMethodsAndRedirects() {
+        String table="/api/hedge-funds/fund-table";
+        given().get(table).then().statusCode(200);
+        given().redirects().follow(false).get(table+"/").then().statusCode(307);
+        given().post(table).then().statusCode(405);
         for (String endpoint : List.of("top-quant-funds", "selected-quant-funds", "all-quant-funds", "industry-funds")) {
             String path = "/api/hedge-funds/" + endpoint;
             given().get(path).then().statusCode(200);

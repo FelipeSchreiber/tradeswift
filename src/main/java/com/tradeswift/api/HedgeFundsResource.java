@@ -29,12 +29,45 @@ public class HedgeFundsResource {
     String directory;
 
     private record Point(LocalDate date, double value) {}
+    private record Fund(String cnpj, String date, String name, double aum, boolean complete) {}
     private record CsvData(Set<String> columns, List<CSVRecord> rows) {}
 
     @GET
     @Path("/hedge-funds/aum-time-series")
     public Map<String, Object> aumTimeSeries() throws IOException {
         return aumTimeSeries(java.nio.file.Path.of(directory, "index_master_aum_weighted_pct.csv"));
+    }
+
+    @GET
+    @Path("/hedge-funds/fund-table")
+    public Map<String,Object> fundTable() throws IOException {
+        return fundTable(java.nio.file.Path.of(directory));
+    }
+
+    static Map<String,Object> fundTable(java.nio.file.Path directory) throws IOException {
+        CsvData csv=readCsv(directory.resolve("cdi_quant_feeder_funds.csv"));
+        if(csv.rows().isEmpty())return Map.of("title","Fund Table","data",List.of());
+        if(!csv.columns().containsAll(Set.of("CNPJ_FUNDO","DT_COMPTC","VL_PATRIM_LIQ")))
+            throw new IllegalArgumentException("missing hedge-fund table CSV columns");
+        Map<String,Fund> latest=new LinkedHashMap<>();double total=0;
+        for(CSVRecord row:csv.rows()) {
+            String cnpj=row.get("CNPJ_FUNDO"),date=row.get("DT_COMPTC");
+            LocalDate.parse(date);
+            double amount=Double.parseDouble(row.get("VL_PATRIM_LIQ"));
+            if(!Double.isFinite(amount))throw new IllegalArgumentException("non-finite fund AUM");
+            boolean complete=row.isConsistent();
+            for(String value:row)if(value.isEmpty()||value.equalsIgnoreCase("nan")||value.equalsIgnoreCase("n/a"))complete=false;
+            String name=csv.columns().contains("nome_fundo_42000")?row.get("nome_fundo_42000"):"";
+            Fund previous=latest.get(cnpj);
+            if(previous==null||date.compareTo(previous.date())>0)latest.put(cnpj,new Fund(cnpj,date,name,amount,complete));
+        }
+        List<Fund> active=new ArrayList<>();
+        for(Fund fund:latest.values())if(fund.complete()&&fund.aum()>0){active.add(fund);total+=fund.aum();}
+        active.sort(Comparator.comparingDouble(Fund::aum).reversed());
+        List<Map<String,Object>> rows=new ArrayList<>();
+        for(Fund fund:active)rows.add(Map.of("cnpj",fund.cnpj(),"name",fund.name(),
+                "aum_mm",Math.rint(fund.aum()/1e4)/100,"pct_total",Math.rint(fund.aum()/total*10000)/100));
+        return Map.of("title","Active Quant Funds","data",rows);
     }
 
     @GET
