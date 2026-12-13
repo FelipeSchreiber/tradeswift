@@ -203,6 +203,6 @@ unverified.
   dimension bounds (2–100 assets and 60–2,520 observations), treats a null
   direction as the metric default, and distinguishes validation failures (422)
   from optimizer value errors (400). Tests cover the lower-volatility direction,
-  negative seeds, unknown metrics/algorithms, and boundary rejection. This only
-  aligns the request contract; optimizer algorithms and generated numerical
-  results still differ from Python.
+  negative seeds, explicit-null metric rejection, unknown metrics/algorithms,
+  and boundary rejection. This only aligns the request contract; optimizer
+  algorithms and generated numerical results still differ from Python.

@@ -117,6 +117,11 @@ async function main() {
     body:JSON.stringify({metric:'invalid',algorithms:['equal_weight'],n_assets:2,n:60})
   });
   assert.equal(unknownMetric.status, 400);
+  const nullMetric = await request(target, '/api/portfolio-opt/optimize', {
+    method:'POST', headers:{'content-type':'application/json'},
+    body:JSON.stringify({metric:null,algorithms:['equal_weight'],n_assets:2,n:60})
+  });
+  assert.equal(nullMetric.status, 422);
   const defaultDirection = await request(target, '/api/portfolio-opt/optimize', {
     method:'POST', headers:{'content-type':'application/json'},
     body:JSON.stringify({metric:'ann_vol',direction:null,algorithms:['equal_weight'],n_assets:2,n:60})
