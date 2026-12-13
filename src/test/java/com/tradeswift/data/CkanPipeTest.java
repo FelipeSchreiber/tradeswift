@@ -65,5 +65,9 @@ class CkanPipeTest {
         var ndjsonResource = new CkanSchema.Resource("bars-ndjson", "bars.ndjson"); ndjsonResource.format = "ndjson";
         pipe.ingestRecords(List.of("name", "value", "flag", "missing"), rows, dataset, ndjsonResource);
         assertArrayEquals(json, pipe.readResource("acme", "prices", "bars-ndjson"));
+        var latin1Resource = new CkanSchema.Resource("latin1", "latin1.csv"); latin1Resource.encoding = "ISO-8859-1";
+        pipe.ingestCsv(List.of("name", "value"), List.of(List.of("ação", 1), List.of("São Paulo", 2)), dataset, latin1Resource);
+        assertArrayEquals(Files.readAllBytes(Path.of("tests/fixtures/ckan-csv/latin1-reference.csv")),
+                pipe.readResource("acme", "prices", "latin1"));
     }
 }
