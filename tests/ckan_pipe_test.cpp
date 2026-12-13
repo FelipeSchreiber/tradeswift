@@ -34,11 +34,17 @@ int main() {
   const std::string expected((std::istreambuf_iterator<char>(fixture)), {});
   assert(pipe.read_resource("acme", "typed-prices", "typed-bars") == expected);
   assert(pipe.load_datapackage("acme", "typed-prices")["resources"][0]["rowcount"] == 3);
+  const Json csv_records = pipe.read_resource_records("acme", "typed-prices", "typed-bars");
+  assert(csv_records.size() == 3 && csv_records[0]["name"] == "alpha");
+  assert(csv_records[0]["value"].is_number_float() && csv_records[0]["value"] == 1.0);
+  assert(csv_records[0]["flag"].is_boolean() && csv_records[0]["flag"] == true);
+  assert(csv_records[0]["missing"].is_null());
   std::ifstream json_fixture("tests/fixtures/ckan-csv/reference.json", std::ios::binary);
   const std::string expected_json((std::istreambuf_iterator<char>(json_fixture)), {});
   Resource json_resource; json_resource.name = "typed-json"; json_resource.path = "typed.json"; json_resource.format = "json";
   pipe.ingest_records(columns, rows, typed_dataset, json_resource);
   assert(pipe.read_resource("acme", "typed-prices", "typed-json") == expected_json);
+  assert(pipe.read_resource_records("acme", "typed-prices", "typed-json")[0]["value"] == 1.0);
   Resource ndjson_resource; ndjson_resource.name = "typed-ndjson"; ndjson_resource.path = "typed.ndjson"; ndjson_resource.format = "ndjson";
   pipe.ingest_records(columns, rows, typed_dataset, ndjson_resource);
   assert(pipe.read_resource("acme", "typed-prices", "typed-ndjson") == expected_json);

@@ -1,9 +1,12 @@
 #pragma once
 
 #include "ckan_schema.hpp"
+#include "csv.hpp"
 #include "data_lake.hpp"
 #include "sha256.hpp"
 #include <algorithm>
+#include <charconv>
+#include <cmath>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -107,6 +110,65 @@ class Pipe {
         if (!input) throw std::runtime_error("resource file not found: " + path.string());
         return std::string(std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>());
       }
+    }
+    throw std::out_of_range("Recurso '" + resource_name + "' não existe em " + owner + "/" + name);
+  }
+
+  Json read_resource_records(const std::string& owner, const std::string& name,
+                             const std::string& resource_name) const {
+    const auto package = load_datapackage(owner, name);
+    for (const auto& resource : package.value("resources", Json::array())) {
+      if (resource.value("name", "") != resource_name) continue;
+      const auto path = dataset_dir(owner, name) / resource.value("path", "");
+      std::ifstream input(path, std::ios::binary);
+      if (!input) throw std::runtime_error("resource file not found: " + path.string());
+      const std::string bytes((std::istreambuf_iterator<char>(input)), {});
+      const auto format = resource.value("format", "csv");
+      if (format == "json" || format == "ndjson") {
+        Json records = Json::parse(bytes);
+        if (!records.is_array()) throw std::invalid_argument("CKAN records resource must contain a JSON array");
+        return records;
+      }
+      if (format != "csv") throw std::invalid_argument("Unsupported table format: " + format);
+      const auto table = tradeswift::parse_csv(bytes);
+      if (table.empty()) return Json::array();
+      const auto& columns = table.front();
+      auto is_null = [](const std::string& value) {
+        return value.empty() || value == "NA" || value == "N/A" || value == "NaN" || value == "nan" || value == "null" || value == "None";
+      };
+      auto integer = [&](const std::string& value) {
+        std::int64_t result{}; const auto parsed = std::from_chars(value.data(), value.data() + value.size(), result);
+        return parsed.ec == std::errc{} && parsed.ptr == value.data() + value.size();
+      };
+      auto numeric = [](const std::string& value) {
+        char* end = nullptr; const double result = std::strtod(value.c_str(), &end);
+        return end == value.c_str() + value.size() && std::isfinite(result);
+      };
+      std::vector<int> types(columns.size()); // 0 text, 1 integer, 2 number, 3 boolean
+      for (std::size_t c = 0; c < columns.size(); ++c) {
+        bool all_int = true, all_number = true, all_bool = true;
+        for (std::size_t r = 1; r < table.size(); ++r) {
+          if (c >= table[r].size() || is_null(table[r][c])) continue;
+          const auto& value = table[r][c];
+          all_int = all_int && integer(value); all_number = all_number && numeric(value);
+          all_bool = all_bool && (value == "True" || value == "False" || value == "true" || value == "false");
+        }
+        types[c] = all_bool ? 3 : all_int ? 1 : all_number ? 2 : 0;
+      }
+      Json records = Json::array();
+      for (std::size_t r = 1; r < table.size(); ++r) {
+        Json row = Json::object();
+        for (std::size_t c = 0; c < columns.size(); ++c) {
+          if (c >= table[r].size() || is_null(table[r][c])) { row[columns[c]] = nullptr; continue; }
+          const auto& value = table[r][c];
+          if (types[c] == 3) row[columns[c]] = value == "True" || value == "true";
+          else if (types[c] == 1) row[columns[c]] = std::stoll(value);
+          else if (types[c] == 2) row[columns[c]] = std::stod(value);
+          else row[columns[c]] = value;
+        }
+        records.push_back(std::move(row));
+      }
+      return records;
     }
     throw std::out_of_range("Recurso '" + resource_name + "' não existe em " + owner + "/" + name);
   }
