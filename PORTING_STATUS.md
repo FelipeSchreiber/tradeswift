@@ -17,7 +17,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 | `src/local_vol.py` | Dupire surface, decomposition, and seeded MC price present | Dupire surface, decomposition, and seeded MC price present | Python numeric fixtures, edge cases and MC parity |
 | `src/strategy_object.py` | Evaluation contract partially represented | Evaluation contract partially represented | Strict schema, dates, finite simple returns, extra-field rejection |
 | `src/strategy_eval.py` | Evaluation and metrics port in part | Evaluation and metrics port in part | Metric-by-metric parity, histograms, drawdown episodes, seeded simulation |
-| `src/portfolio_opt.py` | Asset simulation and experimental optimizer core | Asset simulation and experimental optimizer core | Python-parity optimizer behavior, six algorithms, convergence histories, rankings, API |
+| `src/portfolio_opt.py` | Asset simulation, experimental optimizer core, risk-budget weights | Asset simulation, experimental optimizer core, risk-budget weights | Python-parity optimizer behavior, SLSQP/differential evolution, six-algorithm parity, convergence histories, rankings, API |
 | `backtest_engine/backtest_engine.py` | Backtest return/equity core | Backtest return/equity core | CSV ingestion, duplicate dates, Plotly output, and full input edge-case parity |
 | `src/cvm_funds.py` and `api/routers/hedge_funds.py` | CVM endpoints and AUM time series | CVM endpoints and AUM time series | Full hedge-fund routes, CSV edge cases and tied-order differences |
 | `data/collectors/cvm/*` | Not ported | Not ported | CVM ingestion, schemas, retry/cache, data validation |
@@ -63,6 +63,12 @@ adjusted EWMA weights, unbiased variance and missing-return weight aging. The
 Python CSV mutation and output-file wrapper remain unported.
 
 The optimizer cores are not verified as Python-equivalent. C++ now exposes `/api/portfolio-opt/optimize` with simulated assets and full comparison-shaped responses for the four implemented algorithms; default selection still omits SLSQP and differential evolution. The matrix-based experimental API remains at `/api/experimental/portfolio-opt/optimize`. Random number generation and analytic methods differ from Python. SVI/SABR slice fits now use bounded damped least squares; SVI fit parameters can differ from SciPy's trust-region reflective solver even when fitted-vol RMSE is comparable. Slice grouping and the options API remain unported. CVM fund ordering is deterministic but differs from pandas for ties; a limit cutting a tie can select different funds.
+
+The fund risk-budget allocation objective is now available in Java and C++ with
+long-only simplex constraints and a projected-gradient solve. It covers the
+`calculate_risk_budget_weights` numerical core, but its weights are not expected
+to match SciPy SLSQP bit-for-bit; boundary, singular-covariance, and solver
+convergence parity remain acceptance work.
 
 C++ AUM dates currently accept ISO dates only, and equal-date ordering is
 stable; pandas accepts other date formats and may order ties differently.

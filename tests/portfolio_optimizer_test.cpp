@@ -19,5 +19,8 @@ int main(){
  assert(std::abs(metrics.at("omega")-1)<1e-12&&std::abs(metrics.at("skew"))<1e-12);
  assert(std::abs(metrics.at("kurtosis")+1.64)<1e-12);
  bool rejected=false;try{tradeswift::optimize_portfolio(r,"sharpe","higher","slsqp");}catch(const std::invalid_argument&){rejected=true;}assert(rejected);
+ const auto risk=tradeswift::calculate_risk_budget_weights({{1,0},{0,4}},{.5,.5});
+ assert(std::abs(risk[0]-2.0/3)<1e-7&&std::abs(risk[1]-1.0/3)<1e-7);
+ bool empty_budget_rejected=false;try{tradeswift::calculate_risk_budget_weights({{1}},{});}catch(const std::invalid_argument&){empty_budget_rejected=true;}assert(empty_budget_rejected);
  std::cout<<"Portfolio optimizer tests passed\n";
 }

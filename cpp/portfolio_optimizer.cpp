@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cmath>
 #include <numeric>
+#include <limits>
 #include <random>
 #include <stdexcept>
 #include <set>
@@ -35,6 +36,21 @@ std::vector<double> analytic(const std::vector<std::vector<double>>&r,const std:
  for(std::size_t i=0;i<n;++i){a[i][i]+=1e-10;a[i][n]=algo=="min_variance"?1.0:mu[i];}
  return solve(std::move(a));
 }
+double risk_budget_objective(const std::vector<std::vector<double>>&cov,const std::vector<double>&w,const std::vector<double>&budget){
+ const auto n=w.size();std::vector<double> sigma_w(n,0);double variance=0;
+ for(std::size_t i=0;i<n;++i)for(std::size_t j=0;j<n;++j)sigma_w[i]+=cov[i][j]*w[j];
+ for(std::size_t i=0;i<n;++i)variance+=w[i]*sigma_w[i];
+ if(!(variance>0))return std::numeric_limits<double>::infinity();
+ double objective=0;for(std::size_t i=0;i<n;++i){double delta=w[i]*sigma_w[i]/variance-budget[i];objective+=delta*delta;}return objective;
+}
+std::vector<double> risk_budget_gradient(const std::vector<std::vector<double>>&cov,const std::vector<double>&w,const std::vector<double>&budget){
+ const auto n=w.size();std::vector<double> sigma_w(n,0),denominator_gradient(n,0),contribution(n,0),gradient(n,0);
+ for(std::size_t i=0;i<n;++i)for(std::size_t j=0;j<n;++j){sigma_w[i]+=cov[i][j]*w[j];denominator_gradient[i]+=(cov[i][j]+cov[j][i])*w[j];}
+ double variance=0;for(std::size_t i=0;i<n;++i)variance+=w[i]*sigma_w[i];
+ for(std::size_t i=0;i<n;++i)contribution[i]=w[i]*sigma_w[i]/variance;
+ for(std::size_t k=0;k<n;++k)for(std::size_t i=0;i<n;++i){const double derivative=((i==k?sigma_w[i]:0)+w[i]*cov[i][k])/variance-w[i]*sigma_w[i]*denominator_gradient[k]/(variance*variance);gradient[k]+=2*(contribution[i]-budget[i])*derivative;}
+ return gradient;
+}
 }
 std::vector<double> project_portfolio_simplex(const std::vector<double>&v){
  if(v.empty())throw std::invalid_argument("weights cannot be empty");
@@ -42,6 +58,18 @@ std::vector<double> project_portfolio_simplex(const std::vector<double>&v){
  for(std::size_t i=0;i<u.size();++i){sum+=u[i];double t=(sum-1.0)/(i+1);if(u[i]-t>0)theta=t;}
  std::vector<double>w(v.size());double total=0;for(std::size_t i=0;i<v.size();++i){w[i]=std::max(v[i]-theta,0.0);total+=w[i];}
  if(!(total>0)){std::fill(w.begin(),w.end(),1.0/w.size());return w;}for(auto&x:w)x/=total;return w;
+}
+std::vector<double> calculate_risk_budget_weights(const std::vector<std::vector<double>>&cov,const std::vector<double>&budget){
+ if(budget.empty())throw std::invalid_argument("risk_budget_weights list cannot be empty");
+ const auto n=budget.size();
+ if(cov.size()!=n)throw std::invalid_argument("covariance shape must match risk budgets");
+ for(std::size_t i=0;i<n;++i){if(cov[i].size()!=n)throw std::invalid_argument("covariance must be square");if(!(budget[i]>0)||!std::isfinite(budget[i]))throw std::invalid_argument("risk budgets must be positive");for(double value:cov[i])if(!std::isfinite(value))throw std::invalid_argument("covariance must be finite");}
+ std::vector<double>w(n,1.0/n);double objective=risk_budget_objective(cov,w,budget);if(!std::isfinite(objective))throw std::invalid_argument("covariance must have positive portfolio variance");
+ for(int iteration=0;iteration<10000;++iteration){const auto gradient=risk_budget_gradient(cov,w,budget);double step=1;auto next=w;double next_objective=objective;
+   for(int backtrack=0;backtrack<60;++backtrack,step*=.5){std::vector<double>trial(n);for(std::size_t i=0;i<n;++i)trial[i]=w[i]-step*gradient[i];trial=project_portfolio_simplex(trial);const double value=risk_budget_objective(cov,trial,budget);if(value<objective){next=std::move(trial);next_objective=value;break;}}
+   double movement=0;for(std::size_t i=0;i<n;++i)movement=std::max(movement,std::abs(next[i]-w[i]));if(next==w||movement<1e-12)break;w=std::move(next);objective=next_objective;
+ }
+ return w;
 }
 std::map<std::string,double> portfolio_metrics(const std::vector<double>&r){
  if(r.empty())throw std::invalid_argument("returns cannot be empty");
