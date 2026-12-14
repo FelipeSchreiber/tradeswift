@@ -27,6 +27,8 @@ test('all nine CLI outputs match pandas and chart the last 84 dates', t => {
 
   const reference = read(fixture + '/signals.csv')
   const dates = read(fixture + '/prices.csv').map(row => row.date)
+  const returns = read(fixture + '/returns.csv')
+  assert.equal(returns.length, 340)
   const charts = {}
   assert.equal(Object.keys(reference[0]).length, 9)
   for (const kind of Object.keys(reference[0])) {
@@ -35,6 +37,24 @@ test('all nine CLI outputs match pandas and chart the last 84 dates', t => {
     assert.deepEqual(rows.map(row => row.date), dates)
     assert.deepEqual(rows.map(row => row.signal === '' ? null : Number(row.signal)),
       reference.map(row => row[kind] === '' ? null : Number(row[kind])), kind)
+    const indicator = kind === 'ma_slow' ? 'ma_cross' : kind
+    const name = 'di_' + indicator
+    const strategy = JSON.parse(readFileSync(join(output, 'objetos_portfolio', name + '_strategy.json')))
+    assert.equal(strategy.name, name)
+    assert.equal(strategy.indicator, indicator)
+    assert.equal(strategy.asset, 'di')
+    assert.deepEqual(strategy.params, {})
+    assert.deepEqual(strategy.portfolio.metadata, {asset: 'di', indicator})
+    assert.equal(strategy.portfolio.name, name)
+    assert.equal(strategy.portfolio.data.length, returns.length)
+    assert.equal(strategy.signals.length, returns.length)
+    for (const [i, point] of strategy.portfolio.data.entries()) {
+      assert.equal(point.date, returns[i].date)
+      assert.ok(Number.isFinite(point.returns) && Math.abs(point.returns - Number(returns[i][kind])) < 1e-12)
+      assert.equal(strategy.signals[i].date, point.date)
+      assert.equal(strategy.signals[i].C, Number(rows[i].C))
+      assert.equal(strategy.signals[i].signal, rows[i].signal === '' ? null : Number(rows[i].signal))
+    }
     const chart = charts[kind] = indicatorChart(file)
     assert.equal(chart.data[0].type, 'candlestick')
     assert.deepEqual(chart.data[0].x, dates.slice(-84))

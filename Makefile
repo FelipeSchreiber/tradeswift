@@ -314,7 +314,7 @@ $(BUILD_DIR)/daily-returns: cpp/daily_returns_cli.cpp cpp/daily_returns.cpp cpp/
 	$(CXX) $(CXXFLAGS) cpp/daily_returns_cli.cpp cpp/daily_returns.cpp -o $@
 
 INDICATOR_SOURCES := $(addprefix cpp/,$(addsuffix _file_workflow.cpp,macd rsi bollinger stochastic cci moving_average adx psar ichimoku)) \
-                     cpp/technical_indicators.cpp cpp/ewma_volatility.cpp
+                     cpp/technical_indicators.cpp cpp/ewma_volatility.cpp cpp/indicator_strategies.cpp cpp/strategy_portfolio.cpp
 .PHONY: indicator-signals
 indicator-signals: $(BUILD_DIR)/indicator-signals
 
