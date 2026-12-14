@@ -532,3 +532,6 @@ Local HTTP tests check listing order, empty listings, 404s and quoted fields.
 Filter tests cover leading zeros, repeated IDs, cache refresh and preservation
 of the last successful output after malformed data. Live CVM listings can
 change format and were not contacted by these tests.
+
+Calendar validation now rejects impossible dated CSV links before any download.
+The shared HTTP test includes a February 31 entry.

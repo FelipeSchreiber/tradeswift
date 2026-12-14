@@ -51,6 +51,7 @@ public final class FundCsv {
             var links = LINK.matcher(index.body());
             String day = "", name = "";
             while (links.find()) {
+                java.time.LocalDate.parse(links.group(2));
                 if (links.group(2).compareTo(day) > 0) {
                     day = links.group(2);
                     name = links.group(1);
