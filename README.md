@@ -426,3 +426,14 @@ performance from daily changes. CDI rates must cover all dates. Include
 `ibov` to calculate information ratios on IBOV loss days. Use the fixture
 for field names. The renderer also accepts the original compared-fund
 NAV CSV and the active-fund AUM table as separate inputs.
+
+### Fund CSV selection and dated downloads
+
+Use `build/fund-csv` after `make fund-csv`.
+The command accepts these argument lists.
+
+- `filter source.csv CNPJ_FUNDO registry.csv cnpj_fundo_42000 selected.csv` streams matching rows and retains leading zeros.
+- `cached-filter source.csv CNPJ_FUNDO registry.csv cnpj_fundo_42000 selected.csv` reuses today's output by local modification date.
+- `latest directory-url latest.csv` reads a directory listing with relative filenames ending in YYYY-MM-DD.csv and converts the newest semicolon-delimited file to CSV.
+
+Use a separate output path. For monthly CVM archives use the daily informe collector.
