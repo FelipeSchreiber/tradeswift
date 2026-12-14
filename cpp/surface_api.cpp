@@ -87,8 +87,8 @@ double rounded(double value, double factor) {
   return result;
 }
 
-Json build_response(const MarketParameters& p) {
-  const auto points = simulate_options_surface(p);
+Json build_response(const MarketParameters& p, bool extended) {
+  const auto points = extended ? simulate_market_surface(p) : simulate_options_surface(p);
   Json result;
   result["params"] = {{"spot", p.spot}, {"rd", p.domestic_rate}, {"rf", p.foreign_rate},
                       {"seed", p.seed}, {"noise_bps", p.noise_bps}};
@@ -191,7 +191,7 @@ Json build_observed_response(const MarketParameters& p, bool minus_one) {
 }
 }  // namespace
 
-EvaluationResponse market_response(const std::string& body, bool json_input, bool observed) {
+EvaluationResponse market_response(const std::string& body, bool json_input, bool observed, bool extended) {
   try {
     Json errors = Json::array();
     if (body.empty()) {
@@ -215,7 +215,7 @@ EvaluationResponse market_response(const std::string& body, bool json_input, boo
     if (!errors.empty()) return {422, Json({{"detail", errors}}).dump()};
     if (negative && !(observed && minus_one))
       throw std::invalid_argument("seed must be non-negative");
-    return {200, (observed ? build_observed_response(p, minus_one) : build_response(p)).dump()};
+    return {200, (observed ? build_observed_response(p, minus_one) : build_response(p, extended)).dump()};
   } catch (const Json::parse_error& exception) {
     std::size_t pos = exception.byte ? exception.byte - 1 : 0;
     if (pos > body.size()) pos = body.size();
@@ -229,10 +229,19 @@ EvaluationResponse market_response(const std::string& body, bool json_input, boo
     return {500, "Internal Server Error"};
   }
 }
-EvaluationResponse surface_response(const std::string& body, bool json_input) {
-  return market_response(body, json_input, false);
+std::string market_defaults(bool extended) {
+  const MarketParameters p;
+  Json names = Json::array();
+  for (const auto& entry : extended ? market_tenors() : options_tenors())
+    names.push_back(entry.first);
+  return Json({{"market", {{"spot", p.spot}, {"rd", p.domestic_rate}, {"rf", p.foreign_rate},
+                           {"seed", p.seed}, {"noise_bps", p.noise_bps}}}, {"tenors", names}}).dump();
+}
+
+EvaluationResponse surface_response(const std::string& body, bool json_input, bool extended) {
+  return market_response(body, json_input, false, extended);
 }
 EvaluationResponse observed_vol_response(const std::string& body, bool json_input) {
-  return market_response(body, json_input, true);
+  return market_response(body, json_input, true, false);
 }
 }  // namespace tradeswift

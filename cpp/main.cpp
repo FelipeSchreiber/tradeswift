@@ -47,8 +47,6 @@ using Header = std::pair<std::string, std::string>;
 
 constexpr std::string_view kHealth = R"({"status":"ok"})";
 constexpr std::string_view kStubHealth = R"({"status":"stub"})";
-constexpr std::string_view kDefaults =
-    R"({"market":{"spot":5.4,"rd":0.105,"rf":0.05,"seed":42,"noise_bps":15.0},"tenors":["1W","2W","1M","2M","3M","6M","9M","1Y"]})";
 constexpr std::string_view kNotFound = R"({"detail":"Not Found"})";
 constexpr std::string_view kMethodNotAllowed =
     R"({"detail":"Method Not Allowed"})";
@@ -398,6 +396,18 @@ bool send_response(int socket, const Response& response) {
          send_all(socket, response.body, deadline);
 }
 
+bool backend_profile(std::string_view query) {
+  if (!query.empty() && query.front() == '?') query.remove_prefix(1);
+  while (!query.empty()) {
+    const auto end = query.find('&');
+    const auto field = query.substr(0, end);
+    if (field.substr(0, 8) == "profile=") return field == "profile=backend";
+    if (end == std::string_view::npos) break;
+    query.remove_prefix(end + 1);
+  }
+  return false;
+}
+
 Response json_response(int status, std::string reason, std::string_view body) {
   return {status, std::move(reason), std::string(body), "application/json", {}};
 }
@@ -535,7 +545,7 @@ Response route_request(const Request& request, unsigned short port) {
               path == "/api/intelligence/health" || path == "/api/execution/health")) {
     response = json_response(200, "OK", kStubHealth);
   } else if (request.method == "GET" && path == "/api/defaults") {
-    response = json_response(200, "OK", kDefaults);
+    response = json_response(200, "OK", tradeswift::market_defaults(backend_profile(query)));
   } else if (tradeswift::is_data_catalog_path(path)) {
     const auto result = tradeswift::data_catalog_route(request.method, path, query, request.body);
     response = {result.status,
@@ -645,7 +655,7 @@ Response route_request(const Request& request, unsigned short port) {
              (path == "/api/evaluation/evaluate" || path == "/api/surface" ||
               path == "/api/observed-vol")) {
     const auto result = path == "/api/surface"
-        ? tradeswift::surface_response(request.body, is_json_request(request))
+        ? tradeswift::surface_response(request.body, is_json_request(request), backend_profile(query))
         : path == "/api/observed-vol"
         ? tradeswift::observed_vol_response(request.body, is_json_request(request))
         : tradeswift::evaluate(request.body, is_json_request(request));

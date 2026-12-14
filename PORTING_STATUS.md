@@ -422,3 +422,14 @@ file wrapper. CI checks all 3,060 signals, chart dates and panel data. An
 independent comparison of all numeric CSV columns passed at absolute and
 relative tolerances of 1e-10. Chromium generated nine one-page PDFs per port
 on the 68-row Ichimoku price fixture.
+
+## Python API profiles and image tests
+
+The React defaults and surface requests set `profile=backend` to select the
+18 maturities in `backend/main.py`. Plain requests retain the eight maturities
+from `api/routers/options.py`. The stack test compares the complete seeded
+162-point surface to Python b46dbdf, plus all price fields and 60-point
+Greek curves for a European call and an American put with polynomial fitting,
+a six-month expiry, strike 5.4 and 1,000 paths. Absolute tolerances are 1e-12
+for the surface, 1e-10 for pricing and 1e-11 for Greeks. Both Docker builds
+passed the 49-route test through Nginx. Exchange responses are fixtures.

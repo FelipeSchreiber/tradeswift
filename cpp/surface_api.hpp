@@ -4,6 +4,7 @@
 #include <string>
 
 namespace tradeswift {
-EvaluationResponse surface_response(const std::string& body, bool json_input);
+std::string market_defaults(bool extended);
+EvaluationResponse surface_response(const std::string& body, bool json_input, bool extended = false);
 EvaluationResponse observed_vol_response(const std::string& body, bool json_input);
 }

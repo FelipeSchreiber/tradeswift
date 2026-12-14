@@ -48,8 +48,11 @@ for (const domain of ['portfolio','execution','research','intelligence'])
   assert.deepEqual(await json(domain + '/health'), {status:'stub'})
 
 const {market, tenors} = await api.defaults()
-assert.equal(tenors.length, 8)
-assert.equal((await api.surface(market)).points.length, 72)
+const full = fixture('full-surface.json')
+assert.deepEqual({market, tenors}, full.defaults)
+compare(await api.surface(market), full.surface, 'backend.surface')
+assert.equal((await json('defaults')).tenors.length, 8)
+assert.equal((await json('surface', market)).points.length, 72)
 assert.equal((await api.observedVol(market)).smile.length, 18)
 const expected = fixture('interpolation.json')
 for (const method of Object.keys(expected.labels)) {
@@ -79,7 +82,11 @@ assert.equal((await api.localvolDecompose(market, 'poly', 0, 25)).T, 20)
 assert.ok((await api.localvolDecompose(market, 'poly', 0, .5)).w > 0)
 assert.equal((await api.simulate(market, 'poly', .5, 128, 4)).paths.length, 4)
 assert.ok((await api.price(market, 'put', 'american', .5, 5.4, 128, 'poly')).price > 0)
-assert.equal((await api.greeks(market, 'call', 'european', .5, 5.4, 'poly')).delta.length, 60)
+for (const {request, price, greeks} of Object.values(fixture('pricing-parity.json'))) {
+  const {option, style, T, K, n_paths, method} = request
+  compare(await api.price(market, option, style, T, K, n_paths, method), price, style + '.price', 1e-10)
+  compare(await api.greeks(market, option, style, T, K, method), greeks, style + '.greeks', 1e-11)
+}
 assert.ok((await json('localvol/price', {n_paths:128})).price > 0)
 
 assert.equal((await api.binanceStatus()).overall, true)
