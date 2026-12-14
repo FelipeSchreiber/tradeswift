@@ -18,7 +18,8 @@ std::vector<FundMonth> collapse_to_fund_months(const std::vector<DailyFundType>&
   std::map<Key, std::pair<std::size_t, DailyFundType>> closing;
   for (std::size_t i=0;i<rows.size();++i) {
     const auto month = month_of(rows[i].date);
-    closing[{rows[i].cnpj, month}] = {i, rows[i]};
+    auto& entry = closing[{rows[i].cnpj, month}];
+    if (entry.second.date <= rows[i].date) entry = {i, rows[i]};
   }
   std::vector<std::pair<std::size_t, FundMonth>> selected;
   selected.reserve(closing.size());

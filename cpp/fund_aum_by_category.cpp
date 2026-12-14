@@ -14,8 +14,9 @@ std::string lower_ascii(std::string text) {
   return text;
 }
 std::optional<double> clipped_min(std::optional<double> left, std::optional<double> right) {
-  if (!left || std::isnan(*left)) return !right || std::isnan(*right) ? std::nullopt : std::optional<double>(std::max(0.0,*right));
-  if (!right || std::isnan(*right)) return std::max(0.0,*left);
+  // The left join fills absent CDA holdings with zero before the row-wise minimum.
+  if (!right || std::isnan(*right)) right = 0.0;
+  if (!left || std::isnan(*left)) return std::max(0.0,*right);
   return std::max(0.0,std::min(*left,*right));
 }
 std::optional<double> subtract_clip(std::optional<double> total, std::optional<double> amount) {
@@ -28,7 +29,10 @@ std::pair<std::string,std::string> key(const std::string& cnpj,const std::string
 std::vector<FundSnapshot> closing_snapshots(const std::vector<SnapshotInput>& rows) {
   using Key=std::pair<std::string,std::string>;
   std::map<Key,std::size_t> selected;
-  for(std::size_t i=0;i<rows.size();++i) selected[{rows[i].cnpj,month_of(rows[i].date)}]=i;
+  for(std::size_t i=0;i<rows.size();++i) {
+    auto [it,first]=selected.try_emplace(Key{rows[i].cnpj,month_of(rows[i].date)},i);
+    if(!first && rows[it->second].date<=rows[i].date) it->second=i;
+  }
   std::vector<std::size_t> order;
   for(const auto& [group,index]:selected){(void)group;order.push_back(index);}
   std::stable_sort(order.begin(),order.end(),[&](std::size_t left,std::size_t right){

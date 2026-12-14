@@ -7,7 +7,8 @@
 
 namespace tradeswift {
 inline bool read_csv_record(std::istream &input,
-                            std::vector<std::string> &fields) {
+                            std::vector<std::string> &fields,
+                            char delimiter = ',') {
   fields.clear();
   std::string field;
   bool quoted = false, consumed = false;
@@ -29,7 +30,7 @@ inline bool read_csv_record(std::istream &input,
       quoted = true;
       continue;
     }
-    if (ch == ',') {
+    if (ch == delimiter) {
       fields.push_back(std::move(field));
       field.clear();
       continue;
@@ -47,4 +48,16 @@ inline bool read_csv_record(std::istream &input,
   fields.push_back(std::move(field));
   return true;
 }
+inline std::string csv_cell(const std::string &value) {
+  if (value.find_first_of(",\"\r\n") == value.npos)
+    return value;
+  std::string result = "\"";
+  for (char c : value) {
+    if (c == '"')
+      result += '"';
+    result += c;
+  }
+  return result + '"';
+}
+
 } // namespace tradeswift

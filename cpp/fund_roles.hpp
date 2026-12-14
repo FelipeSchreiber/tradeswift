@@ -1,6 +1,7 @@
 #pragma once
 
 #include <filesystem>
+#include <map>
 #include <set>
 #include <string>
 #include <utility>
@@ -24,6 +25,8 @@ struct FundRole {
 };
 using FundPositions =
     std::vector<std::pair<std::string, std::vector<FundPositionTotal>>>;
+std::map<std::pair<std::string, std::string>, double>
+load_monthly_cotas_totals(const std::filesystem::path &directory);
 std::set<std::string> load_fund_universe(const std::filesystem::path &input);
 FundPositions aggregate_cotas_positions(const std::filesystem::path &directory,
                                         const std::set<std::string> &universe);

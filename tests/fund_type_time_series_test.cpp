@@ -5,7 +5,7 @@
 
 int main() {
   const auto months = tradeswift::funds::collapse_to_fund_months({
-      {"A","2024-01-02","FIF","original"}, {"A","2024-01-31","CLASSES - FIF","preenchido_proximo"},
+      {"A","2024-01-31","CLASSES - FIF","preenchido_proximo"}, {"A","2024-01-02","FIF","original"},
       {"B","2024-01-10","DESCONHECIDO","desconhecido"}, {"A","2024-02-29","CLASSE FIF/FAPI","original"}});
   assert(months.size() == 3 && months[0].cnpj == "B");
   assert(months[1].category == "CLASSES - FIF" && months[1].inferred);

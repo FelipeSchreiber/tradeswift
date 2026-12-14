@@ -33,18 +33,6 @@ void split(const std::string &line, std::vector<std::string_view> &row) {
   }
 }
 
-std::string csv_cell(const std::string &value) {
-  if (value.find_first_of(",\"\r\n") == value.npos)
-    return value;
-  std::string result = "\"";
-  for (char c : value) {
-    if (c == '"')
-      result += '"';
-    result += c;
-  }
-  return result + '"';
-}
-
 std::string bool_text(bool value) { return value ? "True" : "False"; }
 } // namespace
 
@@ -69,8 +57,9 @@ std::set<std::string> load_fund_universe(const fs::path &path) {
   return universe;
 }
 
-FundPositions aggregate_cotas_positions(const fs::path &directory,
-                                        const std::set<std::string> &universe) {
+namespace {
+template <class Consumer>
+void read_cotas(const fs::path &directory, bool monthly, Consumer consume) {
   std::vector<fs::path> files;
   if (fs::exists(directory)) {
     for (const auto &entry : fs::directory_iterator(directory))
@@ -79,9 +68,6 @@ FundPositions aggregate_cotas_positions(const fs::path &directory,
         files.push_back(entry.path());
   }
   std::sort(files.begin(), files.end());
-  // Keep first-seen destination order for ties across files.
-  std::map<std::string, std::map<std::string, size_t>> indices;
-  std::map<std::string, std::vector<FundPositionTotal>> totals;
   for (const auto &file : files) {
     std::ifstream input(file, std::ios::binary);
     std::string line;
@@ -100,23 +86,21 @@ FundPositions aggregate_cotas_positions(const fs::path &directory,
       return static_cast<size_t>(it - row.begin());
     };
     const auto investor = column("CNPJ_FUNDO_CLASSE", "CNPJ_FUNDO"),
-               destination =
-                   column("CNPJ_FUNDO_CLASSE_COTA", "CNPJ_FUNDO_COTA");
+               dimension = monthly ? column("DT_COMPTC")
+                                   : column("CNPJ_FUNDO_CLASSE_COTA",
+                                            "CNPJ_FUNDO_COTA");
     const auto type = column("TP_APLIC"), amount = column("VL_MERC_POS_FINAL");
     while (std::getline(input, line)) {
       split(line, row);
       if (row.size() > width ||
-          row.size() <= std::max({investor, destination, type, amount}) ||
-          missing(row[destination]))
+          row.size() <= std::max({investor, dimension, type, amount}) ||
+          missing(row[dimension]) || missing(row[investor]))
         continue;
       auto label = std::string(row[type]);
       for (auto &c : label)
         if (c >= 'A' && c <= 'Z')
           c += 'a' - 'A';
       if (label.find("cotas de fundo") == label.npos)
-        continue;
-      auto fund = universe.find(std::string(row[investor]));
-      if (fund == universe.end())
         continue;
       auto number = row[amount];
       while (!number.empty() &&
@@ -132,16 +116,43 @@ FundPositions aggregate_cotas_positions(const fs::path &directory,
       if (parsed.ec != std::errc{} ||
           parsed.ptr != number.data() + number.size() || !std::isfinite(value))
         continue;
-      auto &dests = totals[*fund];
-      auto [it, first] = indices[*fund].try_emplace(
-          std::string(row[destination]), dests.size());
-      if (first)
-        dests.push_back({it->first, 0});
-      dests[it->second].value += value;
+      consume(std::string(row[investor]), std::string(row[dimension]), value);
     }
     if (input.bad())
       throw std::runtime_error("cannot read CDA: " + file.string());
   }
+}
+} // namespace
+std::map<std::pair<std::string, std::string>, double>
+load_monthly_cotas_totals(const fs::path &directory) {
+  std::map<std::pair<std::string, std::string>, double> totals;
+  read_cotas(
+      directory, true,
+      [&](const std::string &investor, const std::string &date, double value) {
+        if (date.size() < 7 || date[4] != '-')
+          throw std::invalid_argument("invalid CDA date: " + date);
+        totals[{investor, date.substr(0, 7)}] += value;
+      });
+  return totals;
+}
+
+FundPositions aggregate_cotas_positions(const fs::path &directory,
+                                        const std::set<std::string> &universe) {
+  // Keep first-seen destination order for ties across files.
+  std::map<std::string, std::map<std::string, size_t>> indices;
+  std::map<std::string, std::vector<FundPositionTotal>> totals;
+  read_cotas(directory, false,
+             [&](const std::string &investor, const std::string &destination,
+                 double value) {
+               if (!universe.count(investor))
+                 return;
+               auto &dests = totals[investor];
+               auto [it, first] =
+                   indices[investor].try_emplace(destination, dests.size());
+               if (first)
+                 dests.push_back({it->first, 0});
+               dests[it->second].value += value;
+             });
   FundPositions result;
   for (auto &[fund, positions] : totals)
     result.emplace_back(fund, std::move(positions));

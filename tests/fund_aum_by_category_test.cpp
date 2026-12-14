@@ -5,7 +5,7 @@
 
 int main() {
   const auto snapshots=tradeswift::funds::closing_snapshots({
-      {"A","2024-01-02","FIF"},{"A","2024-01-31","FII"},{"B","2024-01-30","FIP"}});
+      {"A","2024-01-31","FII"},{"A","2024-01-02","FIF"},{"B","2024-01-30","FIP"}});
   assert(snapshots.size()==2&&snapshots[0].date=="2024-01-30"&&snapshots[1].corrected_type=="FII");
   const auto attached=tradeswift::funds::attach_patrimony(snapshots,{{"A","2024-01-31","","",100.0}});
   assert(!attached[0].aum&&attached[1].aum==100.0);
