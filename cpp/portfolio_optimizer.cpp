@@ -92,31 +92,126 @@ double risk_budget_objective(const std::vector<std::vector<double>>&cov,const st
  if(!(variance>0))return std::numeric_limits<double>::infinity();
  double objective=0;for(std::size_t i=0;i<n;++i){double delta=w[i]*sigma_w[i]/variance-budget[i];objective+=delta*delta;}return objective;
 }
-std::vector<double> risk_budget_gradient(const std::vector<std::vector<double>>&cov,const std::vector<double>&w,const std::vector<double>&budget){
- const auto n=w.size();std::vector<double> sigma_w(n,0),denominator_gradient(n,0),contribution(n,0),gradient(n,0);
- for(std::size_t i=0;i<n;++i)for(std::size_t j=0;j<n;++j){sigma_w[i]+=cov[i][j]*w[j];denominator_gradient[i]+=(cov[i][j]+cov[j][i])*w[j];}
- double variance=0;for(std::size_t i=0;i<n;++i)variance+=w[i]*sigma_w[i];
- for(std::size_t i=0;i<n;++i)contribution[i]=w[i]*sigma_w[i]/variance;
- for(std::size_t k=0;k<n;++k)for(std::size_t i=0;i<n;++i){const double derivative=((i==k?sigma_w[i]:0)+w[i]*cov[i][k])/variance-w[i]*sigma_w[i]*denominator_gradient[k]/(variance*variance);gradient[k]+=2*(contribution[i]-budget[i])*derivative;}
- return gradient;
+using Vec = std::vector<double>;
+using Matrix = std::vector<Vec>;
+
+Vec normalize_clip(Vec w) {
+    double total = 0;
+    for (auto& value : w) total += value = std::max(0., value);
+    for (auto& value : w) value = total > 0 ? value / total : 1. / w.size();
+    return w;
 }
-std::vector<double> solve_system(const std::vector<std::vector<double>>& matrix,const std::vector<double>& rhs){const auto n=rhs.size();std::vector<std::vector<double>> augmented(n,std::vector<double>(n+1));for(std::size_t i=0;i<n;++i){std::copy(matrix[i].begin(),matrix[i].end(),augmented[i].begin());augmented[i][n]=rhs[i];}return solve(std::move(augmented));}
-template<class Evaluate>void sqp_search(std::vector<double> w,Evaluate evaluate,std::size_t max_iterations){
- const auto n=w.size();std::vector<std::vector<double>> hessian(n,std::vector<double>(n));for(std::size_t i=0;i<n;++i)hessian[i][i]=1;
- double value=evaluate(w);
- for(std::size_t iteration=0;iteration<max_iterations;++iteration){
-   std::vector<double> gradient(n);for(std::size_t j=0;j<n;++j){auto shifted=w;shifted[j]+=1e-6;gradient[j]=(evaluate(project_portfolio_simplex(shifted))-value)/1e-6;}
-   std::vector<double> inverse_gradient,inverse_ones;try{inverse_gradient=solve_system(hessian,gradient);inverse_ones=solve_system(hessian,std::vector<double>(n,1));}catch(...){break;}
-   double numerator=0,denominator=0;for(std::size_t i=0;i<n;++i){numerator+=inverse_gradient[i];denominator+=inverse_ones[i];}if(std::abs(denominator)<1e-14)break;
-   const double multiplier=-numerator/denominator;std::vector<double> direction(n);double norm=0;for(std::size_t i=0;i<n;++i){direction[i]=-inverse_gradient[i]-multiplier*inverse_ones[i];norm=std::max(norm,std::abs(direction[i]));}if(norm<1e-10)break;
-   bool accepted=false;double step=1;std::vector<double> next;double next_value=value;
-   for(int backtrack=0;backtrack<32;++backtrack,step*=.5){std::vector<double> trial(n);for(std::size_t i=0;i<n;++i)trial[i]=w[i]+step*direction[i];trial=project_portfolio_simplex(trial);const double candidate=evaluate(trial);if(candidate<value-1e-12){next=std::move(trial);next_value=candidate;accepted=true;break;}}
-   if(!accepted)break;
-   std::vector<double> next_gradient(n);for(std::size_t j=0;j<n;++j){auto shifted=next;shifted[j]+=1e-6;next_gradient[j]=(evaluate(project_portfolio_simplex(shifted))-next_value)/1e-6;}
-   std::vector<double> s(n),y(n),bs(n);double sy=0,sbs=0;for(std::size_t i=0;i<n;++i){s[i]=next[i]-w[i];y[i]=next_gradient[i]-gradient[i];for(std::size_t j=0;j<n;++j)bs[i]+=hessian[i][j]*s[j];sy+=s[i]*y[i];sbs+=s[i]*bs[i];}
-   if(sy>1e-12&&sbs>1e-12)for(std::size_t i=0;i<n;++i)for(std::size_t j=0;j<n;++j)hessian[i][j]+=y[i]*y[j]/sy-bs[i]*bs[j]/sbs;
-   w=std::move(next);value=next_value;
- }
+
+double dot(const Vec& a, const Vec& b) {
+    return std::inner_product(a.begin(), a.end(), b.begin(), 0.);
+}
+
+// Solve the quadratic step on the current face. The upper bounds follow
+// from non-negativity and unit sum. Release a bound if its multiplier is negative.
+Vec quadratic_step(const Matrix& h, const Vec& w, const Vec& g, double floor) {
+    const auto n = w.size();
+    Vec step(n);
+    std::vector<bool> active(n, false);
+    for (std::size_t pass = 0; pass < 4*n+4; ++pass) {
+        std::vector<std::size_t> free;
+        for (std::size_t i = 0; i < n; ++i) if (!active[i]) free.push_back(i);
+        const auto m = free.size();
+        Matrix kkt(m+1, Vec(m+2));
+        for (std::size_t i = 0; i < m; ++i) {
+            for (std::size_t j = 0; j < m; ++j) kkt[i][j] = h[free[i]][free[j]];
+            kkt[i][m] = kkt[m][i] = 1;
+            kkt[i][m+1] = -g[free[i]] - dot(h[free[i]], step);
+        }
+        kkt[m][m+1] = 1 - std::accumulate(w.begin(), w.end(), 0.)
+                        - std::accumulate(step.begin(), step.end(), 0.);
+        auto delta = solve(std::move(kkt));
+        double scale = 1;
+        auto hit = n;
+        for (std::size_t i = 0; i < m; ++i) {
+            auto j = free[i];
+            double slack = std::max(0., w[j] + step[j] - floor);
+            if (delta[i] * scale < -slack - 1e-14) {
+                scale = -slack / delta[i];
+                hit = j;
+            }
+        }
+        for (std::size_t i = 0; i < m; ++i) step[free[i]] += scale * delta[i];
+        if (hit < n) {
+            active[hit] = true;
+            step[hit] = floor - w[hit];
+            continue;
+        }
+        double lowest = -1e-12;
+        for (std::size_t i = 0; i < n; ++i) if (active[i]) {
+            double multiplier = g[i] + dot(h[i], step) + delta[m];
+            if (multiplier < lowest) { lowest = multiplier; hit = i; }
+        }
+        if (hit == n) return step;
+        active[hit] = false;
+    }
+    throw std::invalid_argument("simplex subproblem did not converge");
+}
+
+template<class Evaluate>
+Vec sqp_search(const Vec& initial, Evaluate evaluate, std::size_t max_iterations,
+               double tolerance = 1e-10, double floor = 0) {
+    const auto n = initial.size();
+    Vec w = initial;
+    Matrix h(n, Vec(n));
+    for (std::size_t i = 0; i < n; ++i) h[i][i] = 1;
+    auto gradient = [&](Vec x, double f) {
+        Vec result(n);
+        for (std::size_t j = 0; j < n; ++j) {
+            constexpr double eps = 0x1p-26;
+            const auto original = x[j];
+            x[j] += original + eps <= 1 ? eps : -eps;
+            result[j] = (evaluate(x) - f) / (x[j] - original);
+            x[j] = original;
+        }
+        return result;
+    };
+    double value = evaluate(w);
+    auto g = gradient(w, value);
+    for (std::size_t iter = 0; iter+1 < max_iterations; ++iter) {
+        Vec d;
+        try { d = quadratic_step(h, w, g, floor); }
+        catch (const std::invalid_argument&) { return initial; }
+        const auto slope = dot(g, d);
+        if (slope >= -tolerance) return w;
+        Vec next(n), step(n), y(n), bs(n);
+        double candidate = value, alpha = 1;
+        for (int line = 0; line <= 10; ++line) {
+            for (std::size_t j = 0; j < n; ++j) {
+                next[j] = std::clamp(w[j] + alpha*d[j], floor, 1.);
+                step[j] = next[j] - w[j];
+            }
+            candidate = evaluate(next);
+            const double change = candidate - value;
+            if (change <= .1*alpha*slope) break;
+            alpha *= std::max(.1, .5*alpha*slope / (alpha*slope - change));
+        }
+        if (std::abs(candidate-value) < tolerance || std::sqrt(dot(step,step)) < tolerance)
+            return next;
+        auto next_g = gradient(next, candidate);
+        for (std::size_t i = 0; i < n; ++i) {
+            y[i] = next_g[i] - g[i];
+            bs[i] = dot(h[i], step);
+        }
+        double sy = dot(step, y), sbs = dot(step, bs);
+        if (sy < .2*sbs) {
+            double theta = .8*sbs / (sbs-sy);
+            for (std::size_t i = 0; i < n; ++i) y[i] = theta*y[i] + (1-theta)*bs[i];
+            sy = .2*sbs;
+        }
+        if (sy > 0 && sbs > 0)
+            for (std::size_t i = 0; i < n; ++i)
+                for (std::size_t j = 0; j < n; ++j)
+                    h[i][j] += y[i]*y[j]/sy - bs[i]*bs[j]/sbs;
+        w = std::move(next);
+        g = std::move(next_g);
+        value = candidate;
+    }
+    return initial;
 }
 }
 std::vector<double> project_portfolio_simplex(const std::vector<double>&v){
@@ -132,11 +227,19 @@ std::vector<double> calculate_risk_budget_weights(const std::vector<std::vector<
  if(cov.size()!=n)throw std::invalid_argument("covariance shape must match risk budgets");
  for(std::size_t i=0;i<n;++i){if(cov[i].size()!=n)throw std::invalid_argument("covariance must be square");if(!(budget[i]>0)||!std::isfinite(budget[i]))throw std::invalid_argument("risk budgets must be positive");for(double value:cov[i])if(!std::isfinite(value))throw std::invalid_argument("covariance must be finite");}
  std::vector<double>w(n,1.0/n);double objective=risk_budget_objective(cov,w,budget);if(!std::isfinite(objective))throw std::invalid_argument("covariance must have positive portfolio variance");
- for(int iteration=0;iteration<10000;++iteration){const auto gradient=risk_budget_gradient(cov,w,budget);double step=1;auto next=w;double next_objective=objective;
-   for(int backtrack=0;backtrack<60;++backtrack,step*=.5){std::vector<double>trial(n);for(std::size_t i=0;i<n;++i)trial[i]=w[i]-step*gradient[i];trial=project_portfolio_simplex(trial);const double value=risk_budget_objective(cov,trial,budget);if(value<objective){next=std::move(trial);next_objective=value;break;}}
-   double movement=0;for(std::size_t i=0;i<n;++i)movement=std::max(movement,std::abs(next[i]-w[i]));if(next==w||movement<1e-12)break;w=std::move(next);objective=next_objective;
- }
- return w;
+ return sqp_search(w, [&](const Vec& x) { return risk_budget_objective(cov, x, budget); }, 100, 1e-6);
+}
+
+std::vector<double> risk_parity_weights(const Matrix& cov) {
+    if (cov.empty()) throw std::invalid_argument("empty covariance");
+    for (const auto& row : cov)
+        if (row.size() != cov.size()) throw std::invalid_argument("covariance must be square");
+    Vec target(cov.size(), 1. / cov.size());
+    return normalize_clip(sqp_search(target, [&](const Vec& x) {
+        double variance = 0;
+        for (std::size_t i = 0; i < x.size(); ++i) variance += x[i] * dot(cov[i], x);
+        return variance <= 1e-18 ? 0. : risk_budget_objective(cov, x, target);
+    }, 1000, 1e-14, 1e-6));
 }
 std::map<std::string,double> portfolio_metrics(const std::vector<double>&r){
  if(r.empty())throw std::invalid_argument("returns cannot be empty");
@@ -175,7 +278,7 @@ PortfolioOptimizationResult optimize_portfolio(const std::vector<std::vector<dou
  }
  else if(algorithm=="slsqp"){
    const std::size_t restarts=6,maxiter=200;
-   for(std::size_t restart=0;restart<restarts;++restart)sqp_search(random_weights(numpy_rng,n),evaluate,maxiter);
+   for(std::size_t restart=0;restart<restarts;++restart)sqp_search(random_weights(numpy_rng,n),[&](const Vec& x){return evaluate(normalize_clip(x));},maxiter);
  }
  else {
    differential_evolution(n, numpy_rng, [&](const auto& logits) { return evaluate(softmax(logits)); });
@@ -193,7 +296,9 @@ PortfolioOptimizationResult optimize_markowitz(const std::vector<std::vector<dou
  for(const auto&row:r)for(std::size_t i=0;i<n;++i)for(std::size_t j=0;j<n;++j)covariance[i][j]+=(row[i]-mean[i])*(row[j]-mean[j])/std::max<std::size_t>(1,observations-1);
  PortfolioOptimizationResult out;out.weights.assign(n,1.0/n);out.evaluations=0;double best=std::numeric_limits<double>::infinity();bool has_best=false;
  auto objective=[&](const std::vector<double>&w){++out.evaluations;double excess=0,variance=0,concentration=0;for(std::size_t i=0;i<n;++i){excess+=w[i]*(mean[i]-risk_free);concentration+=w[i]*w[i];for(std::size_t j=0;j<n;++j)variance+=w[i]*covariance[i][j]*w[j];}const double volatility=std::sqrt(std::max(0.0,variance+l2_regularization*concentration));const double value=volatility<=1e-12?0:-excess/volatility;if(!has_best||value<best){has_best=true;best=value;out.weights=w;out.metrics=portfolio_metrics(combine(r,w));out.history.push_back({out.evaluations,-value});}return value;};
- sqp_search(out.weights,objective,std::max<std::size_t>(1,max_iterations));
+ const auto initial = out.weights;
+ out.weights = normalize_clip(sqp_search(initial, objective, std::max<std::size_t>(1,max_iterations)));
+ out.metrics = portfolio_metrics(combine(r, out.weights));
  return out;
 }
 }

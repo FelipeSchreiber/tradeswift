@@ -81,10 +81,7 @@ NamedWeights risk_parity(const std::vector<Strategy>& strategies) {
   std::vector<std::vector<double>> covariance(n, std::vector<double>(n, 0.0));
   for (const auto& row : matrix.values) for (std::size_t i = 0; i < n; ++i) for (std::size_t j = 0; j < n; ++j)
     covariance[i][j] += (row[i] - means[i]) * (row[j] - means[j]) / (matrix.values.size() - 1);
-  std::vector<double> budgets(n, 1.0 / n);
-  double variance = 0;
-  for (std::size_t i = 0; i < n; ++i) for (std::size_t j = 0; j < n; ++j) variance += budgets[i] * covariance[i][j] * budgets[j];
-  const auto raw = variance <= 1e-18 ? budgets : calculate_risk_budget_weights(covariance, budgets);
+  const auto raw = risk_parity_weights(covariance);
   NamedWeights weights;
   for (std::size_t i = 0; i < n; ++i) weights.emplace_back(matrix.names[i], raw[i]);
   return weights;

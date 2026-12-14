@@ -28,7 +28,35 @@ static void differential_evolution_reference() {
     }
 }
 
+static void slsqp_reference() {
+    nlohmann::json cases;
+    std::ifstream("tests/fixtures/slsqp.json") >> cases;
+    assert(cases.size() == 16);
+    for (const auto& test : cases) {
+        tradeswift::LegacyNumpyRandom rng(43);
+        std::vector<std::vector<double>> data(60, std::vector<double>(test["assets"].get<int>()));
+        for (auto& row : data)
+            for (auto& value : row) value = .0005 + .01 * rng.normal();
+        auto result = tradeswift::optimize_portfolio(data, test["metric"], test["direction"],
+            "slsqp", test["seed"]);
+        assert(result.evaluations == test["n_eval"]);
+        for (std::size_t i = 0; i < result.weights.size(); ++i)
+            assert(std::abs(result.weights[i] - test["weights"][i].get<double>()) <= 1e-5);
+        const auto& history = test["history"];
+        double actual = 0, expected = 0;
+        for (std::size_t i = 1, k = 0, l = 0; i <= result.evaluations; ++i) {
+            if (k < result.history.size() && result.history[k].first == i)
+                actual = result.history[k++].second;
+            if (l < history.size() && history[l]["n"] == i)
+                expected = history[l++]["value"];
+            assert(std::abs(actual - expected) <= 1e-5);
+        }
+        assert(std::abs(actual - expected) <= 1e-9);
+    }
+}
+
 int main(){
+ slsqp_reference();
  differential_evolution_reference();
  auto w=tradeswift::project_portfolio_simplex({-.2,.4,1.1});
  assert(std::abs(w[0])<1e-12&&std::abs(w[1]-.15)<1e-12&&std::abs(w[2]-.85)<1e-12);
@@ -69,7 +97,12 @@ int main(){
  bool rejected=false;try{tradeswift::optimize_portfolio(r,"sharpe","higher","unknown");}catch(const std::invalid_argument&){rejected=true;}assert(rejected);
  for(const auto& algorithm:std::vector<std::string>{"slsqp","differential_evolution"}){auto optimized=tradeswift::optimize_portfolio(r,"ann_return","higher",algorithm,42,50);auto repeat=tradeswift::optimize_portfolio(r,"ann_return","higher",algorithm,42,50);assert(optimized.evaluations>1&&optimized.evaluations==repeat.evaluations&&optimized.weights==repeat.weights);double sum=0;for(double weight:optimized.weights){assert(weight>=0);sum+=weight;}assert(std::abs(sum-1)<1e-10);}
  const auto risk=tradeswift::calculate_risk_budget_weights({{1,0},{0,4}},{.5,.5});
- assert(std::abs(risk[0]-2.0/3)<1e-7&&std::abs(risk[1]-1.0/3)<1e-7);
+ assert(std::abs(risk[0]-.6665816473860343)<1e-7&&std::abs(risk[1]-.33341835261396563)<1e-7);
+ const auto unequal = tradeswift::calculate_risk_budget_weights({{1,.2,.1},{.2,2,.2},{.1,.2,3}}, {.2,.3,.5});
+ const double target[] = {.34850299747817803,.307955380115852,.3435416224059701};
+ for (std::size_t i = 0; i < 3; ++i) assert(std::abs(unequal[i]-target[i]) < 1e-7);
+ const auto parity = tradeswift::risk_parity_weights({{1,0},{0,4}});
+ assert(std::abs(parity[0]-2.0/3)<1e-7&&std::abs(parity[1]-1.0/3)<1e-7);
  bool empty_budget_rejected=false;try{tradeswift::calculate_risk_budget_weights({{1}},{});}catch(const std::invalid_argument&){empty_budget_rejected=true;}assert(empty_budget_rejected);
  std::cout<<"Portfolio optimizer tests passed\n";
 }
