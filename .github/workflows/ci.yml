@@ -28,4 +28,10 @@ jobs:
           npm --prefix frontend ci
           node --test frontend/*.test.mjs
       - name: Test packaged UI and API through the Compose network
-        run: bash tests/stack/run.sh
+        run: |
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium || true)"
+          if [[ -z "$CHROME_BIN" ]]; then
+            frontend/node_modules/.bin/playwright-core install --only-shell chromium
+          fi
+          export TEST_BROWSER=1
+          bash tests/stack/run.sh

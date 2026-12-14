@@ -10,3 +10,6 @@ cleanup() {
 trap cleanup EXIT
 "${stack[@]}" up -d --build --wait
 node tests/stack/contract.mjs
+if [[ -n "${CHROME_BIN:-}" || "${TEST_BROWSER:-0}" == 1 ]]; then
+  node frontend/stack-browser.mjs
+fi
