@@ -1,8 +1,35 @@
 #include "../cpp/portfolio_optimizer.hpp"
+#include "../cpp/legacy_numpy_random.hpp"
+#include "../third_party/nlohmann/json.hpp"
+#include <fstream>
 #include <cassert>
 #include <cmath>
 #include <iostream>
+static void differential_evolution_reference() {
+    nlohmann::json cases;
+    std::ifstream("tests/fixtures/differential-evolution.json") >> cases;
+    assert(cases.size() == 6);
+    for (const auto& test : cases) {
+        tradeswift::LegacyNumpyRandom rng(43);
+        std::vector<std::vector<double>> data(60, std::vector<double>(test["assets"].get<int>()));
+        for (auto& row : data)
+            for (auto& value : row) value = .0005 + .01 * rng.normal();
+        auto result = tradeswift::optimize_portfolio(data, test["metric"], test["direction"],
+            "differential_evolution", test["seed"]);
+        assert(result.evaluations == test["n_eval"]);
+        assert(result.history.size() == test["history"].size());
+        for (std::size_t i = 0; i < result.weights.size(); ++i)
+            assert(std::abs(result.weights[i] - test["weights"][i].get<double>()) <= 1e-6);
+        for (std::size_t i = 0; i < result.history.size(); ++i) {
+            const auto& expected = test["history"][i];
+            assert(result.history[i].first == expected["n"]);
+            assert(std::abs(result.history[i].second - expected["value"].get<double>()) <= 1e-9);
+        }
+    }
+}
+
 int main(){
+ differential_evolution_reference();
  auto w=tradeswift::project_portfolio_simplex({-.2,.4,1.1});
  assert(std::abs(w[0])<1e-12&&std::abs(w[1]-.15)<1e-12&&std::abs(w[2]-.85)<1e-12);
  std::vector<std::vector<double>> r={{.01,.02},{-.01,.01},{.02,-.01},{0,.03}};

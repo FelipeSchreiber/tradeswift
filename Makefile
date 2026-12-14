@@ -165,7 +165,7 @@ SERVER_SOURCES := cpp/main.cpp cpp/evaluation.cpp cpp/valuation_credit.cpp \
     cpp/hedge_funds.cpp cpp/hedge_fund_index.cpp cpp/data_catalog.cpp cpp/parquet.cpp \
     cpp/strategy_portfolio.cpp cpp/strategy_object.cpp cpp/daily_returns.cpp \
     cpp/surface_api.cpp cpp/options_api.cpp cpp/portfolio_api.cpp \
-    cpp/portfolio_optimizer.cpp cpp/strategy_simulation.cpp $(MATH_SOURCES)
+    cpp/portfolio_optimizer.cpp cpp/differential_evolution.cpp cpp/legacy_numpy_random.cpp cpp/strategy_simulation.cpp $(MATH_SOURCES)
 SERVER_OBJECTS := $(patsubst cpp/%.cpp,$(BUILD_DIR)/server/%.o,$(SERVER_SOURCES))
 
 $(BUILD_DIR)/server/%.o: cpp/%.cpp
@@ -209,9 +209,9 @@ $(STRATEGY_TEST): tests/strategy_simulation_test.cpp tests/fixtures/strategies-g
 	mkdir -p $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) tests/strategy_simulation_test.cpp cpp/strategy_simulation.cpp cpp/strategy_object.cpp cpp/numpy_random.cpp -o $@
 
-$(PORTFOLIO_OPT_TEST): tests/portfolio_optimizer_test.cpp cpp/portfolio_optimizer.cpp cpp/portfolio_optimizer.hpp cpp/numpy_random.cpp cpp/numpy_random.hpp cpp/numpy_exponential_tables.hpp
+$(PORTFOLIO_OPT_TEST): tests/portfolio_optimizer_test.cpp cpp/portfolio_optimizer.cpp cpp/differential_evolution.cpp cpp/legacy_numpy_random.cpp cpp/portfolio_optimizer.hpp cpp/differential_evolution.hpp cpp/sobol_directions.hpp cpp/legacy_numpy_random.hpp cpp/numpy_random.cpp cpp/numpy_random.hpp cpp/numpy_exponential_tables.hpp
 	mkdir -p $(BUILD_DIR)
-	$(CXX) $(CXXFLAGS) tests/portfolio_optimizer_test.cpp cpp/portfolio_optimizer.cpp cpp/numpy_random.cpp -o $@
+	$(CXX) $(CXXFLAGS) tests/portfolio_optimizer_test.cpp cpp/portfolio_optimizer.cpp cpp/differential_evolution.cpp cpp/legacy_numpy_random.cpp cpp/numpy_random.cpp -o $@
 
 $(BACKTEST_TEST): tests/backtest_engine_test.cpp tests/fixtures/backtest-chart-reference.json cpp/backtest_engine.cpp cpp/backtest_engine.hpp
 	mkdir -p $(BUILD_DIR)
@@ -356,9 +356,9 @@ $(BUILD_DIR)/signal-data-gather: cpp/signal_data_gatherer_cli.cpp cpp/signal_dat
 	mkdir -p $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) cpp/signal_data_gatherer_cli.cpp cpp/signal_data_gatherer.cpp -o $@
 
-$(STRATEGY_ALLOCATION_TEST): tests/strategy_allocation_test.cpp cpp/strategy_allocation.cpp cpp/strategy_allocation.hpp cpp/strategy_portfolio.cpp cpp/strategy_portfolio.hpp cpp/portfolio_optimizer.cpp cpp/portfolio_optimizer.hpp cpp/numpy_random.cpp cpp/numpy_random.hpp cpp/numpy_exponential_tables.hpp third_party/nlohmann/json.hpp
+$(STRATEGY_ALLOCATION_TEST): tests/strategy_allocation_test.cpp cpp/strategy_allocation.cpp cpp/strategy_allocation.hpp cpp/strategy_portfolio.cpp cpp/strategy_portfolio.hpp cpp/portfolio_optimizer.cpp cpp/differential_evolution.cpp cpp/legacy_numpy_random.cpp cpp/portfolio_optimizer.hpp cpp/differential_evolution.hpp cpp/sobol_directions.hpp cpp/legacy_numpy_random.hpp cpp/numpy_random.cpp cpp/numpy_random.hpp cpp/numpy_exponential_tables.hpp third_party/nlohmann/json.hpp
 	mkdir -p $(BUILD_DIR)
-	$(CXX) $(CXXFLAGS) tests/strategy_allocation_test.cpp cpp/strategy_allocation.cpp cpp/strategy_portfolio.cpp cpp/portfolio_optimizer.cpp cpp/numpy_random.cpp -o $@
+	$(CXX) $(CXXFLAGS) tests/strategy_allocation_test.cpp cpp/strategy_allocation.cpp cpp/strategy_portfolio.cpp cpp/portfolio_optimizer.cpp cpp/differential_evolution.cpp cpp/legacy_numpy_random.cpp cpp/numpy_random.cpp -o $@
 
 $(FINANCIAL_UTILS_TEST): tests/cvm_financial_utils_test.cpp cpp/cvm_financial_utils.cpp cpp/cvm_financial_utils.hpp
 	mkdir -p $(BUILD_DIR)

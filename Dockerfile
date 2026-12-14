@@ -17,6 +17,7 @@ COPY --from=build /src/build/duckdb/libduckdb.so /usr/local/bin/duckdb/libduckdb
 WORKDIR /app
 COPY data/processors/funds/ /app/data/processors/funds/
 COPY data/processors/ibov/ticker_overrides.csv /app/data/processors/ibov/ticker_overrides.csv
+COPY third_party/scipy-LICENSE /usr/share/licenses/tradeswift/scipy-LICENSE
 COPY third_party/numpy-random-LICENSE /usr/share/licenses/tradeswift/numpy-random-LICENSE
 COPY third_party/duckdb-LICENSE /usr/share/licenses/tradeswift/duckdb-LICENSE
 RUN mkdir -p data_lake/ckan && chown -R 65532:65532 data_lake

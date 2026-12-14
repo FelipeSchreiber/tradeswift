@@ -4,7 +4,7 @@
 #include <cmath>
 #include <numeric>
 #include <limits>
-#include <random>
+#include "differential_evolution.hpp"
 #include <stdexcept>
 #include <set>
 
@@ -117,7 +117,6 @@ PortfolioOptimizationResult optimize_portfolio(const std::vector<std::vector<dou
  if(iterations>1000000)throw std::invalid_argument("iteration limit exceeded");
  PortfolioOptimizationResult out;out.weights.assign(n,1.0/n);out.evaluations=0;double best=0;bool has_best=false;
  auto evaluate=[&](const std::vector<double>&w){auto m=portfolio_metrics(combine(r,w));++out.evaluations;const double v=m.at(metric);if(!has_best||better(v,best,direction)){has_best=true;best=v;out.weights=w;out.metrics=std::move(m);out.history.push_back({out.evaluations,v});}return direction=="higher"?-v:v;};
- std::mt19937_64 gen(seed);
  NumpyRandom numpy_rng(seed);
  if(algorithm=="equal_weight"){evaluate(out.weights);}
  else if(algorithm=="random_search"){for(std::size_t i=0;i<iterations;++i)evaluate(random_weights(numpy_rng,n));}
@@ -132,14 +131,7 @@ PortfolioOptimizationResult optimize_portfolio(const std::vector<std::vector<dou
    for(std::size_t restart=0;restart<restarts;++restart)sqp_search(random_weights(numpy_rng,n),evaluate,maxiter);
  }
  else {
-   const std::size_t population_size=std::max<std::size_t>(5,15*n);
-   const std::size_t generations=80;
-   std::uniform_real_distribution<double> uniform(-4.0,4.0),unit(0.0,1.0);
-   std::vector<std::vector<double>> population(population_size,std::vector<double>(n));std::vector<double> fitness(population_size);
-   for(std::size_t p=0;p<population_size;++p){for(auto&x:population[p])x=uniform(gen);fitness[p]=evaluate(softmax(population[p]));}
-   for(std::size_t generation=0;generation<generations;++generation){auto next_population=population;auto next_fitness=fitness;for(std::size_t p=0;p<population_size;++p){std::size_t a,b,c;do{a=gen()%population_size;}while(a==p);do{b=gen()%population_size;}while(b==p||b==a);do{c=gen()%population_size;}while(c==p||c==a||c==b);const auto forced=static_cast<std::size_t>(gen()%n);auto trial=population[p];for(std::size_t j=0;j<n;++j)if(j==forced||unit(gen)<.7)trial[j]=std::clamp(population[a][j]+.8*(population[b][j]-population[c][j]),-4.0,4.0);const double candidate=evaluate(softmax(trial));if(candidate<fitness[p]){next_population[p]=std::move(trial);next_fitness[p]=candidate;}}population=std::move(next_population);fitness=std::move(next_fitness);}
-   const auto best_it=std::min_element(fitness.begin(),fitness.end());const auto best_idx=static_cast<std::size_t>(best_it-fitness.begin());auto polish=softmax(population[best_idx]);
-   sqp_search(std::move(polish),evaluate,std::min<std::size_t>(20,iterations));
+   differential_evolution(n, numpy_rng, [&](const auto& logits) { return evaluate(softmax(logits)); });
  }
  return out;
 }

@@ -17,7 +17,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 | `src/local_vol.py`, `quant/models/options/local_vol.py` | Dupire surface and decomposition, SVI/SABR/poly/spline/linear fit selection, seeded European MC and Longstaff–Schwartz pricing, plus local-vol/GBM/SLV path ensembles shared across import surfaces | Same local-volatility functionality shared across import surfaces | PCG64 normal-stream fixtures, histogram/path parity, LSM regression parity, fit numerical parity and boundary cases |
 | `src/strategy_object.py` | Reusable model, builder, aliased JSON/table serialization and schema; simulated producer and evaluator use the model | Reusable model, builder, aliased JSON/table serialization and schema; simulated producer and evaluator use the model | Remaining direct-parser coercion/error details and cross-language edge fixtures |
 | `src/strategy_eval.py` | HTTP evaluation plus reusable metric, date-range, period-grouping and drawdown-episode helpers | HTTP evaluation plus reusable metric, date-range, period-grouping and drawdown-episode helpers | Numeric edge parity, broader pandas period/date parsing, and complete seeded simulation parity |
-| `src/portfolio_opt.py` | Asset simulation, six optimizer IDs, experimental optimizer core, risk-budget weights | Asset simulation, six optimizer IDs, experimental optimizer core, risk-budget weights | SciPy SLSQP and DE initialization/RNG/convergence parity, exact comparison fixtures, full error/history parity, API limits |
+| `src/portfolio_opt.py` | Asset simulation, six optimizer IDs, experimental optimizer core, risk-budget weights | Asset simulation, six optimizer IDs, experimental optimizer core, risk-budget weights | SciPy SLSQP convergence, broader DE polishing and error/history parity, API limits |
 | `quant/signals/laboratorio_allocation/allocation/*` | Strategy return-date alignment, equal weight, Markowitz and risk parity | Strategy return-date alignment, equal weight, Markowitz and risk parity | SciPy SLSQP convergence parity, pandas date parsing, duplicate-date behavior, and demo output formatting |
 | `backtest_engine/backtest_engine.py` | Backtest core, CSV ingestion/duplicate-index joins, and Plotly-compatible figure JSON with signal-position shading | Backtest core, CSV ingestion/duplicate-index joins, and Plotly-compatible figure JSON with signal-position shading | Full malformed-input/date parity and renderer/version default-template parity |
 | `backend/main.py` legacy options and Binance routes | Shared options routes plus Binance status, chain, observed surface/smile, delta fit, and observed local-vol surface/decomposition/simulation | Shared options routes plus Binance status, chain, observed surface/smile, delta fit, and observed local-vol surface/decomposition/simulation | American/European pricing and other shared routes are present; API error/method parity, cache semantics and market/numerical fixtures remain |
@@ -91,7 +91,7 @@ all dates as in the original sum plot.
 Focused C++ tests now cover extra numeric columns, duplicate-date Cartesian
 joins, per-asset index formatting, and date ordering.
 
-The optimizer cores are not verified as Python-equivalent. Java and C++ now offer all six catalog algorithms in the simulated endpoint. Random-search Dirichlet draws and SLSQP restart initialization use NumPy PCG64 `standard_exponential`; seeded fixtures match for the random-search result. SLSQP is implemented as a finite-difference, BFGS sequential-quadratic search with simplex projection; differential evolution uses seeded deferred generations and SLSQP-style polishing. DE RNG, SciPy's Sobol initialization, solver stopping/convergence histories, and full numerical parity remain. The matrix-based experimental API remains at `/api/experimental/portfolio-opt/optimize`. Analytic covariance methods can differ from NumPy pseudoinverse behavior. SVI/SABR use bounded trust-region reflective fits with the limitations described below. The shared options API routes and all five local-vol method selections are present, but seeded response fixtures and edge-case parity remain. CVM fund ordering is deterministic but differs from pandas for ties; a limit cutting a tie can select different funds.
+The optimizer cores are not verified as Python-equivalent. Java and C++ now offer all six catalog algorithms in the simulated endpoint. Random-search Dirichlet draws and SLSQP restart initialization use NumPy PCG64 `standard_exponential`; seeded fixtures match for the random-search result. SLSQP is implemented as a finite-difference, BFGS sequential-quadratic search with simplex projection; differential evolution uses scrambled Sobol initialization, deferred best/1/bin generations and bounded limited-memory BFGS refinement. Broader solver stopping and numerical parity remain. The matrix-based experimental API remains at `/api/experimental/portfolio-opt/optimize`. Analytic covariance methods can differ from NumPy pseudoinverse behavior. SVI/SABR use bounded trust-region reflective fits with the limitations described below. The shared options API routes and all five local-vol method selections are present, but seeded response fixtures and edge-case parity remain. CVM fund ordering is deterministic but differs from pandas for ties; a limit cutting a tie can select different funds.
 
 Python-generated covariance fixtures revealed that the analytical portfolio
 candidates must normalize the inverse-covariance solution before projecting
@@ -186,7 +186,7 @@ unverified.
 - Java and C++ now accept the six Python catalog IDs and default simulated comparisons to all six.
 - Added constrained local optimization using finite-difference gradients, BFGS Hessian updates and simplex projection, plus deferred-generation differential evolution with a local polish stage.
 - Added deterministic long-only/result-shape tests and API coverage confirming the six default algorithm IDs.
-- These are not SciPy numerical reproductions: the SLSQP constrained subproblem and stopping criteria differ, DE uses a seeded pseudorandom population instead of SciPy's Sobol initialization, and the DE RNG stream differs. A Python-generated random-search objective/weight fixture now matches; broader objective/weight fixtures and convergence parity remain acceptance work.
+- These are not SciPy numerical reproductions: the SLSQP constrained subproblem and stopping criteria differ, and the later differential evolution update below supersedes the original initialization and RNG. A Python-generated random-search objective/weight fixture now matches; broader objective/weight fixtures and convergence parity remain acceptance work.
 - The NumPy 2.2.6 PCG64 exponential Ziggurat stream is ported in C++ and checked against 12 Python-generated values for seed 42. Random search and SLSQP restarts use this stream. The seed-7 simulated random-search fixture (2 assets, 60 observations, 4,000 evaluations) passes in the public route.
 
 
@@ -433,3 +433,21 @@ Greek curves for a European call and an American put with polynomial fitting,
 a six-month expiry, strike 5.4 and 1,000 paths. Absolute tolerances are 1e-12
 for the surface, 1e-10 for pricing and 1e-11 for Greeks. Both Docker builds
 passed the 49-route test through Nginx. Exchange responses are fixtures.
+
+## Differential evolution
+
+The solver uses a PCG64 integer seed and RandomState for scrambled 30-bit
+Sobol sampling, population shuffles, mutation dithering, forced binomial
+crossover and out-of-bounds replacement. It doubles population size up to
+the first power of two covering 15 members per asset. The stored direction
+numbers support 500 dimensions, including all 100 assets permitted in the
+simulated optimization API. The final stage optimizes bounded logits with
+limited-memory BFGS and a projected backtracking search. Its line search
+can differ from SciPy's L-BFGS-B.
+
+The shared fixture comes from Python b46dbdf with SciPy 1.15.3. Each case
+starts with RandomState(43).normal(.0005, .01, (60, assets)), a fresh
+Objective and default_rng(seed) passed to _opt_differential_evolution.
+Both targets match six complete evaluation counts, all improvement indices,
+history values within 1e-9 and weights within 1e-6. These tests cover annual
+volatility, hit ratio, Sharpe ratio and total return across two to six assets.
