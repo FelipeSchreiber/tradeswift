@@ -394,3 +394,19 @@ and positive closing prices in `C`. Empty closes are allowed. The report
 includes the three pairwise EWMA signals, the three matrix correlations,
 the determinant and the square root of the Mahalanobis distance with its
 21-observation average. Blank distances indicate a singular matrix.
+
+### Quantitative fund AUM across benchmarks
+
+```sh
+make quant-aum-report
+build/quant-aum-report tests/fixtures/aum-report/combined.csv build/aum tests/fixtures/aum-report/registry.csv
+node frontend/render-report.mjs build/aum.html build/aum/quant_hedge_funds_aum*.csv
+```
+
+The optional registry selects quantitative master funds across benchmarks,
+excludes non-flagships in economic groups and includes liquidation day.
+Omit it for already selected data such as `all_quant_funds_aum.csv`.
+Use a dedicated output directory. The report replaces its output files.
+Coverage is the count of populated AUM observations divided by elapsed
+calendar days, following the Python calculation. Unique days include rows
+with missing AUM. A single-day sample with observations has infinite coverage.

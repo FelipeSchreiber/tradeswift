@@ -540,3 +540,18 @@ within 1e-11, including the first four distance rows skipped in Python
 and the 21-observation warmup. The chart renderer also reads raw signal
 and equity curve CSVs. It exports HTML and PDF in place of the interactive
 Python windows and fixed PNG paths.
+
+## All-benchmark AUM analysis
+
+The AUM report covers the comprehensive fund filter, daily totals, summary
+statistics, currency formatting and day counts in `index_of_hedge_funds.py`.
+It reuses the registry rules without the DI restriction. Filtered exports
+retain the three fields needed for analysis and can be passed back explicitly.
+Tests cover liquidation day, missing amounts, duplicate dates, leading zeros,
+replay and protection against overwriting the input with the filtered file.
+
+Against `etl/get_or_generate_data/hedge_fund_industry/cdi_quant_feeder_funds.csv`
+from the Python reference, both ports matched 33,274 observations aggregated
+into 587 days and 62 fund summaries. Maximum absolute differences were under
+R$0.00001 for totals and R$0.000003 for per-fund statistics. This historical
+file was already selected. Registry filtering uses a separate synthetic fixture.

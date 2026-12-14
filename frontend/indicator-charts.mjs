@@ -28,6 +28,22 @@ export function indicatorChart(file) {
   const name = basename(file, '.csv')
   const asset = name.replace(/_(?:ma_slow|[a-z]+)_signals$/i, '')
   const records = parse(readFileSync(file), {bom: true, columns: true, skip_empty_lines: true})
+  if (records[0]?.DT_COMPTC && 'Total_AUM' in records[0]) {
+    return {
+      data: [{type: 'scatter', mode: 'lines', name: 'Total AUM', line: {color: 'blue'},
+              x: records.map(r => r.DT_COMPTC), y: records.map(r => Number(r.Total_AUM))}],
+      layout: {title: {text: 'Patrimônio dos fundos quantitativos'}, hovermode: 'x unified',
+               yaxis: {title: {text: 'Patrimônio (R$)'}}, meta: {pdf: name + '.pdf'}}
+    }
+  }
+  if (records[0]?.CNPJ_FUNDO && 'Unique_Days' in records[0]) {
+    return {
+      data: [{type: 'bar', x: records.map(r => r.CNPJ_FUNDO), y: records.map(r => Number(r.Unique_Days)),
+              marker: {color: 'skyblue'}, name: 'Dias com dados'}],
+      layout: {title: {text: 'Dias por fundo'}, xaxis: {type: 'category', tickangle: 45},
+               yaxis: {title: {text: 'Dias distintos'}}, meta: {pdf: name + '.pdf'}}
+    }
+  }
   if (!records.length || !records[0].date) throw new Error('Expected dated rows in ' + file)
   const columns = Object.keys(records[0])
   const definition = definitions.find(([key]) => columns.includes(key))

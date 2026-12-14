@@ -56,27 +56,33 @@ std::string date_only(const std::string& raw){auto s=trim(raw);if(s.size()>=10&&
 std::optional<double> number(const std::string& raw){if(missing(raw))return {};auto s=trim(raw);char* end=nullptr;double d=std::strtod(s.c_str(),&end);if(end==s.c_str()||*end!='\0'||!std::isfinite(d))return {};return d;}
 std::string csv_quote(const std::string& v){if(v.find_first_of(",\"\r\n")==std::string::npos)return v;std::string o="\"";for(char c:v){if(c=='"')o+='"';o+=c;}return o+'"';}
 void ensure_parent(const std::filesystem::path& p){if(!p.parent_path().empty())std::filesystem::create_directories(p.parent_path());}
-struct RegistryFund { bool has_liquidation; std::string liquidation; };
 using Key = std::tuple<std::string,std::string,bool,double>;
 Key nav_key(const NavObservation& row){return {row.fund,row.date,row.quota.has_value(),row.quota.value_or(0)};}
 }
 
-QuantHedgeFundIndexResult run_quant_hedge_fund_index_csv(
-    const std::filesystem::path& registry_csv,const std::filesystem::path& combined_csv,
-    const std::filesystem::path& fund_returns_csv,const std::filesystem::path& index_csv){
+std::unordered_map<std::string,RegistryFund> eligible_quant_funds(
+    const std::filesystem::path& registry_csv, bool di_only) {
   std::ifstream registry(registry_csv,std::ios::binary);if(!registry)throw std::runtime_error("cannot read funds CSV: "+registry_csv.string());
   Row row;if(!read_record(registry,row))throw std::invalid_argument("Funds CSV is empty");const auto h=headers(row);
-  const auto cnpj=col(h,"cnpj_fundo_42000"),quant=col(h,"flag_fundo_quant_42000"),benchmark=col(h,"fk_benchmark_43100_42000"),master=col(h,"fk_master_referencia_42000_42000"),flagship=col(h,"flagship_42000"),group=col(h,"fk_economic_group_43002_42000"),liquidation=col(h,"liquidacao_fundo_42000");
+  const auto cnpj=col(h,"cnpj_fundo_42000"),quant=col(h,"flag_fundo_quant_42000"),benchmark=di_only?col(h,"fk_benchmark_43100_42000"):cnpj,master=col(h,"fk_master_referencia_42000_42000"),flagship=col(h,"flagship_42000"),group=col(h,"fk_economic_group_43002_42000"),liquidation=col(h,"liquidacao_fundo_42000");
   std::unordered_map<std::string,RegistryFund> eligible;
   while(read_record(registry,row)){
     if(row.size()<=std::max({cnpj,quant,benchmark,master,flagship,group,liquidation}))throw std::invalid_argument("malformed funds CSV row");
     const auto id=trim(row[cnpj]),q=lower(trim(row[quant])),m=trim(row[master]),f=lower(trim(row[flagship])),g=trim(row[group]);
-    const auto benchmark_value=number(row[benchmark]);
+    const auto benchmark_value=di_only?number(row[benchmark]):std::optional<double>{2.0};
     if(missing(id)||!(q=="true"||q=="1")||!benchmark_value||*benchmark_value!=2.0||!missing(m)||((f=="false"||f=="0")&&!missing(g)))continue;
     const bool has_end=!missing(row[liquidation]);
     eligible[id]={has_end,has_end?date_only(row[liquidation]):std::string{}};
   }
 
+  return eligible;
+}
+
+QuantHedgeFundIndexResult run_quant_hedge_fund_index_csv(
+    const std::filesystem::path& registry_csv,const std::filesystem::path& combined_csv,
+    const std::filesystem::path& fund_returns_csv,const std::filesystem::path& index_csv){
+  const auto eligible=eligible_quant_funds(registry_csv,true);
+  Row row;
   std::ifstream combined(combined_csv,std::ios::binary);if(!combined)throw std::runtime_error("cannot read CVM combined CSV: "+combined_csv.string());
   if(!read_record(combined,row))throw std::invalid_argument("CVM combined CSV is empty");
   const auto ch=headers(row);
