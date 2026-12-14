@@ -134,3 +134,19 @@ The classifier reads `cvm/asset_nav_aum/tp_fundo_corrigido.csv` and
 `cvm/cda_cotas_fundos/cda_fi_BLC_2_*.csv` and writes `funds/role_corrigido.csv`.
 Optional positional arguments override the universe file, CDA directory and
 output file in that order.
+
+## Monthly fund reports
+
+After classification, generate the type counts, assets by category and both
+unknown-category reports with the following command.
+
+```sh
+java -cp "target/classes:target/quarkus-app/lib/main/*" com.tradeswift.funds.FundReports all
+```
+
+Use `types` or `aum` for a single pair of reports. The optional second argument
+sets the data lake root. Both modes read the corrected fund file and
+`cvm/assets_industry_consolidated/cad_fi_hist_classe.csv`. The AUM report
+also reads the role table, holdings and `cvm/asset_nav_aum/extracted_files/combined_data.csv`.
+The four CSVs under `funds/` include `aum_by_category.csv` and `aum_unknown_pct.csv`
+for the sector API.

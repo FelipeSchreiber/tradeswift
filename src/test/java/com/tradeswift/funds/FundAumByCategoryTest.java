@@ -10,8 +10,8 @@ import org.junit.jupiter.api.Test;
 class FundAumByCategoryTest {
     @Test void takesMonthlyClosingSnapshotAndAttachesExactDateAum() {
         var snapshots = FundAumByCategory.closingSnapshots(List.of(
-                new FundAumByCategory.SnapshotInput("A", date("2024-01-02"), "FIF"),
                 new FundAumByCategory.SnapshotInput("A", date("2024-01-31"), "FII"),
+                new FundAumByCategory.SnapshotInput("A", date("2024-01-02"), "FIF"),
                 new FundAumByCategory.SnapshotInput("B", date("2024-01-30"), "FIP")));
         assertEquals(List.of(date("2024-01-30"), date("2024-01-31")), snapshots.stream().map(FundAumByCategory.Snapshot::date).toList());
         var attached = FundAumByCategory.attachPatrimony(snapshots, List.of(

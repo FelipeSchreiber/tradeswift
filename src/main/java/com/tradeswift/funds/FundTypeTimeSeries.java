@@ -34,7 +34,10 @@ public final class FundTypeTimeSeries {
         for (int i = 0; i < dailyRows.size(); i++) {
             DailyType row = dailyRows.get(i);
             String month = YearMonth.from(row.date()).toString();
-            closing.put(row.cnpj() + "\u0000" + month, new IndexedType(i, row, month));
+            String key = row.cnpj() + "\u0000" + month;
+            var prior = closing.get(key);
+            if (prior == null || !row.date().isBefore(prior.daily().date()))
+                closing.put(key, new IndexedType(i, row, month));
         }
         List<IndexedType> selected = new ArrayList<>(closing.values());
         selected.sort(Comparator.comparing((IndexedType row) -> row.daily.date()).thenComparingInt(row -> row.index));

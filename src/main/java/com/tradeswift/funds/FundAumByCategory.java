@@ -29,7 +29,10 @@ public final class FundAumByCategory {
         for (int i = 0; i < rows.size(); i++) {
             SnapshotInput row = rows.get(i);
             String month = YearMonth.from(row.date()).toString();
-            last.put(row.cnpj() + "\0" + month, new IndexedSnapshot(i, row, month));
+            String key = key(row.cnpj(), month);
+            var prior = last.get(key);
+            if (prior == null || !row.date().isBefore(prior.input().date()))
+                last.put(key, new IndexedSnapshot(i, row, month));
         }
         return last.values().stream().sorted(Comparator.comparing((IndexedSnapshot row) -> row.input.date())
                         .thenComparingInt(IndexedSnapshot::index))
@@ -93,12 +96,12 @@ public final class FundAumByCategory {
 
     private record IndexedSnapshot(int index, SnapshotInput input, String month) {}
     private static String key(String cnpj, LocalDate date) { return cnpj + "\0" + date; }
-    private static String key(String cnpj, String month) { return cnpj + "\0" + month; }
+    static String key(String cnpj, String month) { return cnpj + "\0" + month; }
 
-    // pandas row-wise min skips NaN; when only one amount is available it uses that value.
+    // The left join fills absent CDA holdings with zero before the row-wise minimum.
     private static Double clippedMin(Double left, Double right) {
-        if (left == null || left.isNaN()) return right == null || right.isNaN() ? null : Math.max(0.0, right);
-        if (right == null || right.isNaN()) return Math.max(0.0, left);
+        if (right == null || right.isNaN()) right = 0.0;
+        if (left == null || left.isNaN()) return Math.max(0.0, right);
         return Math.max(0.0, Math.min(left, right));
     }
     private static Double subtractClip(Double total, Double amount) {

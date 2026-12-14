@@ -17,10 +17,10 @@ import org.apache.commons.csv.CSVPrinter;
 public final class FundRoleFiles {
     private FundRoleFiles() {}
 
-    private static final CSVFormat FUNDS = CSVFormat.DEFAULT.builder()
+    static final CSVFormat FUNDS = CSVFormat.DEFAULT.builder()
             .setHeader().setSkipHeaderRecord(true).build();
     private static final CSVFormat CDA = FUNDS.builder().setDelimiter(';').setQuote(null).build();
-    private static final CSVFormat OUTPUT = CSVFormat.DEFAULT.builder().setRecordSeparator("\n").build();
+    static final CSVFormat OUTPUT = CSVFormat.DEFAULT.builder().setRecordSeparator("\n").build();
     private static final Set<String> MISSING = Set.of("", "NA", "NaN", "nan", "NULL", "null", "N/A", "None", "<NA>");
 
     public static Set<String> loadFundUniverse(Path path) throws IOException {
@@ -45,7 +45,29 @@ public final class FundRoleFiles {
             throws IOException {
         // Deterministic file and insertion order preserve the first destination when totals tie.
         Map<String,Map<String,Double>> totals = new LinkedHashMap<>();
-        if (Files.notExists(directory)) return totals;
+        readCotas(directory, false, (investor, destination, value) -> {
+            if (universe.contains(investor)) {
+                totals.computeIfAbsent(investor, unused -> new LinkedHashMap<>()).merge(destination, value, Double::sum);
+            }
+        });
+        return totals;
+    }
+
+    private interface CotaConsumer {
+        void accept(String investor, String dimension, double amount);
+    }
+
+    public static Map<String,Double> loadMonthlyCotasTotals(Path directory) throws IOException {
+        Map<String,Double> totals = new java.util.HashMap<>();
+        readCotas(directory, true, (investor, date, value) -> {
+            String month = java.time.YearMonth.from(java.time.LocalDate.parse(date)).toString();
+            totals.merge(FundAumByCategory.key(investor, month), value, Double::sum);
+        });
+        return totals;
+    }
+
+    private static void readCotas(Path directory, boolean monthly, CotaConsumer consumer) throws IOException {
+        if (Files.notExists(directory)) return;
         try (var files = Files.list(directory)) {
             for (Path file : files.filter(Files::isRegularFile)
                     .filter(p -> p.getFileName().toString().startsWith("cda_fi_BLC_2_")
@@ -53,13 +75,14 @@ public final class FundRoleFiles {
                 try (var parser = CSVParser.parse(file, StandardCharsets.ISO_8859_1, CDA)) {
                     var header = parser.getHeaderMap();
                     int investor = column(header, "CNPJ_FUNDO_CLASSE", "CNPJ_FUNDO");
-                    int destination = column(header, "CNPJ_FUNDO_CLASSE_COTA", "CNPJ_FUNDO_COTA");
+                    int dimension = monthly ? column(header, "DT_COMPTC")
+                            : column(header, "CNPJ_FUNDO_CLASSE_COTA", "CNPJ_FUNDO_COTA");
                     int type = column(header, "TP_APLIC"), amount = column(header, "VL_MERC_POS_FINAL");
-                    int last = Math.max(Math.max(investor, destination), Math.max(type, amount));
+                    int last = Math.max(Math.max(investor, dimension), Math.max(type, amount));
                     for (var row : parser) {
-                        if (row.size() > header.size() || row.size() <= last || MISSING.contains(row.get(destination)))
+                        if (row.size() > header.size() || row.size() <= last || MISSING.contains(row.get(dimension)))
                             continue;
-                        if (!universe.contains(row.get(investor))
+                        if (MISSING.contains(row.get(investor))
                                 || !row.get(type).toLowerCase(Locale.ROOT).contains("cotas de fundo")) continue;
                         double value;
                         try {
@@ -68,13 +91,11 @@ public final class FundRoleFiles {
                             continue;
                         }
                         if (!Double.isFinite(value)) continue;
-                        totals.computeIfAbsent(row.get(investor), unused -> new LinkedHashMap<>())
-                                .merge(row.get(destination), value, Double::sum);
+                        consumer.accept(row.get(investor), row.get(dimension), value);
                     }
                 }
             }
         }
-        return totals;
     }
 
     public static int classify(Path funds, Path directory, Path output) throws IOException {

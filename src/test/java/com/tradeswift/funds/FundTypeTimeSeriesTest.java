@@ -10,8 +10,8 @@ import org.junit.jupiter.api.Test;
 class FundTypeTimeSeriesTest {
     @Test void collapsesMonthlyClosingRowsResolvesValidClassesAndCountsUnknowns() {
         var months = FundTypeTimeSeries.collapseToFundMonths(List.of(
-                daily("A", "2024-01-02", "FIF", "original"),
                 daily("A", "2024-01-31", "CLASSES - FIF", "preenchido_proximo"),
+                daily("A", "2024-01-02", "FIF", "original"),
                 daily("B", "2024-01-10", "DESCONHECIDO", "desconhecido"),
                 daily("A", "2024-02-29", "CLASSE FIF/FAPI", "original")));
         assertEquals(3, months.size());
