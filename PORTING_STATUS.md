@@ -36,7 +36,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 | `data/ckan/schema.py`, `data/ckan/pipe.py`; `data/collectors/market/binance.py`, `binance_ckan.py`; `data/collectors/macro/*` | Frictionless metadata model, CKAN byte persistence/upserts, typed CSV and Parquet serialization; paginated Binance Spot collection; macro collector package is empty | Same CKAN metadata/persistence functions and typed CSV and Parquet serialization; paginated Binance Spot collection; macro collector package is empty | Broader CSV dtype/null and JSON/NDJSON date/precision/Unicode parity, nested Parquet types, C++ non-UTF-8 CSV encoding; broader Python/C++/Java collector parity; no macro functions currently exist |
 | `etl/*` | Threshold signal, daily close-return wrapper/CLI, signal CSV gather/outer join, policy-signal split, first-difference/daily OHLC workflows, daily-informe full/incremental collector with schema normalization/append/truncate, seeded mock OHLCV and legacy RandomState simulated-price generators ported; hedge-fund NAV/EWMA/inverse-volatility core, NAV CSV→index CLI, quant-DI registry/liquidation filter, fund-return/index CSV outputs, and quant AUM streaming/CSV/JSON outputs ported | Threshold signal, daily close-return wrapper/CLI, signal CSV gather/outer join, policy-signal split, first-difference/daily OHLC workflows, daily-informe full/incremental collector with schema normalization/append/truncate, seeded mock OHLCV and legacy RandomState simulated-price generators ported; hedge-fund NAV/EWMA/inverse-volatility core, NAV CSV→index CLI, quant-DI registry/liquidation filter, fund-return/index CSV outputs, and quant AUM streaming/CSV/JSON outputs ported | Remaining file workflows, other AUM workflows, Plotly output, schemas/idempotency/error handling, seeded file fixtures and pandas missing/duplicate-date parity; real source data was unavailable for some ports |
 | `strategies/indicators/*` | Nine technical-indicator cores, trend strength, carry ratio, EWMA volatility file workflow, rolling mode, EWMA correlation/covariance, rolling determinant, MACD, RSI, Bollinger, Stochastic, CCI, moving-average, ADX, PSAR, Ichimoku, carry-ratio and EWMA correlation CSV workflows ported; hedge-fund index vs CDI raw and 63-row smoothed signal CSV workflow ported | Same numerical cores and file workflows ported; hedge-fund index vs CDI raw and 63-row smoothed signal CSV workflow ported | Determinant/MACD/RSI/Bollinger/Stochastic/CCI/moving-average/ADX/PSAR/Ichimoku chart and PDF rendering, other CSV/plot wrappers and broad missing-data parity remain |
-| `strategies/forecasting_returns/*` | Three-asset forecast consensus and forecast-vs-return anomaly CSV workflows ported | Three-asset forecast consensus and forecast-vs-return anomaly CSV workflows ported | XGBoost/model-selection workflows, ROC and Plotly output, date parsing and reproducible evaluation |
+| `strategies/forecasting_returns/*` | XGBoost direction classification, consensus and forecast-vs-return anomaly CSVs | XGBoost direction classification, consensus and forecast-vs-return anomaly CSVs | Optional grid searches and learning demos, ROC and Plotly output, date parsing and reproducible evaluation |
 | `lib/strategy_and_portfolio_obj.py` | Signal-return calculation, Strategy/Portfolio models and JSON persistence; legacy pickle-to-JSON converter | Signal-return calculation, Strategy/Portfolio models and JSON persistence; legacy pickle-to-JSON converter | Full pandas missing/non-finite parity; converter only accepts trusted pickles and a schema-matched Strategy object |
 | `src/binance_data.py` | Public EAPI status and option-chain proxy | Public EAPI status and option-chain proxy | Exchange cache TTL, response/error details and live EAPI contract fixtures |
 | `src/binance_surface.py` | Observed IV surface, smile pivots, 61-point log-moneyness grid, delta-grid fit and observed local-vol surface/decompose/simulation routes ported | Observed IV surface, smile pivots, 61-point log-moneyness grid, delta-grid fit and observed local-vol surface/decompose/simulation routes ported | Raw-precision observed-data fitting, market fixtures, full method-fit parity and numerical parity |
@@ -59,7 +59,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 
 ## Current limitations
 
-This ledger is an initial source-tree inventory, not a claim that every file has been fully compared. Latest Java 21 `mvn -q test` passed all 185 tests with zero failures. Latest C++ `make test` passed with the full API contract scripts and the pandas-backed indicator, CKAN, ETL, CVM, and market fixtures.
+This ledger is an initial source-tree inventory, not a claim that every file has been fully compared. Latest Java 21 `mvn -q test` passed all 187 tests with zero failures. Latest C++ `make test` passed with the full API contract scripts and the pandas-backed indicator, CKAN, ETL, CVM, and market fixtures.
 
 Java and C++ Black-Scholes pricing now accept arbitrary-rank array inputs for
 the four array-capable `gk_price` arguments, including NumPy-style trailing-axis
@@ -367,3 +367,17 @@ The two `tests/stack/ckan` files were generated by pandas with PyArrow 24.0.0
 and no index. In an independent check PyArrow read and verified 2,101 rows
 written by each target. Exact binary identity between writers, nested columns,
 mixed object columns, decimal precision and timezone metadata remain unverified.
+
+## Forecast direction model
+
+The default classification workflow in `model_selection_for_side.py` is mapped
+to Java `ForecastSide` and C++ `forecast-side`. Both apply the next-row return shift
+before filtering missing rows, preserve the two independent date filters and
+reproduce NumPy RandomState permutations. The reference uses seed 7 for KFold
+and no seed for the separate train/test split. Both CLIs choose 7 for the
+holdout too. Models are native UBJSON per asset in place of a single pickled
+wrapper. The shared fixture uses scikit-learn 1.7.2 and XGBoost 3.0.4. All 71
+ten-fold signals, all 15 fold scores, holdout indices and 24 predictions match
+exactly. Python reloaded both implementations' models for all three asset names
+using the same synthetic inputs. This validates file interoperability only.
+Optional grid search, regression diagnostics and learning scripts remain open.
