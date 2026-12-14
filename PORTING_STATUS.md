@@ -53,7 +53,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 
 ## Current limitations
 
-This ledger is an initial source-tree inventory, not a claim that every file has been fully compared. Latest Java 21 `mvn -q test` passed all 189 tests with zero failures. Latest C++ `make test` passed with the full API contract scripts and the new pandas-backed indicator and CKAN CSV fixtures.
+This ledger is an initial source-tree inventory, not a claim that every file has been fully compared. Latest Java 21 `mvn -q test` passed all 193 tests with zero failures. Latest C++ `make test` passed with the full API contract scripts and the new pandas-backed indicator and CKAN CSV fixtures.
 
 Java and C++ Black-Scholes pricing now accept arbitrary-rank array inputs for
 the four array-capable `gk_price` arguments, including NumPy-style trailing-axis
@@ -431,3 +431,12 @@ ma_slow CSV maps to the Python ma_cross strategy. Both CLIs matched 3,060
 Python returns within 1e-12 using lib.compute_returns_from_signal on the
 340-row indicator fixture. Dates in the daily fixture use ISO midnight.
 The existing converter handles previously saved trusted pickle files.
+
+## Strategy allocation demo
+
+The allocation simulator wraps the existing GBM, OU and Merton simulations
+in Strategy and Portfolio records with model metadata and seed parameters.
+The allocation CLI output matches the complete Python module report for
+seed 7 and 756 business days, including four-decimal weights, sums, minima,
+annualized return, volatility and Sharpe ratio. The fixture is the stdout
+of python -m quant.signals.laboratorio_allocation.allocation at b46dbdf.

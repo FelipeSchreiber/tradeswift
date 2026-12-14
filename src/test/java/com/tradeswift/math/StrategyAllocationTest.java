@@ -52,4 +52,14 @@ class StrategyAllocationTest {
                 strategy("B", "2025-01-01", "0.1", "2025-01-02", "0.1")));
         assertEquals(List.of("2025-01-02"), matrix.dates());
     }
+    @Test void allocationDemoMatchesPython() throws Exception {
+        var strategies = AllocationDemo.simulateStrategies(7, 756);
+        assertEquals(3, strategies.size());
+        assertEquals("SIMULATED", strategies.getFirst().asset());
+        assertEquals(756, strategies.getFirst().portfolio().data().size());
+        assertEquals("gbm", strategies.getFirst().params().get("id"));
+        assertEquals(7L, strategies.getFirst().params().get("seed"));
+        var fixture = java.nio.file.Path.of("tests/fixtures/allocation-demo.txt");
+        assertEquals(java.nio.file.Files.readString(fixture), AllocationDemo.report(7, 756));
+    }
 }
