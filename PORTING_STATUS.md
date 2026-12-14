@@ -59,7 +59,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 
 ## Current limitations
 
-This ledger is an initial source-tree inventory, not a claim that every file has been fully compared. Latest Java 21 `mvn -q test` passed all 188 tests with zero failures. Latest C++ `make test` passed with the full API contract scripts and the pandas-backed indicator, CKAN, ETL, CVM, and market fixtures.
+This ledger is an initial source-tree inventory, not a claim that every file has been fully compared. Latest Java 21 `mvn -q test` passed all 189 tests with zero failures. Latest C++ `make test` passed with the full API contract scripts and the pandas-backed indicator, CKAN, ETL, CVM, and market fixtures.
 
 Java and C++ Black-Scholes pricing now accept arbitrary-rank array inputs for
 the four array-capable `gk_price` arguments, including NumPy-style trailing-axis
@@ -391,3 +391,12 @@ and three figures from the synthetic 71-row forecasts, with AUC matching
 scikit-learn at 0.5057471264367815. Reports use the original same-day join.
 The local HTML renderer embeds Plotly and one or more figures. Offline Chromium
 checks covered three charts at 375 and 1200 pixels wide.
+
+## CKAN preview compatibility
+
+Both preview endpoints accept the records array written by Python
+`DataPipe.ingest` under the `ndjson` label and continue to accept one object
+per line. Limit and manifest row count are tested independently. CSV record
+readers and previews also honor declared Latin-1 encoding, an extension to
+the reference reader's default UTF-8 handling. The byte-level fixture and
+decoded strings cover `ação` and `São Paulo`.

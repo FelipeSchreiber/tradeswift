@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ckan_schema.hpp"
+#include "ckan_encoding.hpp"
 #include "csv.hpp"
 #include "parquet.hpp"
 #include "data_lake.hpp"
@@ -53,11 +54,7 @@ class Pipe {
                                    const std::vector<std::vector<Json>>& rows,
                                    Dataset& dataset, Resource& resource) const {
     if (resource.format != "csv") throw std::invalid_argument("ingest_csv requires a csv resource format");
-    std::string encoding = resource.encoding;
-    std::transform(encoding.begin(), encoding.end(), encoding.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-    const bool latin1 = encoding == "latin-1" || encoding == "latin1" || encoding == "iso-8859-1" || encoding == "iso8859-1";
-    if (encoding != "utf-8" && encoding != "utf8" && !latin1)
-      throw std::invalid_argument("unsupported C++ CKAN CSV encoding: " + resource.encoding);
+    const bool latin1 = latin1_encoding(resource.encoding);
     std::string bytes;
     auto escape = [](const std::string& cell) {
       if (cell.find_first_of(",\"\r\n") == std::string::npos) return cell;
@@ -201,7 +198,7 @@ class Pipe {
       }
       std::ifstream input(path, std::ios::binary);
       if (!input) throw std::runtime_error("resource file not found: " + path.string());
-      const std::string bytes((std::istreambuf_iterator<char>(input)), {});
+      std::string bytes((std::istreambuf_iterator<char>(input)), {});
       const auto format = resource.value("format", "csv");
       if (format == "json" || format == "ndjson") {
         Json records = Json::parse(bytes);
@@ -209,7 +206,7 @@ class Pipe {
         return records;
       }
       if (format != "csv") throw std::invalid_argument("Unsupported table format: " + format);
-      const auto table = tradeswift::parse_csv(bytes);
+      const auto table = tradeswift::parse_csv(decode_csv(std::move(bytes), resource.value("encoding", "utf-8")));
       if (table.empty()) return Json::array();
       const auto& columns = table.front();
       auto is_null = [](const std::string& value) {

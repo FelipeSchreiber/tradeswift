@@ -91,15 +91,22 @@ async function main() {
 
     fs.writeFileSync(path.join(dataset, 'bars.json'), '[{"x":1},{"x":2}]');
     fs.writeFileSync(path.join(dataset, 'bars.ndjson'), '{"x":1}\n{"x":2}\n');
+    fs.writeFileSync(path.join(dataset, 'latin.csv'), 'name,value\nação,1\nSão Paulo,2\n', 'latin1');
     const packagePath = path.join(dataset, 'datapackage.json');
     fs.writeFileSync(packagePath, JSON.stringify({resources:[
       {name:'json',path:'bars.json',format:'json',rowcount:2},
+      {name:'latin',path:'latin.csv',format:'csv',encoding:'ISO-8859-1',rowcount:2},
+      {name:'records',path:'bars.json',format:'ndjson',rowcount:2},
       {name:'ndjson',path:'bars.ndjson',format:'ndjson',rowcount:2},
       {name:'broken',path:'bars.csv',format:'parquet',rowcount:3},
       {name:'unsupported',path:'bars.csv',format:'unknown',rowcount:3}
     ]}));
     assert.deepEqual((await request('/api/data/dataset/acme/sample/resource/json/preview')).body.rows, [[1],[2]]);
     assert.deepEqual((await request('/api/data/dataset/acme/sample/resource/ndjson/preview')).body.rows, [[1],[2]]);
+    assert.deepEqual((await request('/api/data/dataset/acme/sample/resource/records/preview?limit=1')).body,
+      {columns:['x'],rows:[[1]],rowcount:2,preview_rows:1});
+    assert.deepEqual((await request('/api/data/dataset/acme/sample/resource/latin/preview')).body.rows,
+      [['ação',1],['São Paulo',2]]);
     assert.equal((await request('/api/data/dataset/acme/sample/resource/unsupported/preview')).status, 400);
     assert.equal((await request('/api/data/dataset/acme/sample/resource/broken/preview')).status, 500);
 

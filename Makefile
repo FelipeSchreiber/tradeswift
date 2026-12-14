@@ -245,7 +245,7 @@ $(CKAN_SCHEMA_TEST): tests/ckan_schema_test.cpp cpp/ckan_schema.hpp third_party/
 	mkdir -p $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) $< -o $@
 
-$(CKAN_PIPE_TEST): tests/ckan_pipe_test.cpp cpp/ckan_pipe.hpp cpp/parquet.hpp $(BUILD_DIR)/server/parquet.o cpp/ckan_schema.hpp cpp/data_lake.hpp cpp/sha256.hpp cpp/csv.hpp third_party/nlohmann/json.hpp tests/fixtures/ckan-csv/reference.csv tests/fixtures/ckan-csv/reference.json tests/fixtures/ckan-csv/latin1-reference.csv tests/fixtures/ckan-csv/unicode-reference.json tests/fixtures/ckan-csv/precision-reference.json
+$(CKAN_PIPE_TEST): tests/ckan_pipe_test.cpp cpp/ckan_pipe.hpp cpp/ckan_encoding.hpp cpp/parquet.hpp $(BUILD_DIR)/server/parquet.o cpp/ckan_schema.hpp cpp/data_lake.hpp cpp/sha256.hpp cpp/csv.hpp third_party/nlohmann/json.hpp tests/fixtures/ckan-csv/reference.csv tests/fixtures/ckan-csv/reference.json tests/fixtures/ckan-csv/latin1-reference.csv tests/fixtures/ckan-csv/unicode-reference.json tests/fixtures/ckan-csv/precision-reference.json
 	mkdir -p $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) $< $(BUILD_DIR)/server/parquet.o $(DUCKDB_LINK) -o $@
 

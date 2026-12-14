@@ -1,4 +1,5 @@
 #include "data_catalog.hpp"
+#include "ckan_encoding.hpp"
 #include "parquet.hpp"
 #include "sha256.hpp"
 
@@ -138,14 +139,14 @@ J csv_value(const std::string& value) {
   return value;
 }
 
-J json_table(const std::filesystem::path& path, const std::string& format,
+J json_table(const std::filesystem::path& path, const std::string& format, const std::string& encoding,
              std::size_t limit) {
   std::ifstream input(path, std::ios::binary);
   if (!input) throw std::runtime_error("cannot open resource file");
   J columns = J::array(), rows = J::array();
   if (format == "csv") {
-    const std::string content((std::istreambuf_iterator<char>(input)), {});
-    const auto records = parse_csv(content);
+    std::string content((std::istreambuf_iterator<char>(input)), {});
+    const auto records = parse_csv(ckan::decode_csv(std::move(content), encoding));
     if (records.empty()) return {{"columns", columns}, {"rows", rows}};
     for (const auto& column : records.front()) columns.push_back(column);
     for (std::size_t i = 1; i < records.size() && rows.size() < limit; ++i) {
@@ -156,9 +157,19 @@ J json_table(const std::filesystem::path& path, const std::string& format,
         row.push_back(c < record.size() ? csv_value(record[c]) : J(nullptr));
       rows.push_back(std::move(row));
     }
-  } else if (format == "json") {
+  } else if (format == "json" || format == "ndjson") {
+    // The CKAN writer uses a records array for both labels. Also accept line records.
     J data;
-    input >> data;
+    input >> std::ws;
+    if (format == "ndjson" && input.peek() != '[') {
+      data = J::array();
+      std::string line;
+      while (data.size() < limit && std::getline(input, line)) {
+        if (line.find_first_not_of(" \t\r") != std::string::npos) data.push_back(J::parse(line));
+      }
+    } else {
+      input >> data;
+    }
     if (data.is_array() && !data.empty() && data.front().is_object()) {
       for (auto it = data.front().begin(); it != data.front().end(); ++it) columns.push_back(it.key());
       for (const auto& item : data) {
@@ -181,19 +192,6 @@ J json_table(const std::filesystem::path& path, const std::string& format,
         }
         rows.push_back(std::move(row));
       }
-    }
-  } else if (format == "ndjson") {
-    std::string line;
-    std::vector<J> items;
-    while (items.size() < limit && std::getline(input, line)) {
-      if (!line.empty()) items.push_back(J::parse(line));
-    }
-    if (!items.empty() && items.front().is_object())
-      for (auto it = items.front().begin(); it != items.front().end(); ++it) columns.push_back(it.key());
-    for (const auto& item : items) {
-      J row = J::array();
-      for (const auto& col : columns) row.push_back(item.value(col.get<std::string>(), J(nullptr)));
-      rows.push_back(std::move(row));
     }
   } else {
     throw std::invalid_argument("Formato não suportado: " + format);
@@ -543,7 +541,7 @@ EvaluationResponse preview_response(const std::string& org, const std::string& n
   if (!std::filesystem::exists(file)) return error(404, "Arquivo não encontrado: " + file.string());
   try {
     J table = format == "parquet" ? ckan::parquet_table(file, limit)
-                                  : json_table(file, format, static_cast<std::size_t>(limit));
+                                  : json_table(file, format, resource.value("encoding", "utf-8"), static_cast<std::size_t>(limit));
     table["rowcount"] = resource.value("rowcount", J(nullptr));
     table["preview_rows"] = table["rows"].size();
     return {200, table.dump()};
