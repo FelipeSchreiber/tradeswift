@@ -1,0 +1,345 @@
+{
+  "ibov/composition": {
+    "date": "2025-03-31",
+    "rows": [
+      {
+        "ticker": "BANK3",
+        "weight": 0.39603960396039606,
+        "position": 900.0,
+        "cd_cvm": "5678",
+        "denom_cia": "Test Bank",
+        "setor": "Banks",
+        "financeira": true,
+        "match_method": "exact"
+      },
+      {
+        "ticker": "TEST3",
+        "weight": 0.36633663366336633,
+        "position": 1000.0,
+        "cd_cvm": "1234",
+        "denom_cia": "Test Company",
+        "setor": "Industrial",
+        "financeira": false,
+        "match_method": "exact"
+      },
+      {
+        "ticker": "TEST4",
+        "weight": 0.12871287128712872,
+        "position": 600.0,
+        "cd_cvm": "1234",
+        "denom_cia": "Test Company",
+        "setor": "Industrial",
+        "financeira": false,
+        "match_method": "root"
+      },
+      {
+        "ticker": "OTHER4",
+        "weight": 0.10891089108910891,
+        "position": 200.0,
+        "cd_cvm": null,
+        "denom_cia": null,
+        "setor": null,
+        "financeira": false,
+        "match_method": ""
+      }
+    ]
+  },
+  "ibov/analytics": {
+    "date": "2025-03-31",
+    "matched_weight": 0.8910891089108911,
+    "concentracao": {
+      "tickers": {
+        "n": 4,
+        "top5": 1.0,
+        "top10": 1.0,
+        "hhi": 0.3194784825017155,
+        "n_efetivo": 3.130101258054618
+      },
+      "empresas": {
+        "n": 2,
+        "top5": 1.0,
+        "top10": 1.0,
+        "hhi": 0.5061728395061729,
+        "n_efetivo": 1.975609756097561
+      }
+    },
+    "setores": [
+      {
+        "setor": "Industrial",
+        "weight": 0.49504950495049505
+      },
+      {
+        "setor": "Banks",
+        "weight": 0.39603960396039606
+      },
+      {
+        "setor": "Sem associação",
+        "weight": 0.10891089108910891
+      }
+    ],
+    "look_through": {
+      "todas": {
+        "peso": 0.8910891089108911,
+        "n": 2,
+        "metrics": {
+          "roe": {
+            "media": 0.18888888888888886,
+            "mediana": 0.3,
+            "cobertura": 1.0
+          },
+          "passivo_pl": {
+            "media": 0.9035087719298245,
+            "mediana": 1.5,
+            "cobertura": 1.0
+          }
+        }
+      },
+      "nao_financeiras": {
+        "peso": 0.49504950495049505,
+        "n": 1,
+        "metrics": {
+          "roe": {
+            "media": 0.3,
+            "mediana": 0.3,
+            "cobertura": 1.0
+          },
+          "passivo_pl": {
+            "media": 1.5,
+            "mediana": 1.5,
+            "cobertura": 1.0
+          },
+          "margem_ebitda": {
+            "media": 0.3003571428571429,
+            "mediana": 0.3003571428571429,
+            "cobertura": 1.0
+          },
+          "margem_liquida": {
+            "media": 0.17142857142857143,
+            "mediana": 0.17142857142857143,
+            "cobertura": 1.0
+          },
+          "dl_ebitda": {
+            "media": 0.3810939357907253,
+            "mediana": 0.3810939357907253,
+            "cobertura": 1.0
+          }
+        }
+      },
+      "financeiras": {
+        "peso": 0.39603960396039606,
+        "n": 1,
+        "metrics": {
+          "roe": {
+            "media": 0.05000000000000001,
+            "mediana": 0.05,
+            "cobertura": 1.0
+          },
+          "passivo_pl": {
+            "media": 0.15789473684210528,
+            "mediana": 0.15789473684210525,
+            "cobertura": 1.0
+          }
+        }
+      }
+    },
+    "companies": [
+      {
+        "cd_cvm": "1234",
+        "denom_cia": "Test Company",
+        "tickers": [
+          "TEST3",
+          "TEST4"
+        ],
+        "setor": "Industrial",
+        "financeira": false,
+        "weight": 0.49504950495049505,
+        "scope": "con",
+        "dt_balanco": "2025-03-31",
+        "dt_dre": "2025-03-31",
+        "ativo": 1000.0,
+        "pl": 400.0,
+        "receita_ltm": 700.0,
+        "lucro_ltm": 120.0,
+        "roe": 0.3,
+        "passivo_pl": 1.5,
+        "ebitda_ltm": 210.25,
+        "divida_bruta": 90.25,
+        "divida_liquida": 80.125,
+        "margem_ebitda": 0.3003571428571429,
+        "margem_liquida": 0.17142857142857143,
+        "dl_ebitda": 0.3810939357907253,
+        "defasado": false
+      },
+      {
+        "cd_cvm": "5678",
+        "denom_cia": "Test Bank",
+        "tickers": [
+          "BANK3"
+        ],
+        "setor": "Banks",
+        "financeira": true,
+        "weight": 0.39603960396039606,
+        "scope": "ind",
+        "dt_balanco": "2024-09-30",
+        "dt_dre": "2024-09-30",
+        "ativo": 2200.0,
+        "pl": 1900.0,
+        "receita_ltm": null,
+        "lucro_ltm": 95.0,
+        "roe": 0.05,
+        "passivo_pl": 0.15789473684210525,
+        "ebitda_ltm": null,
+        "divida_bruta": null,
+        "divida_liquida": null,
+        "margem_ebitda": null,
+        "margem_liquida": null,
+        "dl_ebitda": null,
+        "defasado": true
+      }
+    ]
+  },
+  "setores/industria-fundos/aum-por-categoria": {
+    "title": "AUM da Indústria de Fundos por Categoria (R$ bi)",
+    "series": {
+      "ETF": {
+        "dates": [
+          "2025-01",
+          "2025-02"
+        ],
+        "values": [
+          1.2,
+          1.5
+        ]
+      }
+    },
+    "total": {
+      "dates": [
+        "2025-01"
+      ],
+      "values": [
+        1.5
+      ],
+      "unknown_pct": [
+        20.0
+      ],
+      "unknown_aum_bi": [
+        0.3
+      ]
+    }
+  },
+  "valuation-credito/companies?q=%20test+Company%20&limit=1": {
+    "companies": [
+      {
+        "cd_cvm": "1234",
+        "cnpj": "00000000000000",
+        "name": "Test Company",
+        "scopes": [
+          "con"
+        ],
+        "n_periodos": 1,
+        "primeiro": "2025-03-31",
+        "ultimo": "2025-03-31"
+      }
+    ],
+    "total": 1
+  },
+  "valuation-credito/balance-sheet?cd_cvm=1234": {
+    "cd_cvm": "1234",
+    "cnpj": "00000000000000",
+    "denom_cia": "Test Company",
+    "scope": "con",
+    "scopes": [
+      "con",
+      "ind"
+    ],
+    "unidade": "R$",
+    "dates": [
+      "2025-03-31"
+    ],
+    "quarters": [
+      "2025Q1"
+    ],
+    "ativo_total": [
+      1000.0
+    ],
+    "passivo_total": [
+      1000.0
+    ],
+    "patrimonio_liquido": [
+      400.0
+    ],
+    "passivo_terceiros": [
+      600.0
+    ],
+    "ativo_composicao": [
+      {
+        "cd_conta": "1.01",
+        "ds_conta": "Current assets",
+        "values": [
+          2.67
+        ]
+      },
+      {
+        "cd_conta": "1.02",
+        "ds_conta": "Other assets",
+        "values": [
+          1.12
+        ]
+      }
+    ],
+    "passivo_composicao": [
+      {
+        "cd_conta": "2.03",
+        "ds_conta": "Equity",
+        "values": [
+          400.0
+        ]
+      }
+    ]
+  },
+  "valuation-credito/balance-sheet?cd_cvm=5678&scope=con": {
+    "cd_cvm": "5678",
+    "cnpj": "11111111111111",
+    "denom_cia": "Test Bank",
+    "scope": "ind",
+    "scopes": [
+      "ind"
+    ],
+    "unidade": "R$",
+    "dates": [
+      "2024-09-30",
+      "2024-09-30"
+    ],
+    "quarters": [
+      "2024Q3",
+      "2024Q3"
+    ],
+    "ativo_total": [
+      2200.0,
+      2200.0
+    ],
+    "passivo_total": [
+      2200.0,
+      2200.0
+    ],
+    "patrimonio_liquido": [
+      1900.0,
+      1900.0
+    ],
+    "passivo_terceiros": [
+      300.0,
+      300.0
+    ],
+    "ativo_composicao": [],
+    "passivo_composicao": [
+      {
+        "cd_conta": "2.03",
+        "ds_conta": "Equity",
+        "values": [
+          1900.0,
+          1900.0
+        ]
+      }
+    ]
+  }
+}

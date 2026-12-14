@@ -13,7 +13,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 | `src/black_scholes.py` and `quant/models/options/black_scholes.py` | Scalar pricing and arbitrary-rank `gk_price` broadcasting | Scalar pricing and arbitrary-rank `gk_price` broadcasting | Full boundary/error parity and scalar implied-vol cross-language fixtures |
 | `src/market_data.py`, `quant/models/options/market_data.py` | Synthetic surface primitives shared by API and options model package | Synthetic surface primitives shared by API and options model package | Exact seeded fixtures and complete response parity |
 | `src/svi.py`, `src/sabr.py`, `quant/models/options/{svi,sabr}.py` | Volatility primitives, bounded slice fits, and SVI tenor grouping used by both import surfaces | Volatility primitives, bounded slice fits, and SVI tenor grouping used by both import surfaces | SciPy trust-region parameter and edge-case parity |
-| `src/interpolation.py` | Smile interpolation present | Smile interpolation present | Compare all methods and extrapolation semantics |
+| `src/interpolation.py` | Five-method smile and selected surface | Five-method smile and selected surface | Long-dated SVI solver, nondefault beta and extrapolation cases |
 | `src/local_vol.py`, `quant/models/options/local_vol.py` | Dupire surface and decomposition, SVI/SABR/poly/spline/linear fit selection, seeded European MC and Longstaff–Schwartz pricing, plus local-vol/GBM/SLV path ensembles shared across import surfaces | Same local-volatility functionality shared across import surfaces | PCG64 normal-stream fixtures, histogram/path parity, LSM regression parity, fit numerical parity and boundary cases |
 | `src/strategy_object.py` | Reusable model, builder, aliased JSON/table serialization and schema; simulated producer and evaluator use the model | Reusable model, builder, aliased JSON/table serialization and schema; simulated producer and evaluator use the model | Remaining direct-parser coercion/error details and cross-language edge fixtures |
 | `src/strategy_eval.py` | HTTP evaluation plus reusable metric, date-range, period-grouping and drawdown-episode helpers | HTTP evaluation plus reusable metric, date-range, period-grouping and drawdown-episode helpers | Numeric edge parity, broader pandas period/date parsing, and complete seeded simulation parity |
@@ -23,9 +23,9 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 | `backend/main.py` legacy options and Binance routes | Shared options routes plus Binance status, chain, observed surface/smile, delta fit, and observed local-vol surface/decomposition/simulation | Shared options routes plus Binance status, chain, observed surface/smile, delta fit, and observed local-vol surface/decomposition/simulation | American/European pricing and other shared routes are present; API error/method parity, cache semantics and market/numerical fixtures remain |
 | `backend/other_data.py` | Status/plan/pull API routes and asynchronous CVM→processors→FCA→ticker-map pipeline | Status/plan/pull API routes and asynchronous CVM→processors→FCA→ticker-map pipeline | Job lifecycle and log parity, cancellation/restart behavior, network/partial-failure fixtures, and concurrent pull semantics |
 | `data/processors/ibov/ticker_map.py` | FCA exact/root matching, CVM code normalization, sector cleanup, financial classification and overrides | FCA exact/root matching, CVM code normalization, sector cleanup, financial classification and overrides | Fixture parity for yearly precedence, Latin-1 fields, duplicate tickers, and overrides |
-| `backend/ibov.py` | IBOV composition and analytics routes | IBOV composition and analytics routes | pandas merge/NaN behavior, financial snapshot selection, weighted-median edge cases and data-backed fixtures |
-| `backend/setores.py` | Fund-industry AUM by category and unknown-category totals | Fund-industry AUM by category and unknown-category totals | CSV compatibility, decimal rounding and fixtures against processed fund data |
-| `backend/valuation_credito.py` | Company search and CVM balance-sheet routes | Company search and CVM balance-sheet routes | CSV edge cases, query decoding/validation parity, exact scope/date fallback, financial-value rounding and data-backed fixtures |
+| `backend/ibov.py` | Composition and analytics with typed financial snapshots | Same | Broader pandas joins, missing values and weighted medians |
+| `backend/setores.py` | Category AUM and unknown totals with fixtures | Same | Production CSV variations |
+| `backend/valuation_credito.py` | Company search and balance sheets with query, scope and rounding fixtures | Same | Malformed CSV and search error cases |
 | `src/cvm_funds.py`, `api/routers/hedge_funds.py`, `backend/hedge_funds.py` | CVM endpoints and all hedge-fund table/performance/AUM routes; legacy backend router resolves to consolidated handlers | Same CVM and hedge-fund routes; legacy backend router resolves to consolidated handlers | CSV edge cases and tied-order differences; legacy router's stale `backend/hedge_fund_industry` data path is not present in source checkout |
 | `data/collectors/cvm/*`, `etl/.../cvm_funds_data.py` | CDA, class history, consolidated registry, annual FCA, open-fund archive/aggregation, DFP/ITR smart collector orchestration/CLI, and daily-informe full/incremental CVM archives with schema normalization, append, and truncate modes | CDA, class history, consolidated registry, annual FCA, open-fund archive/aggregation, DFP/ITR smart collector orchestration/CLI, and daily-informe full/incremental CVM archives with schema normalization, append, and truncate modes | Retry/cache behavior and broader schema/integration parity; open-fund gather retains the Python 2020–2025 filename window; live CVM access not invoked |
 | `data/processors/cvm_balancos/*` | Shared utilities, balance-sheet and DRE/DVA YTD/LTM builders, Latin-1 CSV ingestion, output CSVs and CLI summaries ported | Shared utilities, balance-sheet and DRE/DVA YTD/LTM builders, Latin-1 CSV ingestion, output CSVs and CLI summaries ported | Exact pandas CSV float/date formatting parity and data-backed validation remain |
@@ -40,9 +40,9 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 | `src/binance_surface.py` | Observed IV surface, smile pivots, 61-point log-moneyness grid, delta-grid fit and observed local-vol surface/decompose/simulation routes ported | Observed IV surface, smile pivots, 61-point log-moneyness grid, delta-grid fit and observed local-vol surface/decompose/simulation routes ported | Raw-precision observed-data fitting, market fixtures, full method-fit parity and numerical parity |
 | `api/routers/options.py` | Surface, interpolation, local-vol surface and price routes present; local-vol methods SVI/SABR/poly/spline/linear selected | Surface, interpolation, local-vol surface and price routes present; local-vol methods SVI/SABR/poly/spline/linear selected | Full request/response, seeded numerical parity and malformed-input parity |
 | `api/routers/data_catalog.py`, `research.py`, `portfolio.py`, `execution.py`, `intelligence.py` | Catalog/dataset/CSV-JSON-NDJSON preview and Binance ingest routes; four domain health stubs | Catalog/dataset/CSV-JSON-NDJSON preview and Binance ingest routes; four domain health stubs | Parquet preview, verified Python CSV/hash parity, and domain services beyond health stubs |
-| `api/main.py`, `backend/main.py` health | `GET /api/health` returns `{"status":"ok"}` | Same health route | Root response parity covered by API contract; application startup wiring remains part of integration audit |
-| `execution/*`, `research/*`, `evaluation/*` | Not fully implemented | Not fully implemented | Domain services, interfaces and integration tests |
-| `frontend/*` | Not ported as a Java UI | Not ported as a C++ UI | Preserve existing React UI or document replacement boundary |
+| `api/main.py`, `backend/main.py` health | `GET /api/health` returns `{"status":"ok"}` | Same health route | Root response parity covered by API contract; application startup exercised through Compose |
+| `execution/*`, `research/*`, `evaluation/*` | Package docstrings only in Python | Same | Implemented routes and metrics are tracked separately |
+| `frontend/*` | Original React UI with Quarkus and Nginx | Original React UI with C++ and Nginx | More browser flows and live data integration |
 
 ## Required definition of done
 
@@ -289,3 +289,26 @@ C++ CKAN CSV serialization now supports Latin-1 aliases as well as UTF-8, conver
 JSON record serialization now follows pandas ASCII escaping for accented and non-BMP text. Java and C++ match a pandas-generated Unicode JSON fixture; additional rounding-boundary cases remain.
 
 JSON record numeric serialization now rounds floating-point values to the pandas default of ten decimal places. Java and C++ match fixtures covering normal precision, a rounding tie, and a value that rounds to zero. Typed date values and edge-case floating-point parity remain open.
+
+## Packaged application and HTTP coverage
+
+The Docker builds compile from source and run the API and React UI as unprivileged
+users. `tests/stack/run.sh` checks deep links, static assets, same-origin proxying,
+read/write access to the disposable data lake, and every method/path pair from
+`api/main.py` and `backend/main.py` at `b46dbdf`. The two routers expose 48 distinct
+routes. The experimental optimizer makes 49. The exchange is simulated. The CVM
+plan/pull checks cover validation only. An offline Chromium run exercised the
+home page, evaluation, options inputs, interpolation, observed volatility, local
+volatility, simulation, pricing and portfolio comparison against each image.
+
+The shared CSV fixtures and `expected.json` check IBOV composition and analytics,
+fund category AUM, company lookup and balance sheets against Python. Cases include
+duplicate matches, missing statements, fallback scope and ties in two-place
+rounding. The test uses the supplied fund files where available.
+
+The standalone options contract uses eight tenors. UI interpolation with a method
+and nested local-volatility surface requests use all 18. `interpolation.json`
+samples six points per 3M smile and five per surface row from `src/interpolation.py`.
+Absolute tolerances are 1e-12 for linear, spline and quadratic results, 1e-5 for
+SABR and short SVI, and 0.0015 for long SVI. At 10Y the existing bounded fit differs
+from SciPy by about 0.00149. This is a measured discrepancy to resolve.

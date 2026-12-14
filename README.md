@@ -1,25 +1,42 @@
 # TradeSwift C++ rewrite
 
-> **Partial rewrite — initial batch only.** This C++ service currently implements
-> `GET /api/health`, `GET /api/defaults`, `POST /api/surface`,
-> `POST /api/observed-vol`, and
-> `GET /api/evaluation/schema`, `GET /api/evaluation/strategies`,
-> `GET /api/evaluation/cvm-funds`, `GET /api/evaluation/cvm-fund`,
-> `POST /api/evaluation/evaluate`, and portfolio catalog and assets endpoints.
-> The original options analytics,
-> most market-data calculations, routers, and other application features have
-> not been ported. Scalar Black-Scholes, SVI, SABR, local-volatility, and
-> seeded simulation and smile interpolation primitives are not yet exposed through the API. PCG64
-> normal sampling supports the synthetic surface endpoint, but
-> calibration remains unimplemented.
-> This does not yet replace the original application or integrate its frontend.
+This branch runs the original React interface with the C++ API.
+It includes the options calculator, strategy evaluation, portfolio comparison,
+market data, fund, IBOV and CVM routes. The service needs no Python runtime.
+See [PORTING_STATUS.md](PORTING_STATUS.md) for numerical differences and
+workflows still under review.
 
-The original TradeSwift project is a study/prototyping environment for pricing
-USDBRL FX options from a **simulated** volatility surface. The data is
-illustrative, not live market data. The C++ service in this repository has no
-Python runtime or Python application dependency.
+## Run the application
 
-## Implemented endpoints
+With Docker Compose and BuildKit available, run the following from the repository root.
+
+```sh
+docker compose up -d --build --wait
+```
+
+Open http://127.0.0.1:5173/ or use `start.bat` on Windows. The web server
+serves deep links and forwards `/api/` to the API. Both published ports
+bind to loopback. Set `WEB_PORT` and `API_PORT` to override 5173 and 8001.
+Use `docker compose down` to stop the stack and retain the data lake volume.
+Simulated prices are illustrative. Live collection requires network access.
+The image includes the available fund CSVs and ticker overrides. Some reports
+require additional processed data and return empty series until it is supplied.
+
+Run `bash tests/stack/run.sh` with Node.js 20+ and Docker Compose to build
+a separate test stack on ports 18301 and 18311. This uses synthetic exchange
+responses, a disposable volume, and read-only CSV fixtures. It checks the UI
+entry point and calls every route in [the Python inventory](tests/stack/routes.json)
+through the web proxy, plus the experimental optimizer. CVM plan and pull
+are tested with invalid windows to avoid live downloads. The runner removes
+its own containers and volume on exit.
+
+The two Python apps use different maturity grids. Interpolation requests
+with a `method` and local volatility surface requests with a nested `market`
+or `method` use the UI grid through 20 years. The original standalone requests
+use eight maturities through one year. Interpolation includes all five fitted
+curves under `methods` and retains the top-level `svi` and `sabr` fields.
+
+## Selected endpoints
 
 | Method | Path | Response |
 |---|---|---|
@@ -46,10 +63,8 @@ Python orchestration: it does not generate the asset return matrix, execute the
 complete six-algorithm suite, or return per-algorithm equity/drawdown, top
 weights, ranks, and runtime metadata.
 
-Other paths are intentionally not implemented in this batch.
-The experimental optimizer is not compatible with the original optimization
-endpoint and has not been validated for numerical parity. The catalog matches
-the original, but SLSQP and differential evolution are not implemented.
+The standard optimizer compares six algorithms. See the migration ledger for
+remaining convergence and random-stream differences from SciPy.
 The surface endpoint currently supports non-negative seeds up to 2^64-1;
 unusual JSON parsing and validation diagnostics may differ from the original.
 The observed-vol endpoint accepts the same market object, uses seed + 1 and
@@ -183,7 +198,7 @@ the Poisson jump stream, with a `1e-12` floating-point tolerance.
 
 ```sh
 docker build -t tradeswift-cpp .
-docker run --rm -p 8001:8001 tradeswift-cpp
+docker run --rm -p 127.0.0.1:8001:8001 tradeswift-cpp
 ```
 
 In another terminal:
@@ -192,11 +207,3 @@ In another terminal:
 curl http://127.0.0.1:8001/api/health
 curl http://127.0.0.1:8001/api/defaults
 ```
-
-## Rewrite status
-
-This batch covers health, defaults, surface, observed volatility, strategy
-evaluation, portfolio catalog and simulated assets, and the numerical
-primitives described above. Portfolio optimization itself, other application
-functionality, frontend integration, and full differential verification are
-future work.

@@ -1,0 +1,4 @@
+ticker,cd_cvm,denom_cia,setor,financeira,match_method
+TEST3,1234,Test Company,Industrial,False,exact
+TEST4,1234,Test Company,Industrial,False,root
+BANK3,5678,Test Bank,Banks,True,exact

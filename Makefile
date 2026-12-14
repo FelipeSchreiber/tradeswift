@@ -1,3 +1,4 @@
+.DEFAULT_GOAL := all
 CXX ?= g++
 CXXFLAGS ?= -std=c++17 -O2 -Wall -Wextra -Wpedantic -pthread
 BUILD_DIR ?= build
@@ -143,9 +144,27 @@ $(IBOV_TICKER_MAP_CLI): cpp/ibov_ticker_map_cli.cpp cpp/ibov_ticker_map.cpp cpp/
 	mkdir -p $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) cpp/ibov_ticker_map_cli.cpp cpp/ibov_ticker_map.cpp -o $@
 
-$(SERVER): cpp/main.cpp cpp/evaluation.cpp cpp/evaluation.hpp cpp/cvm_funds.cpp cpp/cvm_funds.hpp cpp/valuation_credit.cpp cpp/valuation_credit.hpp cpp/sector_aum.cpp cpp/sector_aum.hpp cpp/ibov_composition.cpp cpp/ibov_composition.hpp cpp/ibov_analytics.cpp cpp/ibov_analytics.hpp cpp/other_data.cpp cpp/other_data.hpp cpp/cvm_balance_collector.cpp cpp/cvm_balance_collector.hpp cpp/cvm_balance_collector_archive.cpp cpp/cvm_balance_collector_archive.hpp cpp/cvm_balance_collector_plan.cpp cpp/cvm_balance_collector_plan.hpp cpp/cvm_fca_collector.cpp cpp/cvm_fca_collector.hpp cpp/cvm_statement_files.cpp cpp/cvm_statement_files.hpp cpp/balance_sheet_processor.cpp cpp/balance_sheet_processor.hpp cpp/income_statement_processor.cpp cpp/income_statement_processor.hpp cpp/ibov_ticker_map.cpp cpp/ibov_ticker_map.hpp cpp/binance_options.cpp cpp/binance_options.hpp cpp/binance_surface.cpp cpp/binance_surface.hpp cpp/binance_fit.cpp cpp/binance_fit.hpp cpp/binance_localvol.cpp cpp/binance_localvol.hpp cpp/cvm_financial_utils.cpp cpp/cvm_financial_utils.hpp cpp/csv.hpp cpp/hedge_funds.cpp cpp/hedge_funds.hpp cpp/hedge_fund_index.cpp cpp/hedge_fund_index.hpp cpp/data_catalog.cpp cpp/data_catalog.hpp cpp/sha256.hpp cpp/strategy_portfolio.cpp cpp/strategy_portfolio.hpp cpp/strategy_object.cpp cpp/strategy_object.hpp cpp/daily_returns.cpp cpp/daily_returns.hpp cpp/surface_api.cpp cpp/surface_api.hpp cpp/options_api.cpp cpp/options_api.hpp cpp/portfolio_api.cpp cpp/portfolio_api.hpp cpp/portfolio_optimizer.cpp cpp/portfolio_optimizer.hpp cpp/strategy_simulation.cpp cpp/strategy_simulation.hpp $(MATH_SOURCES) $(MATH_HEADERS) third_party/nlohmann/json.hpp
-	mkdir -p $(BUILD_DIR)
-	$(CXX) $(CXXFLAGS) cpp/main.cpp cpp/evaluation.cpp cpp/valuation_credit.cpp cpp/sector_aum.cpp cpp/ibov_composition.cpp cpp/ibov_analytics.cpp cpp/other_data.cpp cpp/cvm_balance_collector.cpp cpp/cvm_balance_collector_archive.cpp cpp/cvm_balance_collector_plan.cpp cpp/cvm_fca_collector.cpp cpp/cvm_statement_files.cpp cpp/balance_sheet_processor.cpp cpp/income_statement_processor.cpp cpp/ibov_ticker_map.cpp cpp/binance_options.cpp cpp/binance_surface.cpp cpp/binance_fit.cpp cpp/binance_localvol.cpp cpp/cvm_funds.cpp cpp/cvm_financial_utils.cpp cpp/hedge_funds.cpp cpp/hedge_fund_index.cpp cpp/data_catalog.cpp cpp/strategy_portfolio.cpp cpp/strategy_object.cpp cpp/daily_returns.cpp cpp/surface_api.cpp cpp/options_api.cpp cpp/portfolio_api.cpp cpp/portfolio_optimizer.cpp cpp/strategy_simulation.cpp $(MATH_SOURCES) -o $@
+SERVER_SOURCES := cpp/main.cpp cpp/evaluation.cpp cpp/valuation_credit.cpp \
+    cpp/sector_aum.cpp cpp/ibov_composition.cpp cpp/ibov_analytics.cpp \
+    cpp/other_data.cpp cpp/cvm_balance_collector.cpp cpp/cvm_balance_collector_archive.cpp \
+    cpp/cvm_balance_collector_plan.cpp cpp/cvm_fca_collector.cpp cpp/cvm_statement_files.cpp \
+    cpp/balance_sheet_processor.cpp cpp/income_statement_processor.cpp cpp/ibov_ticker_map.cpp \
+    cpp/binance_options.cpp cpp/binance_surface.cpp cpp/binance_fit.cpp \
+    cpp/binance_localvol.cpp cpp/cvm_funds.cpp cpp/cvm_financial_utils.cpp \
+    cpp/hedge_funds.cpp cpp/hedge_fund_index.cpp cpp/data_catalog.cpp \
+    cpp/strategy_portfolio.cpp cpp/strategy_object.cpp cpp/daily_returns.cpp \
+    cpp/surface_api.cpp cpp/options_api.cpp cpp/portfolio_api.cpp \
+    cpp/portfolio_optimizer.cpp cpp/strategy_simulation.cpp $(MATH_SOURCES)
+SERVER_OBJECTS := $(patsubst cpp/%.cpp,$(BUILD_DIR)/server/%.o,$(SERVER_SOURCES))
+
+$(BUILD_DIR)/server/%.o: cpp/%.cpp
+	mkdir -p $(@D)
+	$(CXX) $(CXXFLAGS) -MMD -MP -c $< -o $@
+
+-include $(SERVER_OBJECTS:.o=.d)
+
+$(SERVER): $(SERVER_OBJECTS)
+	$(CXX) $(CXXFLAGS) $^ -o $@
 
 $(PRICING_TEST): tests/black_scholes_test.cpp tests/fixtures/black-scholes-grid.json cpp/black_scholes.cpp cpp/black_scholes.hpp third_party/nlohmann/json.hpp
 	mkdir -p $(BUILD_DIR)
