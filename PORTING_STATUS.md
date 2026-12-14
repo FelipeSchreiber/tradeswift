@@ -12,8 +12,8 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 |---|---|---|---|
 | `src/black_scholes.py` and `quant/models/options/black_scholes.py` | Scalar pricing and arbitrary-rank `gk_price` broadcasting | Scalar pricing and arbitrary-rank `gk_price` broadcasting | Full boundary/error parity and scalar implied-vol cross-language fixtures |
 | `src/market_data.py`, `quant/models/options/market_data.py` | Synthetic surface primitives shared by API and options model package | Synthetic surface primitives shared by API and options model package | Exact seeded fixtures and complete response parity |
-| `src/svi.py`, `src/sabr.py`, `quant/models/options/{svi,sabr}.py` | Volatility primitives, bounded slice fits, and SVI tenor grouping used by both import surfaces | Volatility primitives, bounded slice fits, and SVI tenor grouping used by both import surfaces | SciPy trust-region parameter and edge-case parity |
-| `src/interpolation.py` | Five-method smile and selected surface | Five-method smile and selected surface | Long-dated SVI solver, nondefault beta and extrapolation cases |
+| `src/svi.py`, `src/sabr.py`, `quant/models/options/{svi,sabr}.py` | Volatility primitives, reflective trust-region slice fits, and SVI tenor grouping used by both import surfaces | Volatility primitives, reflective trust-region slice fits, and SVI tenor grouping used by both import surfaces | SciPy trust-region parameter and edge-case parity |
+| `src/interpolation.py` | Five-method smile and selected surface | Five-method smile and selected surface | Nondefault beta and extrapolation cases |
 | `src/local_vol.py`, `quant/models/options/local_vol.py` | Dupire surface and decomposition, SVI/SABR/poly/spline/linear fit selection, seeded European MC and Longstaff–Schwartz pricing, plus local-vol/GBM/SLV path ensembles shared across import surfaces | Same local-volatility functionality shared across import surfaces | PCG64 normal-stream fixtures, histogram/path parity, LSM regression parity, fit numerical parity and boundary cases |
 | `src/strategy_object.py` | Reusable model, builder, aliased JSON/table serialization and schema; simulated producer and evaluator use the model | Reusable model, builder, aliased JSON/table serialization and schema; simulated producer and evaluator use the model | Remaining direct-parser coercion/error details and cross-language edge fixtures |
 | `src/strategy_eval.py` | HTTP evaluation plus reusable metric, date-range, period-grouping and drawdown-episode helpers | HTTP evaluation plus reusable metric, date-range, period-grouping and drawdown-episode helpers | Numeric edge parity, broader pandas period/date parsing, and complete seeded simulation parity |
@@ -57,7 +57,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 
 ## Current limitations
 
-This ledger is an initial source-tree inventory, not a claim that every file has been fully compared. Latest Java 21 `mvn -q test` passed all 179 tests with zero failures. Latest C++ `make test` passed with the full API contract scripts and the pandas-backed indicator, CKAN, ETL, CVM, and market fixtures.
+This ledger is an initial source-tree inventory, not a claim that every file has been fully compared. Latest Java 21 `mvn -q test` passed all 181 tests with zero failures. Latest C++ `make test` passed with the full API contract scripts and the pandas-backed indicator, CKAN, ETL, CVM, and market fixtures.
 
 Java and C++ Black-Scholes pricing now accept arbitrary-rank array inputs for
 the four array-capable `gk_price` arguments, including NumPy-style trailing-axis
@@ -310,5 +310,14 @@ The standalone options contract uses eight tenors. UI interpolation with a metho
 and nested local-volatility surface requests use all 18. `interpolation.json`
 samples six points per 3M smile and five per surface row from `src/interpolation.py`.
 Absolute tolerances are 1e-12 for linear, spline and quadratic results, 1e-5 for
-SABR and short SVI, and 0.0015 for long SVI. At 10Y the existing bounded fit differs
-from SciPy by about 0.00149. This is a measured discrepancy to resolve.
+SVI and 1e-7 for SABR across all 18 tenors.
+
+## Volatility calibration
+
+Both targets use bounded trust-region reflective least squares with a one-sided
+Jacobian, distance-to-bound scaling and the reference single starting point.
+The small damped systems use pivoted elimination, so ill-conditioned cases may
+differ from SciPy's SVD. SABR uses the median volatility when the forward lies
+outside the strike range. Direct fixtures check a one-sided SABR smile, infeasible
+SVI initialization and the seed 42 10Y SVI smile with two active bounds. The
+previous 0.00149 surface discrepancy at 10Y is now below 1e-7 at the sampled strikes.
