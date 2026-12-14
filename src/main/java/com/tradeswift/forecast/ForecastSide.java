@@ -119,6 +119,14 @@ public final class ForecastSide {
     }
 
     private static int[] classify(Data data, int[] train, int[] test, Path modelFile) throws XGBoostError {
+        float[] probabilities = predict(data, train, test, modelFile, true, 100);
+        int[] predictions = new int[test.length];
+        for (int i = 0; i < test.length; ++i) predictions[i] = probabilities[i] > .5f ? 1 : 0;
+        return predictions;
+    }
+
+    static float[] predict(Data data, int[] train, int[] test, Path modelFile,
+                           boolean classifier, int rounds) throws XGBoostError {
         DMatrix training = matrix(data, train);
         DMatrix validation = null;
         Booster model = null;
@@ -128,14 +136,14 @@ public final class ForecastSide {
             for (int i = 0; i < train.length; ++i) labels[i] = data.labels[train[i]];
             training.setLabel(labels);
             Map<String,Object> params = new java.util.HashMap<>();
-            params.put("objective", "binary:logistic");
+            params.put("objective", classifier ? "binary:logistic" : "reg:squarederror");
             params.put("tree_method", "hist");
             params.put("nthread", 1);
-            model = XGBoost.train(training, params, 100, Map.of(), null, null);
+            model = XGBoost.train(training, params, rounds, Map.of(), null, null);
             if (modelFile != null) model.saveModel(modelFile.toString());
             float[][] probabilities = model.predict(validation);
-            int[] predictions = new int[test.length];
-            for (int i = 0; i < test.length; ++i) predictions[i] = probabilities[i][0] > .5f ? 1 : 0;
+            float[] predictions = new float[test.length];
+            for (int i = 0; i < test.length; ++i) predictions[i] = probabilities[i][0];
             return predictions;
         } finally {
             if (model != null) model.dispose();

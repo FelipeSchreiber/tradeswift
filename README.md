@@ -262,3 +262,16 @@ arguments are the seed and number of business days.
 mvn -q package
 java -cp 'target/classes:target/quarkus-app/lib/main/*:target/quarkus-app/lib/boot/*' com.tradeswift.math.AllocationDemo 7 756
 ```
+
+### Calendar regression demo
+
+Generate a Plotly figure with the full time series and a 20-day forecast.
+The figure's layout metadata contains five expanding-window RMSE values,
+their mean and the final holdout RMSE.
+
+```sh
+mvn -q package
+java -cp 'target/classes:target/quarkus-app/lib/main/*:target/quarkus-app/lib/boot/*' com.tradeswift.forecast.ForecastTimeSeries > forecast.json
+npm --prefix frontend ci
+node frontend/render-report.mjs forecast.html forecast.json
+```
