@@ -566,3 +566,18 @@ first outer product and use deviations from the expanding mean thereafter.
 The raw variance and covariance modes use uncentered returns. The ports
 retain the original spelling of annualization options. The Python branch
 for a supplied starting vector raises BrokenPipeError and has no calculation.
+
+## Fund comparisons and tables
+
+Both copies of the fund utilities now have native statistics for the ASQ
+summary and single-index comparison. Inputs are explicit series with unique
+dates. Both share the existing CDI excess-return and information ratio code.
+The renderer supplies both tables and the performance chart, plus the
+last-active-fund table and named NAV curves. Non-finite metrics become null.
+
+Tests compare against pandas at 1e-10 absolute tolerance and reject missing
+CDI dates. A separate replay used 587 ASQ and 586 feeder and master rows per
+index from the Python repository. CDI changes came from the supplied CDI
+index with a zero initial change. The IBOV loss filter used a seeded synthetic
+series. Maximum metric error was below 5e-13. Historical IBOV coverage is
+unverified. The report uses supplied inputs in place of Python module globals.

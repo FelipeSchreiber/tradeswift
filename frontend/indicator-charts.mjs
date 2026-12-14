@@ -1,3 +1,4 @@
+import { fundTable, navChart } from './fund-charts.mjs'
 import { parse } from 'csv-parse/sync'
 import { basename } from 'node:path'
 import { readFileSync } from 'node:fs'
@@ -28,6 +29,14 @@ export function indicatorChart(file) {
   const name = basename(file, '.csv')
   const asset = name.replace(/_(?:ma_slow|[a-z]+)_signals$/i, '')
   const records = parse(readFileSync(file), {bom: true, columns: true, skip_empty_lines: true})
+  if (records[0]?.DT_COMPTC && 'fund_name' in records[0] && 'same_base_VL_QUOTA' in records[0]) {
+    const chart = navChart(records, [], name)
+    chart.layout.meta = {pdf: name + '.pdf'}
+    return chart
+  }
+  if (records[0]?.DT_COMPTC && 'nome_fundo_simples_42000' in records[0] && 'VL_PATRIM_LIQ' in records[0]) {
+    return fundTable(records, name)
+  }
   if (records[0]?.DT_COMPTC && 'Total_AUM' in records[0]) {
     return {
       data: [{type: 'scatter', mode: 'lines', name: 'Total AUM', line: {color: 'blue'},
