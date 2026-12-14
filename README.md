@@ -201,3 +201,31 @@ npm --prefix frontend run report -- "$PWD/roc.html" "$prices"/roc_*.plotly.json
 Open `roc.html` locally. It embeds the input data and Plotly for offline use.
 Choose a new output filename for each run. The renderer also accepts other
 local Plotly JSON files containing `data` and `layout`.
+
+### Batch technical indicators
+
+Use Node 20 or newer for reports. The command below reads chronological
+`date,O,H,L,C` prices and creates a new directory containing nine signal CSVs.
+Replace `di` and the example input with your asset name and prices. The
+technical charts display the last 84 rows. CSVs retain the entire history.
+
+```sh
+mvn -q package
+java -cp "target/classes:target/quarkus-app/lib/main/*:target/quarkus-app/lib/boot/*" \
+  com.tradeswift.indicators.IndicatorSignals di tests/fixtures/indicator-signals/prices.csv target/signals
+signals="$PWD/target/signals"
+npm --prefix frontend ci
+npm --prefix frontend run report -- "$signals/indicators.html" "$signals"/*.csv
+```
+
+For individual PDFs, set `CHROME_BIN` to a local Chromium executable or
+install the matching browser with `frontend/node_modules/.bin/playwright-core install chromium`.
+Choose an existing destination without previous PDFs of the same names.
+
+```sh
+npm --prefix frontend run report -- --pdf "$signals" "$signals"/*.csv
+```
+
+The batch keeps the reference's disabled moving-average crossover logic
+and the shifted Ichimoku inputs. These historical reports include forward
+information and should not be used as evidence of live trading performance.

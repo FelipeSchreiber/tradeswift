@@ -28,7 +28,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 | `data/lake.py` | `DataLake` root/category creation, `.parquet` asset paths, clear, and representation | `DataLake` root/category creation, `.parquet` asset paths, clear, and representation | Default root/configuration convention differences; data formats are handled by callers |
 | `data/ckan/schema.py`, `data/ckan/pipe.py`, `data/collectors/market/*`, `data/collectors/macro/*` | Frictionless metadata model, CKAN byte persistence/upserts, and pandas-fixture-compatible typed CSV and Parquet serialization; Binance Spot collector and route ingestion | Same CKAN metadata/persistence functions and typed CSV and Parquet serialization; Binance Spot collector and route ingestion | Broader CSV dtype/null and JSON/NDJSON precision/date/Unicode parity, nested Parquet types; no macro collectors currently exist |
 | `etl/*` | Threshold signal, daily close-return, policy-signal split, first-difference and daily OHLC transforms ported | Threshold signal, daily close-return, policy-signal split, first-difference and daily OHLC transforms ported | Remaining file wrappers, ETL stages, schemas, idempotency and error handling |
-| `strategies/indicators/*` | Nine technical-indicator cores, trend strength, carry ratio, rolling mode, EWMA correlation/covariance, pandas `adjust=False` terminal variance-covariance, rolling determinant, MACD, RSI, Bollinger, Stochastic, CCI, moving-average, ADX, PSAR, Ichimoku, carry-ratio and EWMA correlation CSV workflows ported | Same numerical cores and file workflows ported | Determinant/MACD/RSI/Bollinger/Stochastic/CCI/moving-average/ADX/PSAR/Ichimoku chart and PDF rendering, other CSV/plot wrappers and broad missing-data parity remain |
+| `strategies/indicators/*` | Nine technical-indicator cores, trend strength, carry ratio, rolling mode, EWMA correlation/covariance, pandas `adjust=False` terminal variance-covariance, rolling determinant, MACD, RSI, Bollinger, Stochastic, CCI, moving-average, ADX, PSAR, Ichimoku, carry-ratio and EWMA correlation CSV workflows ported | Same numerical cores and file workflows ported | All nine technical charts and PDFs available via the shared frontend. Remaining work includes other CSV/plot wrappers and broad missing-data parity |
 | `strategies/forecasting_returns/*` | XGBoost direction classification, consensus and forecast-vs-return anomaly CSVs and ROC reports | XGBoost direction classification, consensus and forecast-vs-return anomaly CSVs and ROC reports | Optional grid searches and learning demos, date parsing and reproducible evaluation |
 | `lib/strategy_and_portfolio_obj.py` | Signal-return calculation, Strategy/Portfolio models and JSON persistence | Signal-return calculation, Strategy/Portfolio models and JSON persistence | Legacy Python pickle conversion and full pandas missing/non-finite parity |
 | `api/routers/options.py` | Surface, interpolation, local-vol surface and price routes present | Surface, interpolation, local-vol surface and price routes present | Full request/response and seeded numerical parity; malformed input parity |
@@ -197,32 +197,31 @@ The deprecated rolling correlation-determinant script now has Java and C++
 file adapters. They inner-join all three `date,Correlation` CSVs with pandas'
 duplicate-key Cartesian expansion, apply the initial missing window, write the
 renamed correlation columns and determinant, and match a pandas-generated
-fixture. Plotly rendering for this workflow remains open.
+fixture.
 
 The MACD CSV runner also now writes the source EMA/MACD columns and the
 one-observation-lagged crossover signal from the Python process workflow. Java
-and C++ match a pandas-generated 15-row fixture with custom spans; source PDF
-chart generation is still unported.
+and C++ match a pandas-generated 15-row fixture with custom spans.
 
 The RSI process runner now writes the `RSI_signal` and lagged crossover columns
 to CSV. Both targets match a pandas fixture including the initial rolling NaNs
-and signal shift. RSI PDF output remains unported.
+and signal shift.
 
 The Bollinger CSV runner writes all rolling band variants, normalized band
 distance, threshold signal and lagged signal. Both implementations match a
 pandas 15-row fixture, including NaN warm-up values and threshold crossings.
 
-The Stochastic oscillator CSV workflow now writes `%K`, `%d`, the oscillator value, and the next-day crossover signal. Java matches a pandas-generated fixture with custom windows, warm-up NaNs, and crossover shifts; candlestick and Plotly rendering remain open.
+The Stochastic oscillator CSV workflow now writes `%K`, `%d`, the oscillator value, and the next-day crossover signal. Java matches a pandas-generated fixture with custom windows, warm-up NaNs, and crossover shifts.
 
-The CCI CSV workflow now writes typical price, mean-deviation CCI, and next-day threshold-crossing signals. Java matches a pandas fixture with custom period and threshold, including rolling warm-up and shifted signals; candlestick/Plotly rendering remains open.
+The CCI CSV workflow now writes typical price, mean-deviation CCI, and next-day threshold-crossing signals. Java matches a pandas fixture with custom period and threshold, including rolling warm-up and shifted signals.
 
-The moving-average CSV workflow now adds the source 5/21 and 50/200 rolling-average columns and differences. It also preserves the Python runner’s disabled crossover logic, producing a shifted zero signal after the initial missing value. Java matches a pandas fixture with custom windows; PDF rendering remains open.
+The moving-average CSV workflow now adds the source 5/21 and 50/200 rolling-average columns and differences. It also preserves the Python runner’s disabled crossover logic, producing a shifted zero signal after the initial missing value. Java matches a pandas fixture with custom windows.
 
-The ADX CSV workflow now writes directional indicators, ADX strength, signed ADX, and next-day threshold signals. Java and C++ match a pandas fixture with partial rolling windows. That fixture also corrected Java ADX rolling-mean behavior to match pandas `min_periods=1`; Plotly/PDF output remains open.
+The ADX CSV workflow now writes directional indicators, ADX strength, signed ADX, and next-day threshold signals. Java and C++ match a pandas fixture with partial rolling windows. That fixture also corrected Java ADX rolling-mean behavior to match pandas `min_periods=1`.
 
-The PSAR CSV workflow writes the source SAR, trend, derived signal score, and next-day close-vs-SAR signal. Java and C++ match a Python fixture using custom acceleration parameters, including reversals; chart/PDF output remains open.
+The PSAR CSV workflow writes the source SAR, trend, derived signal score, and next-day close-vs-SAR signal. Java and C++ match a Python fixture using custom acceleration parameters, including reversals.
 
-The Ichimoku CSV workflow writes Tenkan/Kijun, forward-shifted cloud spans, backward-shifted Chikou, S1/S2/S3 components, the combined score, and next-day cloud signal. Both languages match a 68-row pandas fixture spanning the shift boundaries; cloud charts remain open.
+The Ichimoku CSV workflow writes Tenkan/Kijun, forward-shifted cloud spans, backward-shifted Chikou, S1/S2/S3 components, the combined score, and next-day cloud signal. Both languages match a 68-row pandas fixture spanning the shift boundaries.
 
 CKAN ingestion can now serialize ordered scalar rows into index-free UTF-8 CSV with pandas-compatible quoting, booleans, and nulls, and the resource statistics/upserts use the generated bytes. Java and C++ match a pandas-generated byte fixture. Other formats are covered in later entries.
 
@@ -230,7 +229,7 @@ The CKAN pipe also serializes ordered JSON/NDJSON record arrays from scalar rows
 
 The carry-ratio file workflow inner-joins CDI `data` to volatility `date`, preserves duplicate-key Cartesian order, computes `Indicator = valor / Volatility` and `signal = Indicator / 4`, and writes the reduced CSV. Java and C++ match a pandas fixture with duplicate dates.
 
-The EWMA correlation file workflow now date-joins the two close-price CSVs, preserves duplicate-date Cartesian expansion, computes the source log-return covariance divided by adjusted EWMA volatilities, and writes `date,Correlation`. Java and C++ match a pandas fixture with duplicate dates. Correlation chart rendering and malformed-input parity remain open.
+The EWMA correlation file workflow now date-joins the two close-price CSVs, preserves duplicate-date Cartesian expansion, computes the source log-return covariance divided by adjusted EWMA volatilities, and writes `date,Correlation`. Java and C++ match a pandas fixture with duplicate dates. First-difference rendering and malformed-input parity remain open.
 
 CKAN resource readback now returns typed JSON records for CSV, JSON, and NDJSON labels. Scalar CSV columns infer integer, numeric, boolean, or string values with nulls; the JSON-family formats parse the records array emitted by the source pipe. This matches the shared scalar pandas fixture; broader pandas dtype inference remains open.
 
@@ -349,3 +348,23 @@ per line. Limit and manifest row count are tested independently. CSV record
 readers and previews also honor declared Latin-1 encoding, an extension to
 the reference reader's default UTF-8 handling. The byte-level fixture and
 decoded strings cover `ação` and `São Paulo`.
+
+## Technical indicator batch and charts
+
+Java `IndicatorSignals` and C++ `indicator-signals` call all nine default CSV
+workflows on the same price history. The frontend maps the nine Python plot
+functions to `indicatorChart`, plotting the last 84 rows with candlesticks,
+indicator panels, threshold guides and the original PDF filenames. It also
+accepts daily OHLC, rolling determinant, EWMA correlation and forecast sum
+CSVs. The source forecast plot includes partial dates, so plotting only the
+filtered consensus export omits those dates. The renderer uses a single
+Ichimoku fill between spans, Portuguese labels and a responsive layout.
+Pixel identity with the Python exports is outside the checks.
+
+The shared fixture uses 340 weekday OHLC rows from NumPy RandomState(175),
+rounded to six decimals. Expected signals come from the Python calculation
+and signal functions at b46dbdf with pandas 2.3.3, shifted once as in each
+file wrapper. CI checks all 3,060 signals, chart dates and panel data. An
+independent comparison of all numeric CSV columns passed at absolute and
+relative tolerances of 1e-10. Chromium generated nine one-page PDFs per port
+on the 68-row Ichimoku price fixture.
