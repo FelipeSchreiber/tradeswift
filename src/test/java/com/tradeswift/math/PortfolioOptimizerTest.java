@@ -68,8 +68,12 @@ class PortfolioOptimizerTest {
     }
     @Test void solvesLongOnlyRiskBudgets() {
         double[] weights = PortfolioOptimizer.calculateRiskBudgetWeights(new double[][]{{1, 0}, {0, 4}}, new double[]{.5, .5});
-        assertEquals(2.0 / 3, weights[0], 1e-7);
-        assertEquals(1.0 / 3, weights[1], 1e-7);
+        assertArrayEquals(new double[]{.6665816473860343,.33341835261396563}, weights, 1e-7);
+        assertArrayEquals(new double[]{.34850299747817803,.307955380115852,.3435416224059701},
+                PortfolioOptimizer.calculateRiskBudgetWeights(
+                    new double[][]{{1,.2,.1},{.2,2,.2},{.1,.2,3}}, new double[]{.2,.3,.5}), 1e-7);
+        assertArrayEquals(new double[]{2.0/3,1.0/3},
+                PortfolioOptimizer.riskParityWeights(new double[][]{{1,0},{0,4}}), 1e-7);
         assertThrows(IllegalArgumentException.class, () -> PortfolioOptimizer.calculateRiskBudgetWeights(
                 new double[][]{{1}}, new double[]{}));
     }
@@ -102,6 +106,32 @@ class PortfolioOptimizerTest {
                 assertEquals(history.get(i).get("value").asDouble(),
                         (double) result.history().get(i).get("value"), 1e-9);
             }
+        }
+    }
+    @Test void slsqpMatchesScipyBestSoFarAtEveryEvaluation() throws Exception {
+        var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+        var tests = mapper.readTree(new java.io.File("tests/fixtures/slsqp.json"));
+        assertEquals(16, tests.size());
+        for (var test : tests) {
+            int n = test.get("assets").asInt();
+            var rng = new LegacyNumpyRandom(43);
+            double[][] data = new double[60][n];
+            for (double[] row : data)
+                for (int j = 0; j < n; j++) row[j] = .0005 + .01 * rng.normal();
+            var result = PortfolioOptimizer.optimize(data, test.get("metric").asText(),
+                    test.get("direction").asText(), "slsqp", test.get("seed").asLong(), 4000);
+            assertEquals(test.get("n_eval").asInt(), result.evaluations(), test.get("metric") + " n=" + n);
+            assertArrayEquals(mapper.treeToValue(test.get("weights"), double[].class), result.weights(), 1e-5);
+            var history = test.get("history");
+            double actual = 0, expected = 0;
+            for (int i = 1, k = 0, l = 0; i <= result.evaluations(); i++) {
+                if (k < result.history().size() && (int) result.history().get(k).get("n") == i)
+                    actual = (double) result.history().get(k++).get("value");
+                if (l < history.size() && history.get(l).get("n").asInt() == i)
+                    expected = history.get(l++).get("value").asDouble();
+                assertEquals(expected, actual, 1e-5);
+            }
+            assertEquals(expected, actual, 1e-9);
         }
     }
 }

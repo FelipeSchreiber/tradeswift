@@ -41,7 +41,8 @@ public final class PortfolioOptimizer {
             tracker.evaluate(projectSimplex(weights));
         } else if (algorithm.equals("slsqp")) {
             int maxIterations = 200;
-            for (int restart = 0; restart < 6; restart++) localSearch(tracker::evaluate, dirichletOne(numpyRandom, assets), maxIterations);
+            for (int restart = 0; restart < 6; restart++)
+                localSearch(x -> tracker.evaluate(normalizeClip(x)), dirichletOne(numpyRandom, assets), maxIterations, 1e-10, 0);
         } else {
             DifferentialEvolution.solve(assets, numpyRandom, x -> tracker.evaluate(softmax(x)));
         }
@@ -62,8 +63,6 @@ public final class PortfolioOptimizer {
             covariance[i][j] += (row[i] - mean[i]) * (row[j] - mean[j]) / Math.max(1, observations - 1);
         final int[] evaluations = {0};
         final double[] best = {Double.POSITIVE_INFINITY};
-        final double[][] bestWeights = {new double[assets]};
-        final Map<String, Double>[] bestMetrics = new Map[]{Map.of()};
         final List<Map<String, Object>> history = new ArrayList<>();
         ToDoubleFunction<double[]> objective = weights -> {
             evaluations[0]++;
@@ -76,14 +75,14 @@ public final class PortfolioOptimizer {
             double volatility = Math.sqrt(Math.max(0, variance + l2Regularization * concentration));
             double value = volatility <= 1e-12 ? 0 : -excessReturn / volatility;
             if (value < best[0]) {
-                best[0] = value; bestWeights[0] = weights.clone(); bestMetrics[0] = metrics(portfolioReturns(returns, weights));
+                best[0] = value;
                 Map<String, Object> point = new LinkedHashMap<>(); point.put("n", evaluations[0]); point.put("value", -value); history.add(point);
             }
             return value;
         };
         double[] initial = new double[assets]; Arrays.fill(initial, 1.0 / assets);
-        localSearch(objective, initial, Math.max(1, maxIterations));
-        return new Result(bestWeights[0], bestMetrics[0], evaluations[0], List.copyOf(history));
+        double[] weights = normalizeClip(localSearch(objective, initial, Math.max(1, maxIterations), 1e-10, 0));
+        return new Result(weights, metrics(portfolioReturns(returns, weights)), evaluations[0], List.copyOf(history));
     }
 
     private static final class Tracker {
@@ -106,46 +105,124 @@ public final class PortfolioOptimizer {
         }
     }
 
-    private static void localSearch(ToDoubleFunction<double[]> evaluate, double[] initial, int maxIterations) {
-        double[] weights = normalizeClip(initial); double value = evaluate.applyAsDouble(weights);
-        int n = weights.length; double[][] hessian = new double[n][n];
-        for (int i = 0; i < n; i++) hessian[i][i] = 1;
-        for (int iteration = 0; iteration < maxIterations; iteration++) {
-            double[] gradient = new double[n];
-            for (int j = 0; j < n; j++) {
-                double[] shifted = weights.clone(); shifted[j] += 1e-6;
-                gradient[j] = (evaluate.applyAsDouble(projectSimplex(shifted)) - value) / 1e-6;
-            }
-            double[] inverseGradient, inverseOnes;
-            try { inverseGradient = solveSystem(hessian, gradient); inverseOnes = solveSystem(hessian, ones(n)); }
-            catch (IllegalArgumentException singular) { break; }
-            double numerator = 0, denominator = 0;
-            for (int i = 0; i < n; i++) { numerator += inverseGradient[i]; denominator += inverseOnes[i]; }
-            if (Math.abs(denominator) < 1e-14) break;
-            double multiplier = -numerator / denominator; double[] direction = new double[n]; double norm = 0;
-            for (int i = 0; i < n; i++) { direction[i] = -inverseGradient[i] - multiplier * inverseOnes[i]; norm = Math.max(norm, Math.abs(direction[i])); }
-            if (norm < 1e-10) break;
-            boolean accepted = false; double step = 1; double[] next = null; double nextValue = value;
-            for (int backtrack = 0; backtrack < 32; backtrack++, step *= .5) {
-                double[] trial = new double[n]; for (int j = 0; j < n; j++) trial[j] = weights[j] + step * direction[j];
-                trial = projectSimplex(trial); double candidate = evaluate.applyAsDouble(trial);
-                if (candidate < value - 1e-12) { next = trial; nextValue = candidate; accepted = true; break; }
-            }
-            if (!accepted) break;
-            double[] nextGradient = new double[n];
-            for (int j = 0; j < n; j++) { double[] shifted = next.clone(); shifted[j] += 1e-6; nextGradient[j] = (evaluate.applyAsDouble(projectSimplex(shifted)) - nextValue) / 1e-6; }
-            double[] s = new double[n], y = new double[n], bs = new double[n]; double sy = 0, sbs = 0;
-            for (int i = 0; i < n; i++) { s[i] = next[i] - weights[i]; y[i] = nextGradient[i] - gradient[i]; for (int j = 0; j < n; j++) bs[i] += hessian[i][j] * s[j]; sy += s[i] * y[i]; sbs += s[i] * bs[i]; }
-            if (sy > 1e-12 && sbs > 1e-12) for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) hessian[i][j] += y[i] * y[j] / sy - bs[i] * bs[j] / sbs;
-            weights = next; value = nextValue;
-        }
+    private static double dot(double[] a, double[] b) {
+        double result = 0;
+        for (int i = 0; i < a.length; i++) result += a[i] * b[i];
+        return result;
     }
 
-    private static double[] ones(int n) { double[] values = new double[n]; Arrays.fill(values, 1); return values; }
-    private static double[] solveSystem(double[][] matrix, double[] rhs) {
-        int n = rhs.length; double[][] augmented = new double[n][n + 1];
-        for (int i = 0; i < n; i++) { System.arraycopy(matrix[i], 0, augmented[i], 0, n); augmented[i][n] = rhs[i]; }
-        return solve(augmented);
+    // Solve on a face of the unit simplex. Nonnegativity and unit sum imply
+    // the upper bound. A negative multiplier releases a previously fixed asset.
+    private static double[] quadraticStep(double[][] h, double[] w, double[] g, double floor) {
+        int n = w.length;
+        double[] step = new double[n];
+        boolean[] active = new boolean[n];
+        int[] free = new int[n];
+        for (int pass = 0; pass < 4 * n + 4; pass++) {
+            int m = 0;
+            double total = 0, movement = 0;
+            for (int i = 0; i < n; i++) {
+                if (!active[i]) free[m++] = i;
+                total += w[i];
+                movement += step[i];
+            }
+            double[][] kkt = new double[m + 1][m + 2];
+            for (int i = 0; i < m; i++) {
+                for (int j = 0; j < m; j++) kkt[i][j] = h[free[i]][free[j]];
+                kkt[i][m] = kkt[m][i] = 1;
+                kkt[i][m + 1] = -g[free[i]] - dot(h[free[i]], step);
+            }
+            kkt[m][m + 1] = 1 - total - movement;
+            double[] delta = solve(kkt);
+            double scale = 1;
+            int hit = n;
+            for (int i = 0; i < m; i++) {
+                int j = free[i];
+                double slack = Math.max(0, w[j] + step[j] - floor);
+                if (delta[i] * scale < -slack - 1e-14) {
+                    scale = -slack / delta[i];
+                    hit = j;
+                }
+            }
+            for (int i = 0; i < m; i++) step[free[i]] += scale * delta[i];
+            if (hit < n) {
+                active[hit] = true;
+                step[hit] = floor - w[hit];
+                continue;
+            }
+            double lowest = -1e-12;
+            for (int i = 0; i < n; i++) if (active[i]) {
+                double multiplier = g[i] + dot(h[i], step) + delta[m];
+                if (multiplier < lowest) {
+                    lowest = multiplier;
+                    hit = i;
+                }
+            }
+            if (hit == n) return step;
+            active[hit] = false;
+        }
+        throw new IllegalArgumentException("simplex subproblem did not converge");
+    }
+
+    private static double[] gradient(ToDoubleFunction<double[]> evaluate, double[] w, double value) {
+        double[] x = w.clone(), g = new double[w.length];
+        double eps = 0x1p-26;
+        for (int j = 0; j < w.length; j++) {
+            x[j] += w[j] + eps <= 1 ? eps : -eps;
+            g[j] = (evaluate.applyAsDouble(x) - value) / (x[j] - w[j]);
+            x[j] = w[j];
+        }
+        return g;
+    }
+
+    private static double[] localSearch(ToDoubleFunction<double[]> evaluate, double[] initial,
+                                        int maxIterations, double tolerance, double floor) {
+        int n = initial.length;
+        double[] w = initial;
+        double[][] h = new double[n][n];
+        for (int i = 0; i < n; i++) h[i][i] = 1;
+        double value = evaluate.applyAsDouble(w);
+        double[] g = gradient(evaluate, w, value);
+        for (int iter = 0; iter + 1 < maxIterations; iter++) {
+            double[] d;
+            try { d = quadraticStep(h, w, g, floor); }
+            catch (IllegalArgumentException singular) { return initial; }
+            double slope = dot(g, d);
+            if (slope >= -tolerance) return w;
+            double[] next = new double[n], step = new double[n], y = new double[n], bs = new double[n];
+            double candidate = value, alpha = 1;
+            for (int line = 0; line <= 10; line++) {
+                for (int j = 0; j < n; j++) {
+                    next[j] = Math.clamp(w[j] + alpha * d[j], floor, 1);
+                    step[j] = next[j] - w[j];
+                }
+                candidate = evaluate.applyAsDouble(next);
+                double change = candidate - value;
+                if (change <= .1 * alpha * slope) break;
+                alpha *= Math.max(.1, .5 * alpha * slope / (alpha * slope - change));
+            }
+            if (Math.abs(candidate - value) < tolerance || Math.sqrt(dot(step, step)) < tolerance)
+                return next;
+            double[] nextG = gradient(evaluate, next, candidate);
+            for (int i = 0; i < n; i++) {
+                y[i] = nextG[i] - g[i];
+                bs[i] = dot(h[i], step);
+            }
+            double sy = dot(step, y), sbs = dot(step, bs);
+            if (sy < .2 * sbs) {
+                double theta = .8 * sbs / (sbs - sy);
+                for (int i = 0; i < n; i++) y[i] = theta * y[i] + (1 - theta) * bs[i];
+                sy = .2 * sbs;
+            }
+            if (sy > 0 && sbs > 0)
+                for (int i = 0; i < n; i++)
+                    for (int j = 0; j < n; j++)
+                        h[i][j] += y[i] * y[j] / sy - bs[i] * bs[j] / sbs;
+            w = next;
+            g = nextG;
+            value = candidate;
+        }
+        return initial;
     }
 
     private static double[] normalizeClip(double[] values) {
@@ -265,25 +342,19 @@ public final class PortfolioOptimizer {
             for (double value : covariance[i]) if (!Double.isFinite(value)) throw new IllegalArgumentException("covariance must be finite");
         }
         double[] weights = new double[n]; Arrays.fill(weights, 1.0 / n);
-        double objective = riskBudgetObjective(covariance, weights, riskBudget);
-        for (int iteration = 0; iteration < 10_000; iteration++) {
-            double[] gradient = riskBudgetGradient(covariance, weights, riskBudget);
-            double step = 1.0;
-            double[] next = weights;
-            double nextObjective = objective;
-            for (int backtrack = 0; backtrack < 60; backtrack++, step *= 0.5) {
-                double[] trial = new double[n];
-                for (int i = 0; i < n; i++) trial[i] = weights[i] - step * gradient[i];
-                trial = projectSimplex(trial);
-                double trialObjective = riskBudgetObjective(covariance, trial, riskBudget);
-                if (trialObjective < objective) { next = trial; nextObjective = trialObjective; break; }
-            }
-            double movement = 0;
-            for (int i = 0; i < n; i++) movement = Math.max(movement, Math.abs(next[i] - weights[i]));
-            if (next == weights || movement < 1e-12) break;
-            weights = next; objective = nextObjective;
-        }
-        return weights;
+        if (!Double.isFinite(riskBudgetObjective(covariance, weights, riskBudget)))
+            throw new IllegalArgumentException("covariance must have positive portfolio variance");
+        return localSearch(w -> riskBudgetObjective(covariance, w, riskBudget), weights, 100, 1e-6, 0);
+    }
+
+    static double[] riskParityWeights(double[][] covariance) {
+        double[] target = new double[covariance.length];
+        Arrays.fill(target, 1.0 / target.length);
+        return normalizeClip(localSearch(w -> {
+            double variance = 0;
+            for (int i = 0; i < w.length; i++) variance += w[i] * dot(covariance[i], w);
+            return variance <= 1e-18 ? 0 : riskBudgetObjective(covariance, w, target);
+        }, target, 1000, 1e-14, 1e-6));
     }
 
     private static double riskBudgetObjective(double[][] covariance, double[] weights, double[] budget) {
@@ -294,23 +365,6 @@ public final class PortfolioOptimizer {
         double objective = 0;
         for (int i = 0; i < weights.length; i++) { double delta = weights[i] * sigmaW[i] / variance - budget[i]; objective += delta * delta; }
         return objective;
-    }
-
-    private static double[] riskBudgetGradient(double[][] covariance, double[] weights, double[] budget) {
-        int n = weights.length; double[] sigmaW = new double[n], denominatorGradient = new double[n];
-        for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) {
-            sigmaW[i] += covariance[i][j] * weights[j];
-            denominatorGradient[i] += covariance[i][j] * weights[j] + covariance[j][i] * weights[j];
-        }
-        double variance = 0; for (int i = 0; i < n; i++) variance += weights[i] * sigmaW[i];
-        double[] contribution = new double[n], gradient = new double[n];
-        for (int i = 0; i < n; i++) contribution[i] = weights[i] * sigmaW[i] / variance;
-        for (int k = 0; k < n; k++) for (int i = 0; i < n; i++) {
-            double derivative = ((i == k ? sigmaW[i] : 0) + weights[i] * covariance[i][k]) / variance
-                    - weights[i] * sigmaW[i] * denominatorGradient[k] / (variance * variance);
-            gradient[k] += 2 * (contribution[i] - budget[i]) * derivative;
-        }
-        return gradient;
     }
 
     private static double[] dirichletOne(NumpyRandom rng, int n) {

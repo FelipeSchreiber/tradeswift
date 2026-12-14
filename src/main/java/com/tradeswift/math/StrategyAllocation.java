@@ -89,11 +89,7 @@ public final class StrategyAllocation {
         ReturnsMatrix matrix = returnsMatrix(strategies);
         if (matrix.values().length < 2) throw new IllegalArgumentException("risk parity requires at least two common dates");
         double[][] covariance = covariance(matrix.values());
-        double[] budget = new double[covariance.length]; Arrays.fill(budget, 1.0 / budget.length);
-        double variance = 0;
-        for (int i = 0; i < budget.length; i++) for (int j = 0; j < budget.length; j++) variance += budget[i] * covariance[i][j] * budget[j];
-        if (variance <= 1e-18) return namedWeights(matrix.names(), budget);
-        return namedWeights(matrix.names(), PortfolioOptimizer.calculateRiskBudgetWeights(covariance, budget));
+        return namedWeights(matrix.names(), PortfolioOptimizer.riskParityWeights(covariance));
     }
 
     public static Map<String, Double> portfolioMetrics(ReturnsMatrix matrix, Map<String, Double> weights) {

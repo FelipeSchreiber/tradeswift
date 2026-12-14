@@ -91,23 +91,19 @@ all dates as in the original sum plot.
 Focused Java tests now cover extra numeric columns, duplicate-date Cartesian
 joins, per-asset index formatting, and date ordering.
 
-The optimizer cores are not verified as Python-equivalent. Java exposes `/api/portfolio-opt/optimize` with all six comparison algorithms and keeps the matrix endpoint at `/api/experimental/portfolio-opt/optimize`. Random-search Dirichlet draws and SLSQP restart initialization now use NumPy PCG64 `standard_exponential` draws; seeded fixtures match for the random-search result. SLSQP and differential-evolution routines are still approximations; DE initialization, solver stopping/convergence histories, and numerical results can differ from SciPy. SVI/SABR use bounded trust-region reflective fits with the limitations described below. CVM fund ordering is deterministic but differs from pandas for ties; a limit cutting a tie can select different funds.
+The optimizer cores are not verified as Python-equivalent. Java and C++ now offer all six catalog algorithms in the simulated endpoint. Random-search Dirichlet draws and SLSQP restart initialization use NumPy PCG64 `standard_exponential`; seeded fixtures match for the random-search result. SLSQP is implemented as a finite-difference sequential-quadratic search with active bounds and damped BFGS; differential evolution uses scrambled Sobol initialization, deferred best/1/bin generations and bounded limited-memory BFGS refinement. Broader solver stopping and numerical parity remain. The matrix-based experimental API remains at `/api/experimental/portfolio-opt/optimize`. Analytic covariance methods use a symmetric pseudoinverse with a relative cutoff of 1e-15. SVI/SABR use bounded trust-region reflective fits with the limitations described below. The shared options API routes and all five local-vol method selections are present, but seeded response fixtures and edge-case parity remain. CVM fund ordering is deterministic but differs from pandas for ties; a limit cutting a tie can select different funds.
 
 Python-generated covariance fixtures revealed that the analytical portfolio
 candidates must normalize the inverse-covariance solution before projecting
 onto the long-only simplex. Java and C++ now follow that order; deterministic
 two-asset tests verify minimum-variance and maximum-Sharpe weights. The small
-fixture matches within 2e-6, while NumPy pseudoinverse/singularity behavior and
-the larger SciPy optimizer routines remain different.
+fixture and its singular extension match within 1e-12.
 The public simulated API is also checked against the Python seed-7, 2-asset,
 60-observation fixture (minimum-variance weight 0.5423845881 and maximum-Sharpe
 weight 0.3431956358, each within 2e-6).
 
-The fund risk-budget allocation objective is now available in Java and C++ with
-long-only simplex constraints and a projected-gradient solve. It covers the
-`calculate_risk_budget_weights` numerical core, but its weights are not expected
-to match SciPy SLSQP bit-for-bit; boundary, singular-covariance, and solver
-convergence parity remain acceptance work.
+The two risk allocation profiles use different bounds and stopping tolerances.
+The comparison below covers both profiles.
 
 The mounted options API now includes interpolation and local-volatility surface/price routes in both targets. `/api/surface` and `/api/defaults` use the Python router’s eight short tenors; the separate observed-volatility workflow retains the 18-tenor source model. Python-generated default fixtures cover full interpolation curves/surface (1e-5 tolerance), the full local-volatility grid (2e-4), and seeded 128-path MC price/stderr (2e-5 / 1e-4). Full fit-parameter and custom-input edge parity remain outstanding; SVI parameter values can differ from SciPy trust-region output despite close fitted curves.
 
@@ -408,3 +404,19 @@ of the sample covariance. Both ports apply the pseudoinverse to the vector
 of ones or the mean returns, then normalize and project as in Python.
 The Python fixture includes a duplicate asset and a constant zero-return
 asset. Both its weights and the full-rank baseline match within 1e-12.
+
+## Constrained optimizer comparisons
+
+The six SLSQP restarts share a simplex subproblem solver with Markowitz
+and risk allocation. It maintains active bounds, uses damped BFGS updates
+and searches along a feasible step. The fund helper uses a 1e-6 tolerance
+and the strategy helper uses a 1e-6 weight floor and 1e-14 tolerance.
+Both match the reference cases to 1e-7, including unequal risk targets.
+
+The 16 tests in tests/fixtures/slsqp.json use the same seeded returns
+generator as the differential evolution cases and Python _opt_slsqp from
+b46dbdf with SciPy 1.15.3. Both ports match evaluation counts exactly,
+best scores at each evaluation within 1e-5, final scores within 1e-9 and
+weights within 1e-5. Floating-point differences can change which evaluations
+are recorded as strict improvements. Additional ill-conditioned and
+nonsmooth problems may follow different convergence paths.
