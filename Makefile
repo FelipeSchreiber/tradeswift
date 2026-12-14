@@ -1,6 +1,8 @@
 .DEFAULT_GOAL := all
 CXX ?= g++
 CXXFLAGS ?= -std=c++17 -O2 -Wall -Wextra -Wpedantic -pthread
+# Match NumPy's separate rounding of products and sums in ill-conditioned prices.
+CXXFLAGS += -ffp-contract=off
 BUILD_DIR ?= build
 SERVER := $(BUILD_DIR)/tradeswift-api
 DUCKDB_DIR := $(BUILD_DIR)/duckdb

@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include <fstream>
 #include <iostream>
+#include <iomanip>
 #include <stdexcept>
 
 namespace {
@@ -13,7 +14,7 @@ namespace {
 void check(const char* label, double actual, double expected, double tolerance) {
   if (!std::isfinite(actual) ||
       std::abs(actual - expected) > tolerance * std::max(std::abs(expected), 1e-60)) {
-    std::cerr << label << ": expected " << expected << ", got " << actual << '\n';
+    std::cerr << std::setprecision(17) << label << ": expected " << expected << ", got " << actual << ", absolute error " << std::abs(actual - expected) << '\n';
     std::exit(1);
   }
 }
