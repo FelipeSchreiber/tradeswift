@@ -246,3 +246,8 @@ java -cp "target/classes:target/quarkus-app/lib/main/*:target/quarkus-app/lib/bo
   "$forecasts/market_forecast_usdbrl.csv" consensus.csv history.csv
 npm --prefix frontend run report -- "$PWD/history.html" "$PWD/history.csv"
 ```
+
+The indicator batch also writes one portable JSON strategy per indicator
+under `<new-output-dir>/objetos_portfolio`. Each includes the original
+signals and a daily return series. For example, `di_ma_slow_signals.csv`
+produces `di_ma_cross_strategy.json`. Use a fresh directory for each batch.

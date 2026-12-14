@@ -420,3 +420,14 @@ best scores at each evaluation within 1e-5, final scores within 1e-9 and
 weights within 1e-5. Floating-point differences can change which evaluations
 are recorded as strict improvements. Additional ill-conditioned and
 nonsmooth problems may follow different convergence paths.
+
+## Indicator strategy persistence
+
+The batch CLI now calls build_all or buildAll and uses the single-strategy
+builder for every entry in strategies/anon. In addition to the signal CSVs
+it writes nine portable JSON Strategy objects in objetos_portfolio. Each
+embeds the signal table, portfolio metadata and daily position returns. The
+ma_slow CSV maps to the Python ma_cross strategy. Both CLIs matched 3,060
+Python returns within 1e-12 using lib.compute_returns_from_signal on the
+340-row indicator fixture. Dates in the daily fixture use ISO midnight.
+The existing converter handles previously saved trusted pickle files.
