@@ -4,6 +4,7 @@
 
 #include <string>
 #include <map>
+#include <cstdint>
 #include <utility>
 #include <vector>
 
@@ -14,6 +15,7 @@ struct StrategyReturnsMatrix {
   std::vector<std::vector<double>> values;
 };
 using NamedWeights = std::vector<std::pair<std::string, double>>;
+std::vector<Strategy> simulate_allocation_strategies(std::uint64_t seed = 7, int periods = 756);
 
 StrategyReturnsMatrix strategy_returns_matrix(const std::vector<Strategy>& strategies);
 NamedWeights equal_weight(const std::vector<Strategy>& strategies);

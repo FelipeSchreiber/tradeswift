@@ -18,7 +18,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 | `src/strategy_object.py` | Reusable model, builder, aliased JSON/table serialization and schema; simulated producer and evaluator use the model | Reusable model, builder, aliased JSON/table serialization and schema; simulated producer and evaluator use the model | Remaining direct-parser coercion/error details and cross-language edge fixtures |
 | `src/strategy_eval.py` | HTTP evaluation plus reusable metric, date-range, period-grouping and drawdown-episode helpers | HTTP evaluation plus reusable metric, date-range, period-grouping and drawdown-episode helpers | Numeric edge parity, broader pandas period/date parsing, and complete seeded simulation parity |
 | `src/portfolio_opt.py` | Asset simulation, six optimizer IDs, experimental optimizer core, risk-budget weights | Asset simulation, six optimizer IDs, experimental optimizer core, risk-budget weights | SciPy SLSQP convergence, broader DE polishing and error/history parity, API limits |
-| `quant/signals/laboratorio_allocation/allocation/*` | Strategy return-date alignment, equal weight, Markowitz and risk parity | Strategy return-date alignment, equal weight, Markowitz and risk parity | SciPy SLSQP convergence parity, pandas date parsing, duplicate-date behavior, and demo output formatting |
+| `quant/signals/laboratorio_allocation/allocation/*` | Strategy return-date alignment, equal weight, Markowitz and risk parity | Strategy return-date alignment, equal weight, Markowitz and risk parity | SciPy SLSQP convergence parity, pandas date parsing, duplicate-date behavior, and nondefault demo inputs |
 | `backtest_engine/backtest_engine.py` | Backtest core, CSV ingestion/duplicate-index joins, and Plotly-compatible figure JSON with signal-position shading | Backtest core, CSV ingestion/duplicate-index joins, and Plotly-compatible figure JSON with signal-position shading | Full malformed-input/date parity and renderer/version default-template parity |
 | `backend/main.py` legacy options and Binance routes | Shared options routes plus Binance status, chain, observed surface/smile, delta fit, and observed local-vol surface/decomposition/simulation | Shared options routes plus Binance status, chain, observed surface/smile, delta fit, and observed local-vol surface/decomposition/simulation | American/European pricing and other shared routes are present; API error/method parity, cache semantics and market/numerical fixtures remain |
 | `backend/other_data.py` | Status/plan/pull API routes and asynchronous CVM→processors→FCA→ticker-map pipeline | Status/plan/pull API routes and asynchronous CVM→processors→FCA→ticker-map pipeline | Job lifecycle and log parity, cancellation/restart behavior, network/partial-failure fixtures, and concurrent pull semantics |
@@ -59,7 +59,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 
 ## Current limitations
 
-This ledger is an initial source-tree inventory, not a claim that every file has been fully compared. Latest Java 21 `mvn -q test` passed all 189 tests with zero failures. Latest C++ `make test` passed with the full API contract scripts and the pandas-backed indicator, CKAN, ETL, CVM, and market fixtures.
+This ledger is an initial source-tree inventory, not a claim that every file has been fully compared. Latest Java 21 `mvn -q test` passed all 193 tests with zero failures. Latest C++ `make test` passed with the full API contract scripts and the pandas-backed indicator, CKAN, ETL, CVM, and market fixtures.
 
 Java and C++ Black-Scholes pricing now accept arbitrary-rank array inputs for
 the four array-capable `gk_price` arguments, including NumPy-style trailing-axis
@@ -482,3 +482,12 @@ ma_slow CSV maps to the Python ma_cross strategy. Both CLIs matched 3,060
 Python returns within 1e-12 using lib.compute_returns_from_signal on the
 340-row indicator fixture. Dates in the daily fixture use ISO midnight.
 The existing converter handles previously saved trusted pickle files.
+
+## Strategy allocation demo
+
+The allocation simulator wraps the existing GBM, OU and Merton simulations
+in Strategy and Portfolio records with model metadata and seed parameters.
+The allocation CLI output matches the complete Python module report for
+seed 7 and 756 business days, including four-decimal weights, sums, minima,
+annualized return, volatility and Sharpe ratio. The fixture is the stdout
+of python -m quant.signals.laboratorio_allocation.allocation at b46dbdf.

@@ -342,3 +342,14 @@ The indicator batch also writes one portable JSON strategy per indicator
 under `<new-output-dir>/objetos_portfolio`. Each includes the original
 signals and a daily return series. For example, `di_ma_slow_signals.csv`
 produces `di_ma_cross_strategy.json`. Use a fresh directory for each batch.
+
+### Compare strategy allocations
+
+Run the seeded dashboard simulation and print the equal-weight, Markowitz
+and risk-parity allocations and combined annualized metrics. Optional
+arguments are the seed and number of business days.
+
+```sh
+make allocation-demo
+./build/allocation-demo 7 756
+```
