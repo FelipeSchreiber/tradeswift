@@ -1,12 +1,16 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { extname, resolve } from 'node:path'
+import { indicatorChart } from './indicator-charts.mjs'
 
-const [output, ...files] = process.argv.slice(2)
-if (!output || extname(output).toLowerCase() !== '.html' || !files.length) {
-  throw new Error('Usage: npm run report -- report.html figure.plotly.json [...]')
+const pdf = process.argv[2] === '--pdf'
+const [output, ...files] = process.argv.slice(pdf ? 3 : 2)
+if (!output || (!pdf && extname(output).toLowerCase() !== '.html') || !files.length) {
+  throw new Error('Usage: npm run report -- <report.html | --pdf directory> <figure.json | signals.csv> [...]')
 }
 
 const figures = files.map(file => {
+  if (extname(file) === '.csv') return indicatorChart(file)
+  if (pdf) throw new Error('PDF mode expects CSV inputs')
   const figure = JSON.parse(readFileSync(file, 'utf8'))
   if (!Array.isArray(figure?.data) || !figure.data.length ||
       !figure.layout || typeof figure.layout !== 'object' || Array.isArray(figure.layout)) {
@@ -18,9 +22,10 @@ const figures = files.map(file => {
 const bundle = new URL('./node_modules/plotly.js-dist-min/', import.meta.url)
 const plotly = readFileSync(new URL('plotly.min.js', bundle), 'utf8')
 const license = readFileSync(new URL('LICENSE', bundle), 'utf8')
-const payload = JSON.stringify(figures).replaceAll('<', '\\u003c')
+function reportHtml(charts) {
+  const payload = JSON.stringify(charts).replaceAll('<', '\\u003c')
 
-writeFileSync(output, `<!doctype html>
+  return `<!doctype html>
 <html lang="pt-BR">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -38,7 +43,13 @@ writeFileSync(output, `<!doctype html>
   .heading { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; padding: .75rem }
   strong { background: #d9f7ef; color: #005947; border-radius: 5px; padding: .35rem .6rem }
   .chart { height: clamp(380px, 60vh, 640px) }
-  @media print { section { break-inside: avoid } }
+  @media print {
+    header, h1 { display: none }
+    main { width: 100%; margin: 0 }
+    section { break-inside: avoid; margin: 0; border: 0; padding: 0 }
+    .chart { height: 670px }
+    .modebar { display: none }
+  }
 </style>
 <header>Trade<span>Swift</span></header>
 <main><h1>Relatório de análise</h1></main>
@@ -47,7 +58,7 @@ writeFileSync(output, `<!doctype html>
 ${plotly.replace(/<\/script/gi, '<\\/script')}</script>
 <script>
 const figures = JSON.parse(document.getElementById('figures').textContent)
-figures.forEach(({data, layout}, i) => {
+window.reportReady = Promise.all(figures.map(({data, layout}, i) => {
   const card = document.createElement('section')
   document.querySelector('main').append(card)
   const heading = document.createElement('div')
@@ -70,9 +81,35 @@ figures.forEach(({data, layout}, i) => {
   delete layout.width
   delete layout.height
   layout.autosize = true
-  Plotly.newPlot(chart, data, layout, {responsive: true, displaylogo: false})
-})
+  return Plotly.newPlot(chart, data, layout, {responsive: true, displaylogo: false})
+}))
 </script>
 </html>
-`, {flag: 'wx'})
-console.log(resolve(output))
+`
+}
+
+if (!pdf) {
+  writeFileSync(output, reportHtml(figures), {flag: 'wx'})
+  console.log(resolve(output))
+} else {
+  const {chromium} = await import('playwright-core')
+  const browser = await chromium.launch({executablePath: process.env.CHROME_BIN})
+  try {
+    for (const figure of figures) {
+      const page = await browser.newPage({offline: true, viewport: {width: 1100, height: 760}})
+      await page.emulateMedia({media: 'print'})
+      await page.setContent(reportHtml([figure]))
+      await page.evaluate(async () => {
+        if (!window.reportReady) throw new Error('Plotly failed to initialize')
+        await window.reportReady
+        await document.fonts.ready
+      })
+      const path = resolve(output, figure.layout.meta.pdf)
+      writeFileSync(path, await page.pdf({width: '1100px', height: '760px', printBackground: true}), {flag: 'wx'})
+      await page.close()
+      console.log(path)
+    }
+  } finally {
+    await browser.close()
+  }
+}

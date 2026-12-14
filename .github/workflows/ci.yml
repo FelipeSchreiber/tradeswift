@@ -26,6 +26,6 @@ jobs:
       - name: Test offline Plotly reports
         run: |
           npm --prefix frontend ci
-          node --test frontend/render-report.test.mjs
+          node --test frontend/*.test.mjs
       - name: Test packaged UI and API through the Compose network
         run: bash tests/stack/run.sh
