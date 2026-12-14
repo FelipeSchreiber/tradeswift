@@ -78,4 +78,32 @@ class CkanPipeTest {
         assertArrayEquals(Files.readAllBytes(Path.of("tests/fixtures/ckan-csv/precision-reference.json")),
                 pipe.readResource("acme", "prices", "precision-json"));
     }
+
+    @Test void parquetResourcesRoundTripAndReadPandasFiles() throws Exception {
+        var pipe = new CkanPipe(temp);
+        var dataset = new CkanSchema.Dataset("Prices", "Prices", "Acme");
+        var resource = new CkanSchema.Resource("quotes", "quotes.parquet");
+        resource.format = "parquet";
+        var columns = List.of("quote\"name", "number", "active", "missing");
+        List<List<?>> rows = List.of(Arrays.asList("a'b", 7, true, null), Arrays.asList("🌊", 1.25, false, null));
+        pipe.ingestRecords(columns, rows, dataset, resource);
+        byte[] bytes = pipe.readResource("acme", "prices", "quotes");
+        assertEquals("PAR1", new String(bytes, 0, 4, java.nio.charset.StandardCharsets.US_ASCII));
+        assertEquals((long) bytes.length, resource.bytes);
+        assertEquals(2L, resource.rowcount);
+        assertEquals("sha256:" + java.util.HexFormat.of().formatHex(
+                java.security.MessageDigest.getInstance("SHA-256").digest(bytes)), resource.hash);
+        var records = pipe.readResourceRecords("acme", "prices", "quotes");
+        assertEquals("a'b", records.get(0).path("quote\"name").asText());
+        assertEquals("🌊", records.get(1).path("quote\"name").asText());
+        assertEquals(1.25, records.get(1).path("number").asDouble());
+        assertEquals(true, records.get(0).path("active").booleanValue());
+        assertEquals(true, records.get(0).path("missing").isNull());
+        pipe.ingestRecords(columns, List.of(), dataset, resource);
+        assertEquals(0, pipe.readResourceRecords("acme", "prices", "quotes").size());
+        var preview = Parquet.read(Path.of("tests/stack/ckan/bars.parquet"), 2);
+        assertEquals(List.of("fund","number","value","active","missing"), preview.columns());
+        assertEquals(List.of(Arrays.asList("São Paulo",7L,.375,true,null),
+                Arrays.asList("🌊",8L,null,false,null)), preview.rows());
+    }
 }

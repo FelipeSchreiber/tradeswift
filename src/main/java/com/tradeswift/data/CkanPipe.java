@@ -87,6 +87,8 @@ public final class CkanPipe {
     public Path ingestRecords(List<String> columns, List<? extends List<?>> rows,
                               CkanSchema.Dataset dataset, CkanSchema.Resource resource) {
         Objects.requireNonNull(columns, "columns"); Objects.requireNonNull(rows, "rows");
+        if ("parquet".equalsIgnoreCase(resource.format))
+            return ingest(Parquet.serialize(columns, rows), rows.size(), dataset, resource);
         if ("csv".equalsIgnoreCase(resource.format)) return ingestCsv(columns, rows, dataset, resource);
         if (!List.of("json", "ndjson").contains(resource.format.toLowerCase()))
             throw new IllegalArgumentException("Unsupported tabular resource format: " + resource.format);
@@ -160,7 +162,7 @@ public final class CkanPipe {
         catch (IOException ex) { throw new IllegalStateException("Cannot read CKAN resource: " + path, ex); }
     }
 
-    /** Read scalar CSV/JSON records into typed JSON rows; Parquet requires an external engine. */
+    /** Read CSV, JSON and Parquet records into typed JSON rows. */
     public ArrayNode readResourceRecords(String ownerOrg, String datasetName, String resourceName) {
         JsonNode datapackage = loadDatapackage(ownerOrg, datasetName);
         JsonNode found = null;
@@ -170,6 +172,16 @@ public final class CkanPipe {
         Path path = datasetDir(ownerOrg, datasetName).resolve(found.path("path").asText());
         String format = found.path("format").asText("csv").toLowerCase();
         try {
+            if (format.equals("parquet")) {
+                var table = Parquet.read(path, null);
+                var records = JSON.createArrayNode();
+                for (var row : table.rows()) {
+                    var record = records.addObject();
+                    for (int i = 0; i < row.size(); i++)
+                        record.set(table.columns().get(i), JSON.valueToTree(row.get(i)));
+                }
+                return records;
+            }
             byte[] bytes = Files.readAllBytes(path);
             if (format.equals("json") || format.equals("ndjson")) {
                 JsonNode records = JSON.readTree(bytes);

@@ -146,6 +146,10 @@ public class DataCatalogResource {
         try {
             TablePreview preview = switch (format) {
                 case "csv" -> readCsv(file, limit);
+                case "parquet" -> {
+                    var table = com.tradeswift.data.Parquet.read(file, limit);
+                    yield new TablePreview(table.columns(), table.rows());
+                }
                 case "json" -> readJsonTable(file, limit);
                 case "ndjson" -> readNdjson(file, limit);
                 default -> throw new UnsupportedFormat(format);

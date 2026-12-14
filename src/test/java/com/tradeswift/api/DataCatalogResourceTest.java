@@ -80,6 +80,8 @@ class DataCatalogResourceTest {
         assertEquals(422, resource.resourcePreview("acme", "sample", "bars", 501).getStatus());
         Path packagePath = temporaryDirectory.resolve("ckan/acme/sample/datapackage.json");
         Files.writeString(packagePath, "{\"resources\":[{\"name\":\"bars\",\"path\":\"bars.csv\",\"format\":\"parquet\"}]}");
+        assertEquals(500, resource.resourcePreview("acme", "sample", "bars", 20).getStatus());
+        Files.writeString(packagePath, "{\"resources\":[{\"name\":\"bars\",\"path\":\"bars.csv\",\"format\":\"unknown\"}]}");
         assertEquals(400, resource.resourcePreview("acme", "sample", "bars", 20).getStatus());
     }
 

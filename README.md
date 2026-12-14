@@ -150,3 +150,12 @@ sets the data lake root. Both modes read the corrected fund file and
 also reads the role table, holdings and `cvm/asset_nav_aum/extracted_files/combined_data.csv`.
 The four CSVs under `funds/` include `aum_by_category.csv` and `aum_unknown_pct.csv`
 for the sector API.
+
+## CKAN Parquet resources
+
+Maven packages the DuckDB 1.5.6 JDBC driver. Its native library needs a writable
+temporary directory at runtime.
+The catalog supports ordered scalar columns with strings, booleans, signed
+64-bit integers, floating-point numbers and nulls. Use `format=parquet` in the
+resource descriptor. Table previews read a single local file and apply the
+requested row limit. See `third_party/duckdb-LICENSE`.
