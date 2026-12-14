@@ -15,8 +15,13 @@ const definitions = [
   ['ichimoku_signal', 'Nuvem de Ichimoku', 'ichimoku'],
   ['Rolling_Determinant', 'Determinante da matriz de correlação', 'determinant'],
   ['Correlation', 'Correlação EWMA', 'correlation'],
+  ['correlation', 'Correlação entre ativos', 'correlation'],
+  ['determinant', 'Determinante da matriz de correlação', 'determinant'],
+  ['mahalanobis', 'Distância de Mahalanobis', 'mahalanobis'],
   ['sum', 'Soma das previsões', 'consensus'],
   ['O', 'Preços OHLC', 'ohlc'],
+  ['signal', 'Sinal', 'signal'],
+  ['EquityCurve', 'Curva de capital', 'equity'],
 ]
 
 export function indicatorChart(file) {
@@ -28,7 +33,7 @@ export function indicatorChart(file) {
   const definition = definitions.find(([key]) => columns.includes(key))
   if (!definition) throw new Error('Unknown signal columns in ' + file)
   const [key, title, suffix] = definition
-  const series = ['Rolling_Determinant', 'Correlation', 'sum'].includes(key)
+  const series = ['Rolling_Determinant', 'Correlation', 'sum', 'determinant', 'correlation', 'mahalanobis', 'EquityCurve', 'signal'].includes(key)
   const rows = series || key === 'O' ? records : records.slice(-84)
   const x = rows.map(row => row.date.split(/[ T]/)[0])
   function values(column) {
@@ -62,6 +67,7 @@ export function indicatorChart(file) {
   }
   if (series) {
     const trace = line(key, title, 'y', '#1255a0')
+    if (key === 'mahalanobis') line('moving_average', 'Média móvel de 21 dias', 'y', 'red')
     if (key === 'Correlation') {
       const finite = trace.y.filter(Number.isFinite)
       if (finite.length) {

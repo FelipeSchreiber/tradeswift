@@ -377,3 +377,20 @@ make forecast-time-series
 npm --prefix frontend ci
 node frontend/render-report.mjs forecast.html forecast.json
 ```
+
+### Correlation and market anomalies
+
+From the repo root, run the following commands with the frontend dependencies installed.
+
+```sh
+make correlation-report
+build/correlation-report tests/fixtures/correlation-report build/correlations
+node frontend/render-report.mjs build/correlations.html build/correlations/{signal_data,market_anomaly_measures}/*.csv
+```
+
+For other inputs supply a directory containing `price_data_di.csv`,
+`price_data_ibov.csv` and `price_data_usdbrl.csv`. Use ISO dates in `date`
+and positive closing prices in `C`. Empty closes are allowed. The report
+includes the three pairwise EWMA signals, the three matrix correlations,
+the determinant and the square root of the Mahalanobis distance with its
+21-observation average. Blank distances indicate a singular matrix.

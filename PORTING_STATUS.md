@@ -528,3 +528,15 @@ selects round 123. Ten-fold depth scores match within 1e-7.
 The Python optional path calls a retired fit signature and concatenates an
 empty error list. The ports use the selected tree prefix and return usable
 diagnostics. They do not infer a percentage error for zero-valued targets.
+
+## Correlation and anomaly reports
+
+The three-asset workflow from `signals_others/correlation.py` uses pairwise
+inner joins for log-return signals and an outer join for matrix returns.
+It preserves pandas 2.3.3 forward filling before masking absent closes.
+Repeated dates update the EWMA in order, with the last matrix retained per
+date. Both ports pass the same Python fixture for all 267 exported rows
+within 1e-11, including the first four distance rows skipped in Python
+and the 21-observation warmup. The chart renderer also reads raw signal
+and equity curve CSVs. It exports HTML and PDF in place of the interactive
+Python windows and fixed PNG paths.
