@@ -1,3 +1,4 @@
+#include "iso_day.hpp"
 #include "anomaly_measures.hpp"
 #include "csv_reader.hpp"
 #include "ewma_correlation_file_workflow.hpp"
@@ -39,16 +40,7 @@ void load(Prices &prices, const fs::path &path, int asset) {
     if (row.size() == 1 && row.front().empty())
       continue;
     const auto &key = row.at(date);
-    std::tm day{};
-    std::istringstream input(key);
-    input >> std::get_time(&day, "%Y-%m-%d");
-    if (input.fail())
-      throw std::invalid_argument("invalid date " + key);
-    timegm(&day);
-    std::ostringstream canonical;
-    canonical << std::put_time(&day, "%Y-%m-%d");
-    if (key != canonical.str())
-      throw std::invalid_argument("invalid date " + key);
+    iso_epoch_day(key);
     auto &value = row.at(close);
     double price = NAN;
     if (!value.empty() && value != "NaN") {

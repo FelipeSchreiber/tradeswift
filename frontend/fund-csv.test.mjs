@@ -46,6 +46,7 @@ test('dated CVM directory selects the newest CSV and handles a missing file', as
     requests.push(req.url)
     if (req.url === '/data/') res.end('<a href="fund_2025-11-20.csv">new</a><a href="fund_2024-12-31.csv">old</a>')
     else if (req.url === '/data/fund_2025-11-20.csv') res.end('id;name\n01;"Fund; X"\n')
+    else if (req.url === '/invalid/') res.end('<a href="fund_2025-02-31.csv">bad date</a>')
     else if (req.url === '/empty/') res.end('<a href="other.zip">archive</a>')
     else if (req.url === '/missing/') res.end('<a href="2025-01-01.csv">file</a>')
     else { res.writeHead(404); res.end() }
@@ -57,5 +58,7 @@ test('dated CVM directory selects the newest CSV and handles a missing file', as
   assert.deepEqual(requests, ['/data/', '/data/fund_2025-11-20.csv'])
   await assert.rejects(run('latest', base + '/empty/', output))
   await assert.rejects(run('latest', base + '/missing/', output))
+  await assert.rejects(run('latest', base + '/invalid/', output))
+  assert.ok(!requests.includes('/invalid/fund_2025-02-31.csv'))
   assert.deepEqual(parse(readFileSync(output)), [['id','name'],['01','Fund; X']])
 })

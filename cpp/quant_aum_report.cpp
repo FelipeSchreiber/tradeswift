@@ -1,3 +1,4 @@
+#include "iso_day.hpp"
 #include "csv_reader.hpp"
 #include "quant_hedge_fund_index_files.hpp"
 #include <algorithm>
@@ -27,19 +28,6 @@ struct Stats {
   }
 };
 
-long epoch_day(const std::string &date) {
-  std::tm value{};
-  std::istringstream input(date);
-  input >> std::get_time(&value, "%Y-%m-%d");
-  if (input.fail())
-    throw std::invalid_argument("invalid AUM date " + date);
-  auto seconds = timegm(&value);
-  std::ostringstream canonical;
-  canonical << std::put_time(&value, "%Y-%m-%d");
-  if (canonical.str() != date)
-    throw std::invalid_argument("invalid AUM date " + date);
-  return seconds / 86400;
-}
 std::string amount(double value) {
   if (!std::isfinite(value))
     return "R$ nan";
@@ -95,7 +83,7 @@ void report(const fs::path &file, const fs::path &out,
       continue;
     auto day = row.at(date).substr(0, 10);
     if (!totals.count(day))
-      epoch_day(day);
+      iso_epoch_day(day);
     if (!registry.empty() && eligible.at(fund).has_liquidation &&
         day > eligible.at(fund).liquidation)
       continue;
@@ -124,7 +112,7 @@ void report(const fs::path &file, const fs::path &out,
     series << day << ',' << total << '\n';
   series.close();
   auto span =
-      epoch_day(totals.rbegin()->first) - epoch_day(totals.begin()->first);
+      iso_epoch_day(totals.rbegin()->first) - iso_epoch_day(totals.begin()->first);
   std::vector<std::string> funds;
   for (auto &[fund, state] : stats)
     funds.push_back(fund);

@@ -1,3 +1,4 @@
+#include "iso_day.hpp"
 #include "csv_reader.hpp"
 #include "fund_industry_time_series.hpp"
 #include <algorithm>
@@ -86,6 +87,7 @@ void latest(std::string base, const fs::path &temp, std::ostream &output) {
   std::string name, day;
   for (auto it = std::sregex_iterator(html.begin(), html.end(), link);
        it != std::sregex_iterator(); ++it) {
+    tradeswift::iso_epoch_day((*it)[2].str());
     if ((*it)[2].str() > day) {
       day = (*it)[2];
       name = (*it)[1];

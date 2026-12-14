@@ -574,14 +574,14 @@ $(BUILD_DIR)/forecast-time-series: cpp/forecast_time_series.cpp cpp/forecast_sid
 correlation-report: $(BUILD_DIR)/correlation-report
 
 CORRELATION_SOURCES := cpp/ewma_correlation_file_workflow.cpp cpp/technical_indicators.cpp cpp/ewma_volatility.cpp cpp/anomaly_measures.cpp
-$(BUILD_DIR)/correlation-report: cpp/correlation_report.cpp $(CORRELATION_SOURCES) $(CORRELATION_SOURCES:.cpp=.hpp) cpp/csv_reader.hpp cpp/csv.hpp
+$(BUILD_DIR)/correlation-report: cpp/correlation_report.cpp $(CORRELATION_SOURCES) $(CORRELATION_SOURCES:.cpp=.hpp) cpp/csv_reader.hpp cpp/csv.hpp cpp/iso_day.hpp
 	mkdir -p $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) $< $(CORRELATION_SOURCES) -o $@
 
 .PHONY: quant-aum-report
 quant-aum-report: $(BUILD_DIR)/quant-aum-report
 
-$(BUILD_DIR)/quant-aum-report: cpp/quant_aum_report.cpp cpp/quant_hedge_fund_index_files.cpp cpp/quant_hedge_fund_index_files.hpp cpp/hedge_fund_index.cpp cpp/hedge_fund_index.hpp cpp/csv_reader.hpp
+$(BUILD_DIR)/quant-aum-report: cpp/quant_aum_report.cpp cpp/quant_hedge_fund_index_files.cpp cpp/quant_hedge_fund_index_files.hpp cpp/hedge_fund_index.cpp cpp/hedge_fund_index.hpp cpp/csv_reader.hpp cpp/iso_day.hpp
 	mkdir -p $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) $< cpp/quant_hedge_fund_index_files.cpp cpp/hedge_fund_index.cpp -o $@
 
@@ -592,13 +592,13 @@ $(BUILD_DIR)/fund-risk-test: tests/fund_risk_test.cpp cpp/fund_risk.cpp cpp/fund
 .PHONY: fund-comparison
 fund-comparison: $(BUILD_DIR)/fund-comparison
 
-$(BUILD_DIR)/fund-comparison: cpp/fund_comparison.cpp cpp/fund_benchmark_utils.cpp cpp/fund_benchmark_utils.hpp third_party/nlohmann/json.hpp
+$(BUILD_DIR)/fund-comparison: cpp/fund_comparison.cpp cpp/fund_benchmark_utils.cpp cpp/fund_benchmark_utils.hpp third_party/nlohmann/json.hpp cpp/iso_day.hpp
 	mkdir -p $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) $< cpp/fund_benchmark_utils.cpp -o $@
 
 .PHONY: fund-csv
 fund-csv: $(BUILD_DIR)/fund-csv
 
-$(BUILD_DIR)/fund-csv: cpp/fund_csv.cpp cpp/fund_industry_time_series.cpp cpp/fund_industry_time_series.hpp cpp/csv.hpp cpp/csv_reader.hpp
+$(BUILD_DIR)/fund-csv: cpp/fund_csv.cpp cpp/fund_industry_time_series.cpp cpp/fund_industry_time_series.hpp cpp/csv.hpp cpp/csv_reader.hpp cpp/iso_day.hpp
 	mkdir -p $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) $< cpp/fund_industry_time_series.cpp -o $@

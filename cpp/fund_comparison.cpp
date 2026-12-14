@@ -1,3 +1,4 @@
+#include "iso_day.hpp"
 #include "../third_party/nlohmann/json.hpp"
 #include "fund_benchmark_utils.hpp"
 #include <algorithm>
@@ -21,6 +22,7 @@ Series read_series(const Json &rows) {
   std::set<std::string> dates;
   for (auto &row : rows) {
     auto date = row.at("date").get<std::string>();
+    tradeswift::iso_epoch_day(date);
     if (!dates.insert(date).second)
       throw std::invalid_argument("duplicate series date");
     std::optional<double> change;
