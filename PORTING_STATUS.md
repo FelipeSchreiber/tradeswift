@@ -400,3 +400,11 @@ Objective and default_rng(seed) passed to _opt_differential_evolution.
 Both targets match six complete evaluation counts, all improvement indices,
 history values within 1e-9 and weights within 1e-6. These tests cover annual
 volatility, hit ratio, Sharpe ratio and total return across two to six assets.
+
+## Singular covariance
+
+Minimum variance and tangency portfolios now use a Jacobi eigendecomposition
+of the sample covariance. Both ports apply the pseudoinverse to the vector
+of ones or the mean returns, then normalize and project as in Python.
+The Python fixture includes a duplicate asset and a constant zero-return
+asset. Both its weights and the full-rank baseline match within 1e-12.

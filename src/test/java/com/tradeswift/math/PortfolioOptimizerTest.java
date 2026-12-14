@@ -37,9 +37,9 @@ class PortfolioOptimizerTest {
     @Test void analyticalCandidatesNormalizeCovarianceSolutionsBeforeSimplexProjection() {
         double[][] returns = {{.01,.03},{-.02,.01},{.04,-.01},{0,.02},{-.01,.04},{.02,0}};
         var minVariance = PortfolioOptimizer.optimize(returns, "sharpe", "higher", "min_variance", 7, 50);
-        assertArrayEquals(new double[]{.4563591022443891,.543640897755611}, minVariance.weights(), 2e-6);
+        assertArrayEquals(new double[]{.4563591022443891,.543640897755611}, minVariance.weights(), 1e-12);
         var maxSharpe = PortfolioOptimizer.optimize(returns, "sharpe", "higher", "max_sharpe", 7, 50);
-        assertArrayEquals(new double[]{.41648106904231624,.5835189309576838}, maxSharpe.weights(), 2e-6);
+        assertArrayEquals(new double[]{.41648106904231624,.5835189309576838}, maxSharpe.weights(), 1e-12);
     }
     @Test void exposesCompletePythonEvaluationMetricBlock() {
         var m = PortfolioOptimizer.metrics(new double[]{.1, -.1, .2, -.2});
@@ -73,6 +73,15 @@ class PortfolioOptimizerTest {
         assertThrows(IllegalArgumentException.class, () -> PortfolioOptimizer.calculateRiskBudgetWeights(
                 new double[][]{{1}}, new double[]{}));
     }
+    @Test void singularCovarianceUsesMoorePenroseWeights() {
+        double[][] data = {{.01,.03,.03,0}, {-.02,.01,.01,0}, {.04,-.01,-.01,0},
+                           {0,.02,.02,0}, {-.01,.04,.04,0}, {.02,0,0,0}};
+        assertArrayEquals(new double[]{.4563591022443891,.2718204488778055,.2718204488778054,0},
+                PortfolioOptimizer.optimize(data, "sharpe", "higher", "min_variance", 7, 50).weights(), 1e-12);
+        assertArrayEquals(new double[]{.41648106904231635,.29175946547884185,.2917594654788418,0},
+                PortfolioOptimizer.optimize(data, "sharpe", "higher", "max_sharpe", 7, 50).weights(), 1e-12);
+    }
+
     @Test void differentialEvolutionMatchesScipy() throws Exception {
         var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
         var file = new java.io.File("tests/fixtures/differential-evolution.json");

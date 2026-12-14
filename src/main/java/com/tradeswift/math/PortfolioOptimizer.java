@@ -163,21 +163,60 @@ public final class PortfolioOptimizer {
         return weights;
     }
 
+    // Cyclic Jacobi diagonalization of the symmetric sample covariance.
+    // Apply the Moore-Penrose inverse to the RHS without constructing the inverse.
     private static double[] analyticalWeights(double[][] r, String algorithm) {
         int n = r[0].length;
-        double[] mean = new double[n];
-        double[][] cov = new double[n][n];
-        for (double[] row : r) for (int j = 0; j < n; j++) mean[j] += row[j] / r.length;
-        for (double[] row : r) for (int i = 0; i < n; i++) for (int j = 0; j < n; j++)
-            cov[i][j] += (row[i] - mean[i]) * (row[j] - mean[j]) / Math.max(1, r.length - 1);
-        double[][] a = new double[n][n + 1];
-        for (int i = 0; i < n; i++) {
-            System.arraycopy(cov[i], 0, a[i], 0, n);
-            a[i][i] += 1e-10;
-            a[i][n] = algorithm.equals("min_variance") ? 1.0 : mean[i];
+        double[] rhs = new double[n], result = new double[n];
+        double[][] a = new double[n][n], v = new double[n][n];
+        for (double[] row : r)
+            for (int j = 0; j < n; ++j) rhs[j] += row[j];
+        for (int i = 0; i < n; i++) rhs[i] /= r.length;
+        for (double[] row : r)
+            for (int i = 0; i < n; ++i)
+                for (int j = i; j < n; ++j)
+                    a[i][j] += (row[i] - rhs[i]) * (row[j] - rhs[j]);
+        for (int i = 0; i < n; ++i) {
+            v[i][i] = 1;
+            for (int j = i; j < n; ++j)
+                a[j][i] = a[i][j] = a[i][j] / Math.max(1, r.length - 1);
         }
-        double[] x = solve(a);
-        return x;
+        if (algorithm.equals("min_variance")) Arrays.fill(rhs, 1.);
+        for (int sweep = 0; sweep < 64; ++sweep) {
+            boolean changed = false;
+            for (int p = 0; p < n; ++p) for (int q = p + 1; q < n; ++q) {
+                double off = a[p][q];
+                if (Math.abs(off) <= Math.ulp(1.) *
+                    Math.max(Math.abs(a[p][p]), Math.abs(a[q][q]))) continue;
+                changed = true;
+                double tau = (a[q][q] - a[p][p]) / (2 * off);
+                double t = Math.copySign(1., tau) / (Math.abs(tau) + Math.hypot(1., tau));
+                double c = 1 / Math.sqrt(1 + t*t), s = t*c;
+                a[p][p] -= t * off;
+                a[q][q] += t * off;
+                a[p][q] = a[q][p] = 0;
+                for (int i = 0; i < n; ++i) {
+                    if (i != p && i != q) {
+                        double x = a[i][p], y = a[i][q];
+                        a[p][i] = a[i][p] = c*x - s*y;
+                        a[q][i] = a[i][q] = s*x + c*y;
+                    }
+                    double x = v[i][p], y = v[i][q];
+                    v[i][p] = c*x - s*y;
+                    v[i][q] = s*x + c*y;
+                }
+            }
+            if (!changed) break;
+        }
+        double largest = 0;
+        for (int i = 0; i < n; ++i) largest = Math.max(largest, Math.abs(a[i][i]));
+        for (int k = 0; k < n; ++k) {
+            if (Math.abs(a[k][k]) <= 1e-15 * largest) continue;
+            double projection = 0;
+            for (int i = 0; i < n; ++i) projection += v[i][k] * rhs[i];
+            for (int i = 0; i < n; ++i) result[i] += v[i][k] * (projection / a[k][k]);
+        }
+        return result;
     }
 
     private static double[] solve(double[][] a) {
