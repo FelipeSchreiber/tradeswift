@@ -522,3 +522,13 @@ index from the Python repository. CDI changes came from the supplied CDI
 index with a zero initial change. The IBOV loss filter used a seeded synthetic
 series. Maximum metric error was below 5e-13. Historical IBOV coverage is
 unverified. The report uses supplied inputs in place of Python module globals.
+
+## Legacy fund CSV utilities
+
+`FundCsv` and `fund-csv` implement the dated listing in `get_csv_data.py`,
+streaming `load_filtered_data` and the same-day cache check from both copies
+of `_utils.py`. The caller selects the output path and URL explicitly.
+Local HTTP tests check listing order, empty listings, 404s and quoted fields.
+Filter tests cover leading zeros, repeated IDs, cache refresh and preservation
+of the last successful output after malformed data. Live CVM listings can
+change format and were not contacted by these tests.

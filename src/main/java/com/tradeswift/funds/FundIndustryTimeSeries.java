@@ -54,10 +54,14 @@ public final class FundIndustryTimeSeries {
         return List.copyOf(result);
     }
 
+    public static boolean modifiedToday(Path path) throws IOException {
+        return Files.exists(path) && Files.getLastModifiedTime(path).toInstant()
+                .atZone(ZoneId.systemDefault()).toLocalDate().equals(LocalDate.now());
+    }
+
     /** Rebuilds only when the existing output was not modified today, like the Python job. */
     public static boolean updateIfStale(Path registry, Path output) throws IOException {
-        if (Files.exists(output) && Files.getLastModifiedTime(output).toInstant()
-                .atZone(ZoneId.systemDefault()).toLocalDate().equals(LocalDate.now())) return false;
+        if (modifiedToday(output)) return false;
         List<Point> points = build(registry); Files.createDirectories(output.toAbsolutePath().getParent());
         StringBuilder csv = new StringBuilder(",0\n");
         for (Point point : points) csv.append(point.date()).append(',').append(point.activeFunds()).append('\n');
