@@ -11,6 +11,8 @@ struct SideData {
   std::vector<float> labels;
 };
 
+std::vector<float> regress(const SideData &data, int split, int end, int rounds);
+
 struct ForecastScores {
   std::vector<double> five, ten;
   std::vector<int> test_rows, holdout, signals;

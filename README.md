@@ -353,3 +353,16 @@ arguments are the seed and number of business days.
 make allocation-demo
 ./build/allocation-demo 7 756
 ```
+
+### Calendar regression demo
+
+Generate a Plotly figure with the full time series and a 20-day forecast.
+The figure's layout metadata contains five expanding-window RMSE values,
+their mean and the final holdout RMSE.
+
+```sh
+make forecast-time-series
+./build/forecast-time-series > forecast.json
+npm --prefix frontend ci
+node frontend/render-report.mjs forecast.html forecast.json
+```

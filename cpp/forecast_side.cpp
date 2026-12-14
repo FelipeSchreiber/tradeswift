@@ -92,9 +92,9 @@ struct Model {
   ~Model() { XGBoosterFree(handle); }
 };
 
-std::vector<int> classify(const SideData &data, const std::vector<int> &train,
+std::vector<float> predict(const SideData &data, const std::vector<int> &train,
                           const std::vector<int> &test,
-                          const fs::path &model_file = {}) {
+                          const fs::path &model_file, bool classifier, int rounds) {
   Matrix training(data, train), validation(data, test);
   std::vector<float> labels;
   for (auto i : train)
@@ -102,10 +102,10 @@ std::vector<int> classify(const SideData &data, const std::vector<int> &train,
   check(XGDMatrixSetFloatInfo(training.handle, "label", labels.data(),
                               labels.size()));
   Model model(training);
-  check(XGBoosterSetParam(model.handle, "objective", "binary:logistic"));
+  check(XGBoosterSetParam(model.handle, "objective", classifier ? "binary:logistic" : "reg:squarederror"));
   check(XGBoosterSetParam(model.handle, "nthread", "1"));
   check(XGBoosterSetParam(model.handle, "tree_method", "hist"));
-  for (int i = 0; i < 100; ++i)
+  for (int i = 0; i < rounds; ++i)
     check(XGBoosterUpdateOneIter(model.handle, i, training.handle));
   if (!model_file.empty())
     check(XGBoosterSaveModel(model.handle, model_file.c_str()));
@@ -118,9 +118,15 @@ std::vector<int> classify(const SideData &data, const std::vector<int> &train,
       &shape, &dimensions, &probabilities));
   if (dimensions != 1 || shape[0] != test.size())
     throw std::runtime_error("unexpected prediction shape");
+  return {probabilities, probabilities + test.size()};
+}
+
+std::vector<int> classify(const SideData &data, const std::vector<int> &train,
+                          const std::vector<int> &test,
+                          const fs::path &model_file = {}) {
   std::vector<int> result;
-  for (size_t i = 0; i < test.size(); ++i)
-    result.push_back(probabilities[i] > .5f);
+  for (float probability : predict(data, train, test, model_file, true, 100))
+    result.push_back(probability > .5f);
   return result;
 }
 
@@ -151,6 +157,16 @@ std::vector<double> cross_validate(const SideData &data, int folds,
   return scores;
 }
 } // namespace
+
+std::vector<float> regress(const SideData &data, int split, int end, int rounds) {
+  if (split < 1 || end <= split || static_cast<size_t>(end) > data.features.size() ||
+      data.labels.size() != data.features.size() || rounds < 1)
+    throw std::invalid_argument("invalid regression split");
+  std::vector<int> train(split), test(end - split);
+  std::iota(train.begin(), train.end(), 0);
+  std::iota(test.begin(), test.end(), split);
+  return predict(data, train, test, {}, false, rounds);
+}
 
 std::vector<int> permutation(int size, uint32_t seed) {
   if (size < 0)
