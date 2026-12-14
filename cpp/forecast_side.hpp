@@ -4,6 +4,9 @@
 #include <string>
 #include <vector>
 
+namespace tradeswift {
+class LegacyNumpyRandom;
+}
 namespace tradeswift::forecast {
 struct SideData {
   std::vector<std::string> dates;
@@ -11,7 +14,21 @@ struct SideData {
   std::vector<float> labels;
 };
 
-std::vector<float> regress(const SideData &data, int split, int end, int rounds);
+struct Parameters {
+  double sample, rate;
+  int depth;
+};
+
+std::vector<std::vector<float>>
+predict_at(const SideData &data, const std::vector<int> &train,
+           const std::vector<int> &test,
+           const std::filesystem::path &model_file, bool classifier,
+           const std::vector<int> &limits, Parameters params = {1, .3, 6});
+
+void shuffle_indices(std::vector<int> &order, LegacyNumpyRandom &rng);
+
+std::vector<float> regress(const SideData &data, int split, int end,
+                           int rounds);
 
 struct ForecastScores {
   std::vector<double> five, ten;

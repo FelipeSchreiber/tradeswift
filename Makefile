@@ -330,9 +330,9 @@ forecast-side: $(FORECAST_SIDE)
 $(XGB_DIR)/c_api.h $(XGB_DIR)/libxgboost4j.so &: cpp/fetch_xgboost.sh
 	bash $< $(XGB_DIR)
 
-$(FORECAST_SIDE): cpp/forecast_side_cli.cpp cpp/forecast_side.cpp cpp/forecast_side.hpp cpp/csv_reader.hpp cpp/legacy_numpy_random.cpp cpp/legacy_numpy_random.hpp third_party/nlohmann/json.hpp $(XGB_DIR)/c_api.h $(XGB_DIR)/libxgboost4j.so
+$(FORECAST_SIDE): cpp/forecast_selection.hpp cpp/forecast_side_cli.cpp cpp/forecast_selection.cpp cpp/forecast_side.cpp cpp/forecast_side.hpp cpp/csv_reader.hpp cpp/legacy_numpy_random.cpp cpp/legacy_numpy_random.hpp third_party/nlohmann/json.hpp $(XGB_DIR)/c_api.h $(XGB_DIR)/libxgboost4j.so
 	mkdir -p $(BUILD_DIR)
-	$(CXX) $(CXXFLAGS) -I$(XGB_DIR) cpp/forecast_side_cli.cpp cpp/forecast_side.cpp cpp/legacy_numpy_random.cpp -L$(XGB_DIR) -Wl,-rpath,'$$ORIGIN/xgboost' -lxgboost4j -o $@
+	$(CXX) $(CXXFLAGS) -I$(XGB_DIR) cpp/forecast_side_cli.cpp cpp/forecast_selection.cpp cpp/forecast_side.cpp cpp/legacy_numpy_random.cpp -L$(XGB_DIR) -Wl,-rpath,'$$ORIGIN/xgboost' -lxgboost4j -o $@
 
 $(FORECAST_CONSENSUS_TEST): tests/forecast_consensus_test.cpp cpp/forecast_consensus.cpp cpp/forecast_consensus.hpp cpp/csv.hpp
 	mkdir -p $(BUILD_DIR)

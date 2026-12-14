@@ -92,9 +92,15 @@ struct Model {
   ~Model() { XGBoosterFree(handle); }
 };
 
-std::vector<float> predict(const SideData &data, const std::vector<int> &train,
-                          const std::vector<int> &test,
-                          const fs::path &model_file, bool classifier, int rounds) {
+} // namespace
+
+std::vector<std::vector<float>>
+predict_at(const SideData &data, const std::vector<int> &train,
+           const std::vector<int> &test, const fs::path &model_file,
+           bool classifier, const std::vector<int> &limits, Parameters params) {
+  if (limits.empty() || limits.front() < 1 ||
+      !std::is_sorted(limits.begin(), limits.end()))
+    throw std::invalid_argument("invalid boosting rounds");
   Matrix training(data, train), validation(data, test);
   std::vector<float> labels;
   for (auto i : train)
@@ -102,30 +108,45 @@ std::vector<float> predict(const SideData &data, const std::vector<int> &train,
   check(XGDMatrixSetFloatInfo(training.handle, "label", labels.data(),
                               labels.size()));
   Model model(training);
-  check(XGBoosterSetParam(model.handle, "objective", classifier ? "binary:logistic" : "reg:squarederror"));
+  check(XGBoosterSetParam(model.handle, "objective",
+                          classifier ? "binary:logistic" : "reg:squarederror"));
   check(XGBoosterSetParam(model.handle, "nthread", "1"));
   check(XGBoosterSetParam(model.handle, "tree_method", "hist"));
-  for (int i = 0; i < rounds; ++i)
+  check(XGBoosterSetParam(model.handle, "colsample_bytree",
+                          std::to_string(params.sample).c_str()));
+  check(XGBoosterSetParam(model.handle, "learning_rate",
+                          std::to_string(params.rate).c_str()));
+  check(XGBoosterSetParam(model.handle, "max_depth",
+                          std::to_string(params.depth).c_str()));
+  for (int i = 0; i < limits.back(); ++i)
     check(XGBoosterUpdateOneIter(model.handle, i, training.handle));
   if (!model_file.empty())
     check(XGBoosterSaveModel(model.handle, model_file.c_str()));
-  const bst_ulong *shape = nullptr;
-  bst_ulong dimensions = 0;
-  const float *probabilities = nullptr;
-  check(XGBoosterPredictFromDMatrix(
-      model.handle, validation.handle,
-      R"({"type":0,"training":false,"iteration_begin":0,"iteration_end":0,"strict_shape":false})",
-      &shape, &dimensions, &probabilities));
-  if (dimensions != 1 || shape[0] != test.size())
-    throw std::runtime_error("unexpected prediction shape");
-  return {probabilities, probabilities + test.size()};
+  std::vector<std::vector<float>> predictions;
+  for (int limit : limits) {
+    const bst_ulong *shape = nullptr;
+    bst_ulong dimensions = 0;
+    const float *probabilities = nullptr;
+    auto config =
+        R"({"type":0,"training":false,"iteration_begin":0,"iteration_end":)" +
+        std::to_string(limit) + R"(,"strict_shape":false})";
+    check(XGBoosterPredictFromDMatrix(model.handle, validation.handle,
+                                      config.c_str(), &shape, &dimensions,
+                                      &probabilities));
+    if (dimensions != 1 || shape[0] != test.size())
+      throw std::runtime_error("unexpected prediction shape");
+    predictions.emplace_back(probabilities, probabilities + test.size());
+  }
+  return predictions;
 }
 
+namespace {
 std::vector<int> classify(const SideData &data, const std::vector<int> &train,
                           const std::vector<int> &test,
                           const fs::path &model_file = {}) {
   std::vector<int> result;
-  for (float probability : predict(data, train, test, model_file, true, 100))
+  auto predictions = predict_at(data, train, test, model_file, true, {100});
+  for (float probability : predictions.front())
     result.push_back(probability > .5f);
   return result;
 }
@@ -158,14 +179,16 @@ std::vector<double> cross_validate(const SideData &data, int folds,
 }
 } // namespace
 
-std::vector<float> regress(const SideData &data, int split, int end, int rounds) {
-  if (split < 1 || end <= split || static_cast<size_t>(end) > data.features.size() ||
+std::vector<float> regress(const SideData &data, int split, int end,
+                           int rounds) {
+  if (split < 1 || end <= split ||
+      static_cast<size_t>(end) > data.features.size() ||
       data.labels.size() != data.features.size() || rounds < 1)
     throw std::invalid_argument("invalid regression split");
   std::vector<int> train(split), test(end - split);
   std::iota(train.begin(), train.end(), 0);
   std::iota(test.begin(), test.end(), split);
-  return predict(data, train, test, {}, false, rounds);
+  return predict_at(data, train, test, {}, false, {rounds}).front();
 }
 
 std::vector<int> permutation(int size, uint32_t seed) {
@@ -174,7 +197,12 @@ std::vector<int> permutation(int size, uint32_t seed) {
   LegacyNumpyRandom rng(seed);
   std::vector<int> order(size);
   std::iota(order.begin(), order.end(), 0);
-  for (int i = size - 1; i > 0; --i) {
+  shuffle_indices(order, rng);
+  return order;
+}
+
+void shuffle_indices(std::vector<int> &order, LegacyNumpyRandom &rng) {
+  for (int i = static_cast<int>(order.size()) - 1; i > 0; --i) {
     uint32_t mask = i;
     for (int shift = 1; shift < 32; shift *= 2)
       mask |= mask >> shift;
@@ -184,7 +212,6 @@ std::vector<int> permutation(int size, uint32_t seed) {
     } while (j > static_cast<uint32_t>(i));
     std::swap(order[i], order[j]);
   }
-  return order;
 }
 
 SideData load_side_data(const fs::path &input, const std::string &asset,

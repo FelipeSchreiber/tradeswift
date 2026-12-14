@@ -36,7 +36,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 | `data/ckan/schema.py`, `data/ckan/pipe.py`; `data/collectors/market/binance.py`, `binance_ckan.py`; `data/collectors/macro/*` | Frictionless metadata model, CKAN byte persistence/upserts, typed CSV and Parquet serialization; paginated Binance Spot collection; macro collector package is empty | Same CKAN metadata/persistence functions and typed CSV and Parquet serialization; paginated Binance Spot collection; macro collector package is empty | Broader CSV dtype/null and JSON/NDJSON date/precision/Unicode parity, nested Parquet types, C++ CSV encodings beyond UTF-8 and Latin-1; broader Python/C++/Java collector parity; no macro functions currently exist |
 | `etl/*` | Threshold signal, daily close-return wrapper/CLI, signal CSV gather/outer join, policy-signal split, first-difference/daily OHLC workflows, daily-informe full/incremental collector with schema normalization/append/truncate, seeded mock OHLCV and legacy RandomState simulated-price generators ported; hedge-fund NAV/EWMA/inverse-volatility core, NAV CSV→index CLI, quant-DI registry/liquidation filter, fund-return/index CSV outputs, and quant AUM streaming/CSV/JSON outputs ported | Threshold signal, daily close-return wrapper/CLI, signal CSV gather/outer join, policy-signal split, first-difference/daily OHLC workflows, daily-informe full/incremental collector with schema normalization/append/truncate, seeded mock OHLCV and legacy RandomState simulated-price generators ported; hedge-fund NAV/EWMA/inverse-volatility core, NAV CSV→index CLI, quant-DI registry/liquidation filter, fund-return/index CSV outputs, and quant AUM streaming/CSV/JSON outputs ported | Remaining file workflows, other AUM workflows, Plotly output, schemas/idempotency/error handling, seeded file fixtures and pandas missing/duplicate-date parity; real source data was unavailable for some ports |
 | `strategies/indicators/*` | Nine technical-indicator cores, trend strength, carry ratio, EWMA volatility file workflow, rolling mode, EWMA correlation/covariance, rolling determinant, MACD, RSI, Bollinger, Stochastic, CCI, moving-average, ADX, PSAR, Ichimoku, carry-ratio and EWMA correlation CSV workflows ported; hedge-fund index vs CDI raw and 63-row smoothed signal CSV workflow ported | Same numerical cores and file workflows ported; hedge-fund index vs CDI raw and 63-row smoothed signal CSV workflow ported | All nine technical charts and PDFs available via the shared frontend. Remaining work includes other CSV/plot wrappers and broad missing-data parity |
-| `strategies/forecasting_returns/*` | XGBoost direction classification, consensus and forecast-vs-return anomaly CSVs and ROC reports | XGBoost direction classification, consensus and forecast-vs-return anomaly CSVs and ROC reports | Optional grid searches and learning demos, date parsing and reproducible evaluation |
+| `strategies/forecasting_returns/*` | XGBoost direction classification, consensus and forecast-vs-return anomaly CSVs and ROC reports | XGBoost direction classification, consensus and forecast-vs-return anomaly CSVs and ROC reports | Direction classifier grid, sign regression and calendar demo verified below. Additional learning demos and broader date parsing remain |
 | `lib/strategy_and_portfolio_obj.py` | Signal-return calculation, Strategy/Portfolio models and JSON persistence; legacy pickle-to-JSON converter | Signal-return calculation, Strategy/Portfolio models and JSON persistence; legacy pickle-to-JSON converter | Full pandas missing/non-finite parity; converter only accepts trusted pickles and a schema-matched Strategy object |
 | `src/binance_data.py` | Public EAPI status and option-chain proxy | Public EAPI status and option-chain proxy | Exchange cache TTL, response/error details and live EAPI contract fixtures |
 | `src/binance_surface.py` | Observed IV surface, smile pivots, 61-point log-moneyness grid, delta-grid fit and observed local-vol surface/decompose/simulation routes ported | Observed IV surface, smile pivots, 61-point log-moneyness grid, delta-grid fit and observed local-vol surface/decompose/simulation routes ported | Raw-precision observed-data fitting, market fixtures, full method-fit parity and numerical parity |
@@ -76,8 +76,8 @@ and long/short shading with the source transition and trailing-run opacity.
 Full malformed-input/date and renderer/version default-template parity remain open.
 
 Java and C++ now also implement `calculate_ewma_volatility` using pandas
-adjusted EWMA weights, unbiased variance and missing-return weight aging. The
-Python CSV mutation and output-file wrapper remain unported.
+adjusted EWMA weights, unbiased variance and missing-return weight aging. Both
+ports also provide the EWMA volatility CSV workflow.
 
 The forecast anomaly CSV workflow now retains Pandas many-to-many expansion for
 duplicate dates, writes the per-asset CSV index column, and sorts combined
@@ -190,7 +190,7 @@ unverified.
 
 - Added a branch-scoped GitHub Actions workflow at `.github/workflows/ci.yml`: Java uses Temurin 21 and runs `mvn verify`; C++ installs the compiler/build tools and runs `make clean test`.
 - C++ strategy evaluation now represents Omega with positive infinity when there are no negative observations, matching the Python mathematical definition and Java's in-memory metric. The public JSON evaluation layer rejects non-finite results, so the transport-level behavior remains an error rather than silently substituting a finite value.
-- GitHub reports no push-triggered workflow runs for the workflow commits at the time of inspection. CI execution is therefore not yet verified.
+- Both branch workflows now run on push, including offline reports and packaged Compose checks.
 
 - The legacy valuation-credit routes are now exposed in both rewrites: `GET /api/valuation-credito/companies` and `GET /api/valuation-credito/balance-sheet`. C++ reads `TRADESWIFT_VALUATION_CREDIT_DIR` (default `data_lake/cvm/balancos_cia_aberta/processed`); Java reads `tradeswift.valuation-credit.directory` with the same default. Both compile. Response-validation details and parity against real processed CVM files still need fixture verification.
 
@@ -508,3 +508,23 @@ volatility. On GCC 15.2 with FMA enabled, a deep in-the-money put differed
 by 1.42e-7 in implied volatility. The default Makefile now disables floating
 point contraction so the discounted products round separately as in NumPy.
 The same fixture passes with FMA available and the original tolerances.
+
+## Forecast model selection
+
+Both branches implement the optional regression and grid searches from
+`model_selection_for_side.py`. The default classifier keeps its existing CSV
+and native model output. The Python reference uses an unseeded holdout, so
+fixtures use seed 7 for that split and for the original shuffled folds.
+
+Tests check all 71 regression signals, 24 holdout predictions and the fitted
+line within 1e-7, and scaled MSE within 1e-6. The 16-candidate fixture uses
+scikit-learn GridSearchCV. The full fixture uses Python XGBoost 3.0.4 and
+StratifiedKFold, reusing boosting prefixes for the ten tree counts. SHA-256
+covers all 8,000 mean classification losses in ParameterGrid order, encoded
+as comma-separated counts in units of 1/450 for these five folds. The winner
+has rate 0.03, column sample 0.3, depth 5 and 450 trees. Holdout RMSE
+selects round 123. Ten-fold depth scores match within 1e-7.
+
+The Python optional path calls a retired fit signature and concatenates an
+empty error list. The ports use the selected tree prefix and return usable
+diagnostics. They do not infer a percentage error for zero-valued targets.
