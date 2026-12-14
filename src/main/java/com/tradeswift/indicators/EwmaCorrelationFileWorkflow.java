@@ -22,8 +22,12 @@ public final class EwmaCorrelationFileWorkflow {
    return new Table(List.copyOf(parser.getRecords()));
   }
  }
+ private static double close(CSVRecord row) {
+  String text = row.get("C");
+  return text.isEmpty() ? Double.NaN : Double.parseDouble(text);
+ }
  public static int process(Path leftPath,Path rightPath,Path output,int span)throws IOException{
-  Table left=read(leftPath),right=read(rightPath);Map<String,List<CSVRecord>>byDate=new HashMap<>();for(CSVRecord r:right.rows())byDate.computeIfAbsent(r.get("date"),k->new ArrayList<>()).add(r);List<String>dates=new ArrayList<>();List<Double>close1=new ArrayList<>(),close2=new ArrayList<>();for(CSVRecord a:left.rows())for(CSVRecord b:byDate.getOrDefault(a.get("date"),List.of())){dates.add(a.get("date"));close1.add(Double.parseDouble(a.get("C")));close2.add(Double.parseDouble(b.get("C")));}
+  Table left=read(leftPath),right=read(rightPath);Map<String,List<CSVRecord>>byDate=new HashMap<>();for(CSVRecord r:right.rows())byDate.computeIfAbsent(r.get("date"),k->new ArrayList<>()).add(r);List<String>dates=new ArrayList<>();List<Double>close1=new ArrayList<>(),close2=new ArrayList<>();for(CSVRecord a:left.rows())for(CSVRecord b:byDate.getOrDefault(a.get("date"),List.of())){dates.add(a.get("date"));close1.add(close(a));close2.add(close(b));}
   double[] first=close1.stream().mapToDouble(Double::doubleValue).toArray(),second=close2.stream().mapToDouble(Double::doubleValue).toArray();double[] correlation=TechnicalIndicators.ewmaCorrelation(first,second,span);if(output.getParent()!=null)Files.createDirectories(output.getParent());try(var writer=Files.newBufferedWriter(output,StandardCharsets.UTF_8);var printer=new CSVPrinter(writer,CSVFormat.DEFAULT.builder().setRecordSeparator("\n").build())){printer.printRecord("date","Correlation");for(int i=0;i<dates.size();i++)printer.printRecord(dates.get(i),correlation[i]);}return dates.size();
  }
 }
