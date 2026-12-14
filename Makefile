@@ -331,11 +331,11 @@ $(BUILD_DIR)/forecast-consensus: cpp/forecast_consensus_cli.cpp cpp/forecast_con
 	mkdir -p $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) cpp/forecast_consensus_cli.cpp cpp/forecast_consensus.cpp -o $@
 
-$(FORECAST_ANOMALIES_TEST): tests/forecast_anomalies_test.cpp cpp/forecast_anomalies.cpp cpp/forecast_anomalies.hpp cpp/forecast_consensus.cpp cpp/forecast_consensus.hpp cpp/csv.hpp
+$(FORECAST_ANOMALIES_TEST): tests/forecast_anomalies_test.cpp cpp/forecast_anomalies.cpp cpp/forecast_anomalies.hpp cpp/forecast_consensus.cpp cpp/forecast_consensus.hpp cpp/csv.hpp third_party/nlohmann/json.hpp
 	mkdir -p $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) tests/forecast_anomalies_test.cpp cpp/forecast_anomalies.cpp cpp/forecast_consensus.cpp -o $@
 
-$(BUILD_DIR)/forecast-anomalies: cpp/forecast_anomalies_cli.cpp cpp/forecast_anomalies.cpp cpp/forecast_anomalies.hpp cpp/forecast_consensus.cpp cpp/forecast_consensus.hpp cpp/csv.hpp
+$(BUILD_DIR)/forecast-anomalies: cpp/forecast_anomalies_cli.cpp cpp/forecast_anomalies.cpp cpp/forecast_anomalies.hpp cpp/forecast_consensus.cpp cpp/forecast_consensus.hpp cpp/csv.hpp third_party/nlohmann/json.hpp
 	mkdir -p $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) cpp/forecast_anomalies_cli.cpp cpp/forecast_anomalies.cpp cpp/forecast_consensus.cpp -o $@
 

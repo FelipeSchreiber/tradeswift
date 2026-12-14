@@ -36,7 +36,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 | `data/ckan/schema.py`, `data/ckan/pipe.py`; `data/collectors/market/binance.py`, `binance_ckan.py`; `data/collectors/macro/*` | Frictionless metadata model, CKAN byte persistence/upserts, typed CSV and Parquet serialization; paginated Binance Spot collection; macro collector package is empty | Same CKAN metadata/persistence functions and typed CSV and Parquet serialization; paginated Binance Spot collection; macro collector package is empty | Broader CSV dtype/null and JSON/NDJSON date/precision/Unicode parity, nested Parquet types, C++ non-UTF-8 CSV encoding; broader Python/C++/Java collector parity; no macro functions currently exist |
 | `etl/*` | Threshold signal, daily close-return wrapper/CLI, signal CSV gather/outer join, policy-signal split, first-difference/daily OHLC workflows, daily-informe full/incremental collector with schema normalization/append/truncate, seeded mock OHLCV and legacy RandomState simulated-price generators ported; hedge-fund NAV/EWMA/inverse-volatility core, NAV CSV→index CLI, quant-DI registry/liquidation filter, fund-return/index CSV outputs, and quant AUM streaming/CSV/JSON outputs ported | Threshold signal, daily close-return wrapper/CLI, signal CSV gather/outer join, policy-signal split, first-difference/daily OHLC workflows, daily-informe full/incremental collector with schema normalization/append/truncate, seeded mock OHLCV and legacy RandomState simulated-price generators ported; hedge-fund NAV/EWMA/inverse-volatility core, NAV CSV→index CLI, quant-DI registry/liquidation filter, fund-return/index CSV outputs, and quant AUM streaming/CSV/JSON outputs ported | Remaining file workflows, other AUM workflows, Plotly output, schemas/idempotency/error handling, seeded file fixtures and pandas missing/duplicate-date parity; real source data was unavailable for some ports |
 | `strategies/indicators/*` | Nine technical-indicator cores, trend strength, carry ratio, EWMA volatility file workflow, rolling mode, EWMA correlation/covariance, rolling determinant, MACD, RSI, Bollinger, Stochastic, CCI, moving-average, ADX, PSAR, Ichimoku, carry-ratio and EWMA correlation CSV workflows ported; hedge-fund index vs CDI raw and 63-row smoothed signal CSV workflow ported | Same numerical cores and file workflows ported; hedge-fund index vs CDI raw and 63-row smoothed signal CSV workflow ported | Determinant/MACD/RSI/Bollinger/Stochastic/CCI/moving-average/ADX/PSAR/Ichimoku chart and PDF rendering, other CSV/plot wrappers and broad missing-data parity remain |
-| `strategies/forecasting_returns/*` | XGBoost direction classification, consensus and forecast-vs-return anomaly CSVs | XGBoost direction classification, consensus and forecast-vs-return anomaly CSVs | Optional grid searches and learning demos, ROC and Plotly output, date parsing and reproducible evaluation |
+| `strategies/forecasting_returns/*` | XGBoost direction classification, consensus and forecast-vs-return anomaly CSVs and ROC reports | XGBoost direction classification, consensus and forecast-vs-return anomaly CSVs and ROC reports | Optional grid searches and learning demos, date parsing and reproducible evaluation |
 | `lib/strategy_and_portfolio_obj.py` | Signal-return calculation, Strategy/Portfolio models and JSON persistence; legacy pickle-to-JSON converter | Signal-return calculation, Strategy/Portfolio models and JSON persistence; legacy pickle-to-JSON converter | Full pandas missing/non-finite parity; converter only accepts trusted pickles and a schema-matched Strategy object |
 | `src/binance_data.py` | Public EAPI status and option-chain proxy | Public EAPI status and option-chain proxy | Exchange cache TTL, response/error details and live EAPI contract fixtures |
 | `src/binance_surface.py` | Observed IV surface, smile pivots, 61-point log-moneyness grid, delta-grid fit and observed local-vol surface/decompose/simulation routes ported | Observed IV surface, smile pivots, 61-point log-moneyness grid, delta-grid fit and observed local-vol surface/decompose/simulation routes ported | Raw-precision observed-data fitting, market fixtures, full method-fit parity and numerical parity |
@@ -59,7 +59,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 
 ## Current limitations
 
-This ledger is an initial source-tree inventory, not a claim that every file has been fully compared. Latest Java 21 `mvn -q test` passed all 187 tests with zero failures. Latest C++ `make test` passed with the full API contract scripts and the pandas-backed indicator, CKAN, ETL, CVM, and market fixtures.
+This ledger is an initial source-tree inventory, not a claim that every file has been fully compared. Latest Java 21 `mvn -q test` passed all 188 tests with zero failures. Latest C++ `make test` passed with the full API contract scripts and the pandas-backed indicator, CKAN, ETL, CVM, and market fixtures.
 
 Java and C++ Black-Scholes pricing now accept arbitrary-rank array inputs for
 the four array-capable `gk_price` arguments, including NumPy-style trailing-axis
@@ -81,8 +81,7 @@ Python CSV mutation and output-file wrapper remain unported.
 
 The forecast anomaly CSV workflow now retains Pandas many-to-many expansion for
 duplicate dates, writes the per-asset CSV index column, and sorts combined
-outer-join rows by date. Pandas date parsing, ROC/Plotly output, and the XGBoost
-model-selection workflows remain outside this port.
+outer-join rows by date. Full pandas date parsing remains open.
 
 The forecast consensus CSV runner includes every numeric forecast column when
 computing per-date non-null counts and sums, matching the source dataframe's
@@ -381,3 +380,14 @@ ten-fold signals, all 15 fold scores, holdout indices and 24 predictions match
 exactly. Python reloaded both implementations' models for all three asset names
 using the same synthetic inputs. This validates file interoperability only.
 Optional grid search, regression diagnostics and learning scripts remain open.
+
+## Forecast anomaly reports
+
+Both implementations accept the original `predicted` score and the classifier's
+`signal` fallback. They group tied scores, drop intermediate ROC thresholds as
+in scikit-learn and integrate the curve using the trapezoidal rule. Tests cover
+ties and undefined AUC for one class. Both generated the same combined CSV
+and three figures from the synthetic 71-row forecasts, with AUC matching
+scikit-learn at 0.5057471264367815. Reports use the original same-day join.
+The local HTML renderer embeds Plotly and one or more figures. Offline Chromium
+checks covered three charts at 375 and 1200 pixels wide.
