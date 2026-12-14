@@ -11,7 +11,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 | Python source / domain | Java status | C++ status | Acceptance work |
 |---|---|---|---|
 | `src/black_scholes.py` and `quant/models/options/black_scholes.py` | Scalar pricing and arbitrary-rank `gk_price` broadcasting | Scalar pricing and arbitrary-rank `gk_price` broadcasting | Full boundary/error parity and scalar implied-vol cross-language fixtures |
-| `src/market_data.py`, `quant/models/options/market_data.py` | Synthetic surface primitives shared by API and options model package | Synthetic surface primitives shared by API and options model package | Exact seeded fixtures and complete response parity |
+| `src/market_data.py`, `quant/models/options/market_data.py` | Seeded custom tenor/strike surfaces and sparse pivots | Seeded custom tenor/strike surfaces and sparse pivots | Broader seed and malformed-input coverage |
 | `src/svi.py`, `src/sabr.py`, `quant/models/options/{svi,sabr}.py` | Volatility primitives, reflective trust-region slice fits, and SVI tenor grouping used by both import surfaces | Volatility primitives, reflective trust-region slice fits, and SVI tenor grouping used by both import surfaces | SciPy trust-region parameter and edge-case parity |
 | `src/interpolation.py` | Five-method smile and selected surface | Five-method smile and selected surface | Nondefault beta and extrapolation cases |
 | `src/local_vol.py`, `quant/models/options/local_vol.py` | Dupire surface and decomposition, SVI/SABR/poly/spline/linear fit selection, seeded European MC and Longstaff–Schwartz pricing, plus local-vol/GBM/SLV path ensembles shared across import surfaces | Same local-volatility functionality shared across import surfaces | PCG64 normal-stream fixtures, histogram/path parity, LSM regression parity, fit numerical parity and boundary cases |
@@ -57,7 +57,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 
 ## Current limitations
 
-This ledger is an initial source-tree inventory, not a claim that every file has been fully compared. Latest Java 21 `mvn -q test` passed all 181 tests with zero failures. Latest C++ `make test` passed with the full API contract scripts and the pandas-backed indicator, CKAN, ETL, CVM, and market fixtures.
+This ledger is an initial source-tree inventory, not a claim that every file has been fully compared. Latest Java 21 `mvn -q test` passed all 182 tests with zero failures. Latest C++ `make test` passed with the full API contract scripts and the pandas-backed indicator, CKAN, ETL, CVM, and market fixtures.
 
 Java and C++ Black-Scholes pricing now accept arbitrary-rank array inputs for
 the four array-capable `gk_price` arguments, including NumPy-style trailing-axis
@@ -321,3 +321,12 @@ differ from SciPy's SVD. SABR uses the median volatility when the forward lies
 outside the strike range. Direct fixtures check a one-sided SABR smile, infeasible
 SVI initialization and the seed 42 10Y SVI smile with two active bounds. The
 previous 0.00149 surface discrepancy at 10Y is now below 1e-7 at the sampled strikes.
+
+## Market surfaces
+
+The library accepts ordered custom tenors and a strike count for `simulate_surface`.
+Java `MarketSurface.surfacePivot` and C++ `surface_pivot` average duplicate cells,
+sort strikes, keep unknown tenors in first-seen order and fill missing cells with
+NaN. A seed 7 pandas fixture checks both Python maturity orders at 1e-13. Tests
+include negative, zero and single strike counts. The short grid now generates
+only its eight tenors. The HTTP input schema is unchanged.
