@@ -74,6 +74,29 @@ class DataCatalogResourceTest {
         assertTrue(body.path("rows").get(1).get(1).isNull());
     }
 
+    @Test void previewsCkanRecordArraysLineRecordsAndLatin1() throws Exception {
+        Path dataset = temporaryDirectory.resolve("ckan/acme/sample");
+        Files.writeString(dataset.resolve("records.json"), "  \n[{\"x\":1},{\"x\":2}]");
+        Files.writeString(dataset.resolve("lines.ndjson"), "{\"x\":1}\n\n{\"x\":2}\n");
+        Files.writeString(dataset.resolve("latin.csv"), "name,value\nação,1\nSão Paulo,2\n", StandardCharsets.ISO_8859_1);
+        Files.writeString(dataset.resolve("datapackage.json"), """
+                {"resources":[
+                  {"name":"array","path":"records.json","format":"ndjson","rowcount":2},
+                  {"name":"lines","path":"lines.ndjson","format":"ndjson","rowcount":2},
+                  {"name":"latin","path":"latin.csv","encoding":"ISO-8859-1","rowcount":2}
+                ]}
+                """);
+        var array = resource.resourcePreview("acme", "sample", "array", 1);
+        assertEquals(mapper.readTree("""
+                {"columns":["x"],"rows":[[1]],"rowcount":2,"preview_rows":1}
+                """), array.getEntity());
+        var lines = resource.resourcePreview("acme", "sample", "lines", 2);
+        assertEquals(mapper.readTree("[[1],[2]]"), mapper.valueToTree(lines.getEntity()).path("rows"));
+        var latin = resource.resourcePreview("acme", "sample", "latin", 2);
+        assertEquals("ação", mapper.valueToTree(latin.getEntity()).at("/rows/0/0").asText());
+        assertEquals("São Paulo", mapper.valueToTree(latin.getEntity()).at("/rows/1/0").asText());
+    }
+
     @Test void previewReportsMissingPackagesResourcesAndUnsupportedFormats() throws Exception {
         assertEquals(404, resource.dataset("missing", "dataset").getStatus());
         assertEquals(404, resource.resourcePreview("acme", "sample", "missing", 20).getStatus());

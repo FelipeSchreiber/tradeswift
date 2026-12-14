@@ -23,6 +23,7 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.HexFormat;
@@ -145,13 +146,12 @@ public class DataCatalogResource {
         String format = resource.path("format").asText("csv");
         try {
             TablePreview preview = switch (format) {
-                case "csv" -> readCsv(file, limit);
+                case "csv" -> readCsv(file, limit, Charset.forName(resource.path("encoding").asText("utf-8")));
                 case "parquet" -> {
                     var table = com.tradeswift.data.Parquet.read(file, limit);
                     yield new TablePreview(table.columns(), table.rows());
                 }
-                case "json" -> readJsonTable(file, limit);
-                case "ndjson" -> readNdjson(file, limit);
+                case "json", "ndjson" -> readJsonTable(file, limit, format.equals("ndjson"));
                 default -> throw new UnsupportedFormat(format);
             };
             ObjectNode result = mapper.createObjectNode();
@@ -377,9 +377,9 @@ public class DataCatalogResource {
         for (String field : fields) if (source.has(field)) target.set(field, source.get(field));
     }
 
-    private TablePreview readCsv(java.nio.file.Path path, int limit) throws IOException {
+    private TablePreview readCsv(java.nio.file.Path path, int limit, Charset encoding) throws IOException {
         CSVFormat format = CSVFormat.DEFAULT.builder().setHeader().setSkipHeaderRecord(true).build();
-        try (CSVParser parser = CSVParser.parse(path, StandardCharsets.UTF_8, format)) {
+        try (CSVParser parser = CSVParser.parse(path, encoding, format)) {
             List<String> columns = parser.getHeaderNames();
             List<List<Object>> rows = new ArrayList<>();
             for (CSVRecord record : parser) {
@@ -406,8 +406,25 @@ public class DataCatalogResource {
         return value;
     }
 
-    private TablePreview readJsonTable(java.nio.file.Path path, int limit) throws IOException {
-        JsonNode data = readJson(path);
+    private TablePreview readJsonTable(java.nio.file.Path path, int limit, boolean ndjson) throws IOException {
+        JsonNode data;
+        // CKAN writes a records array under both labels. Accept line records as well.
+        try (var parser = mapper.createParser(path.toFile())) {
+            var first = parser.nextToken();
+            if (ndjson && first != com.fasterxml.jackson.core.JsonToken.START_ARRAY) {
+                var items = mapper.createArrayNode();
+                while (first != null) {
+                    JsonNode item = mapper.readTree(parser);
+                    items.add(item);
+                    if (items.size() == limit) break;
+                    first = parser.nextToken();
+                }
+                data = items;
+            } else {
+                if (first == null) throw new IOException("Empty JSON document");
+                data = mapper.readTree(parser);
+            }
+        }
         List<String> columns = new ArrayList<>();
         List<List<Object>> rows = new ArrayList<>();
         if (data.isArray()) {
@@ -433,23 +450,6 @@ public class DataCatalogResource {
                 }
                 rows.add(row);
             }
-        }
-        return new TablePreview(columns, rows);
-    }
-
-    private TablePreview readNdjson(java.nio.file.Path path, int limit) throws IOException {
-        List<JsonNode> items = new ArrayList<>();
-        for (String line : Files.readAllLines(path, StandardCharsets.UTF_8)) {
-            if (!line.isBlank()) items.add(mapper.readTree(line));
-            if (items.size() == limit) break;
-        }
-        List<String> columns = new ArrayList<>();
-        if (!items.isEmpty() && items.get(0).isObject()) items.get(0).fieldNames().forEachRemaining(columns::add);
-        List<List<Object>> rows = new ArrayList<>();
-        for (JsonNode item : items) {
-            List<Object> row = new ArrayList<>();
-            for (String column : columns) row.add(toJavaValue(item.get(column)));
-            rows.add(row);
         }
         return new TablePreview(columns, rows);
     }
