@@ -2,6 +2,7 @@
 
 #include "ckan_schema.hpp"
 #include "csv.hpp"
+#include "parquet.hpp"
 #include "data_lake.hpp"
 #include "sha256.hpp"
 #include <algorithm>
@@ -109,6 +110,7 @@ class Pipe {
   std::filesystem::path ingest_records(const std::vector<std::string>& columns,
                                        const std::vector<std::vector<Json>>& rows,
                                        Dataset& dataset, Resource& resource) const {
+    if (resource.format == "parquet") return ingest(parquet_bytes(columns, rows), rows.size(), dataset, resource);
     if (resource.format == "csv") return ingest_csv(columns, rows, dataset, resource);
     if (resource.format != "json" && resource.format != "ndjson")
       throw std::invalid_argument("unsupported tabular resource format: " + resource.format);
@@ -186,6 +188,17 @@ class Pipe {
     for (const auto& resource : package.value("resources", Json::array())) {
       if (resource.value("name", "") != resource_name) continue;
       const auto path = dataset_dir(owner, name) / resource.value("path", "");
+      if (resource.value("format", "") == "parquet") {
+        const auto table = parquet_table(path);
+        Json records = Json::array();
+        for (const auto& row : table.at("rows")) {
+          Json record = Json::object();
+          for (std::size_t i = 0; i < row.size(); ++i)
+            record[table.at("columns")[i].get<std::string>()] = row[i];
+          records.push_back(std::move(record));
+        }
+        return records;
+      }
       std::ifstream input(path, std::ios::binary);
       if (!input) throw std::runtime_error("resource file not found: " + path.string());
       const std::string bytes((std::istreambuf_iterator<char>(input)), {});

@@ -148,8 +148,8 @@ Unlike NumPy's warning-based rank-deficient polynomial fit and its permissive
 linear inputs, these malformed inputs are rejected. Extreme or ill-conditioned
 data may differ numerically from NumPy/SciPy.
 
-Requirements: a C++17 compiler, GNU Make, Bash, Node.js (18+), and `curl` for
-tests. The pinned nlohmann/json 3.11.3 header and its MIT license are vendored
+Local builds use C++17, GNU Make 4.3+, Bash, `curl`, `unzip` and `sha256sum`
+on glibc Linux x86-64 or ARM64. Tests also use Node.js 20+ and `zip`. The pinned nlohmann/json 3.11.3 header and its MIT license are vendored
 under `third_party/nlohmann`; no system-wide installation is needed.
 NumPy random-algorithm attribution is in `third_party/numpy-random-LICENSE`.
 
@@ -240,3 +240,13 @@ sets the data lake root. Both modes read the corrected fund file and
 also reads the role table, holdings and `cvm/asset_nav_aum/extracted_files/combined_data.csv`.
 The four CSVs under `funds/` include `aum_by_category.csv` and `aum_unknown_pct.csv`
 for the sector API.
+
+## CKAN Parquet resources
+
+The first native build downloads DuckDB 1.5.6 and checks its SHA-256. Set
+`DUCKDB_ARCHIVE` to a matching local `libduckdb-linux-<arch>.zip` for offline
+builds. Keep `duckdb/libduckdb.so` next to the executable when moving the build.
+The catalog supports ordered scalar columns with strings, booleans, signed
+64-bit integers, floating-point numbers and nulls. Use `format=parquet` in the
+resource descriptor. Table previews read a single local file and apply the
+requested row limit. See `third_party/duckdb-LICENSE`.

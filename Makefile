@@ -3,6 +3,15 @@ CXX ?= g++
 CXXFLAGS ?= -std=c++17 -O2 -Wall -Wextra -Wpedantic -pthread
 BUILD_DIR ?= build
 SERVER := $(BUILD_DIR)/tradeswift-api
+DUCKDB_DIR := $(BUILD_DIR)/duckdb
+DUCKDB_LINK := -L$(DUCKDB_DIR) -Wl,-rpath,'$$ORIGIN/duckdb' -lduckdb
+
+$(DUCKDB_DIR)/duckdb.h $(DUCKDB_DIR)/libduckdb.so &: cpp/fetch_duckdb.sh
+	bash $< $(DUCKDB_DIR)
+
+$(BUILD_DIR)/server/parquet.o: $(DUCKDB_DIR)/duckdb.h $(DUCKDB_DIR)/libduckdb.so
+$(BUILD_DIR)/server/parquet.o: CXXFLAGS += -I$(DUCKDB_DIR)
+
 PRICING_TEST := $(BUILD_DIR)/black-scholes-test
 VOLATILITY_TEST := $(BUILD_DIR)/volatility-models-test
 LOCAL_VOL_TEST := $(BUILD_DIR)/local-vol-surface-test
@@ -151,7 +160,7 @@ SERVER_SOURCES := cpp/main.cpp cpp/evaluation.cpp cpp/valuation_credit.cpp \
     cpp/balance_sheet_processor.cpp cpp/income_statement_processor.cpp cpp/ibov_ticker_map.cpp \
     cpp/binance_options.cpp cpp/binance_surface.cpp cpp/binance_fit.cpp \
     cpp/binance_localvol.cpp cpp/cvm_funds.cpp cpp/cvm_financial_utils.cpp \
-    cpp/hedge_funds.cpp cpp/hedge_fund_index.cpp cpp/data_catalog.cpp \
+    cpp/hedge_funds.cpp cpp/hedge_fund_index.cpp cpp/data_catalog.cpp cpp/parquet.cpp \
     cpp/strategy_portfolio.cpp cpp/strategy_object.cpp cpp/daily_returns.cpp \
     cpp/surface_api.cpp cpp/options_api.cpp cpp/portfolio_api.cpp \
     cpp/portfolio_optimizer.cpp cpp/strategy_simulation.cpp $(MATH_SOURCES)
@@ -164,7 +173,7 @@ $(BUILD_DIR)/server/%.o: cpp/%.cpp
 -include $(SERVER_OBJECTS:.o=.d)
 
 $(SERVER): $(SERVER_OBJECTS)
-	$(CXX) $(CXXFLAGS) $^ -o $@
+	$(CXX) $(CXXFLAGS) $^ $(DUCKDB_LINK) -o $@
 
 $(PRICING_TEST): tests/black_scholes_test.cpp tests/fixtures/black-scholes-grid.json cpp/black_scholes.cpp cpp/black_scholes.hpp third_party/nlohmann/json.hpp
 	mkdir -p $(BUILD_DIR)
@@ -234,9 +243,9 @@ $(CKAN_SCHEMA_TEST): tests/ckan_schema_test.cpp cpp/ckan_schema.hpp third_party/
 	mkdir -p $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) $< -o $@
 
-$(CKAN_PIPE_TEST): tests/ckan_pipe_test.cpp cpp/ckan_pipe.hpp cpp/ckan_schema.hpp cpp/data_lake.hpp cpp/sha256.hpp cpp/csv.hpp third_party/nlohmann/json.hpp tests/fixtures/ckan-csv/reference.csv tests/fixtures/ckan-csv/reference.json tests/fixtures/ckan-csv/latin1-reference.csv tests/fixtures/ckan-csv/unicode-reference.json tests/fixtures/ckan-csv/precision-reference.json
+$(CKAN_PIPE_TEST): tests/ckan_pipe_test.cpp cpp/ckan_pipe.hpp cpp/parquet.hpp $(BUILD_DIR)/server/parquet.o cpp/ckan_schema.hpp cpp/data_lake.hpp cpp/sha256.hpp cpp/csv.hpp third_party/nlohmann/json.hpp tests/fixtures/ckan-csv/reference.csv tests/fixtures/ckan-csv/reference.json tests/fixtures/ckan-csv/latin1-reference.csv tests/fixtures/ckan-csv/unicode-reference.json tests/fixtures/ckan-csv/precision-reference.json
 	mkdir -p $(BUILD_DIR)
-	$(CXX) $(CXXFLAGS) $< -o $@
+	$(CXX) $(CXXFLAGS) $< $(BUILD_DIR)/server/parquet.o $(DUCKDB_LINK) -o $@
 
 $(DATA_LAKE_TEST): tests/data_lake_test.cpp cpp/data_lake.hpp
 	mkdir -p $(BUILD_DIR)

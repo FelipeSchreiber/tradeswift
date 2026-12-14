@@ -90,6 +90,15 @@ assert.equal((await api.binanceLocalvolSurface('BTCUSDT', 'poly')).local.length,
 assert.ok((await api.binanceLocalvolDecompose('BTCUSDT', 'poly', 0, .25)).w > 0)
 assert.equal((await api.binanceSimulate('BTCUSDT', 'poly', .25, 128, 4)).paths.length, 4)
 
+const columns = ['fund','number','value','active','missing']
+assert.deepEqual(await api.dataResourcePreview('acme', 'prices', 'bars', 2), {
+  columns, rows: [['São Paulo', 7, .375, true, null], ['🌊', 8, null, false, null]],
+  rowcount: 3, preview_rows: 2
+})
+assert.deepEqual(await api.dataResourcePreview('acme', 'prices', 'empty'), {
+  columns, rows: [], rowcount: 0, preview_rows: 0
+})
+
 // Exercise writing as the runtime UID, then reading via the same proxy.
 const ingest = await api.dataIngestBinance({symbol:'BTCUSDT', interval:'1d', limit:2})
 assert.equal(ingest.rows, 2)

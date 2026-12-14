@@ -1,4 +1,5 @@
 #include "data_catalog.hpp"
+#include "parquet.hpp"
 #include "sha256.hpp"
 
 #include "csv.hpp"
@@ -541,7 +542,8 @@ EvaluationResponse preview_response(const std::string& org, const std::string& n
   const auto file = dataset_dir(org, name) / resource.value("path", "");
   if (!std::filesystem::exists(file)) return error(404, "Arquivo não encontrado: " + file.string());
   try {
-    J table = json_table(file, format, static_cast<std::size_t>(limit));
+    J table = format == "parquet" ? ckan::parquet_table(file, limit)
+                                  : json_table(file, format, static_cast<std::size_t>(limit));
     table["rowcount"] = resource.value("rowcount", J(nullptr));
     table["preview_rows"] = table["rows"].size();
     return {200, table.dump()};

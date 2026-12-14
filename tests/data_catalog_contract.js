@@ -95,11 +95,13 @@ async function main() {
     fs.writeFileSync(packagePath, JSON.stringify({resources:[
       {name:'json',path:'bars.json',format:'json',rowcount:2},
       {name:'ndjson',path:'bars.ndjson',format:'ndjson',rowcount:2},
-      {name:'parquet',path:'bars.csv',format:'parquet',rowcount:3}
+      {name:'broken',path:'bars.csv',format:'parquet',rowcount:3},
+      {name:'unsupported',path:'bars.csv',format:'unknown',rowcount:3}
     ]}));
     assert.deepEqual((await request('/api/data/dataset/acme/sample/resource/json/preview')).body.rows, [[1],[2]]);
     assert.deepEqual((await request('/api/data/dataset/acme/sample/resource/ndjson/preview')).body.rows, [[1],[2]]);
-    assert.equal((await request('/api/data/dataset/acme/sample/resource/parquet/preview')).status, 400);
+    assert.equal((await request('/api/data/dataset/acme/sample/resource/unsupported/preview')).status, 400);
+    assert.equal((await request('/api/data/dataset/acme/sample/resource/broken/preview')).status, 500);
 
     for (const invalidBody of [null, {symbol:null}, {interval:2}, {start:7}, {limit:2.5}]) {
       const invalid = await request('/api/data/ingest/binance', {method:'POST',

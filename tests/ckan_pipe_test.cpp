@@ -63,6 +63,25 @@ int main() {
   std::ifstream precision_fixture("tests/fixtures/ckan-csv/precision-reference.json", std::ios::binary);
   const std::string expected_precision((std::istreambuf_iterator<char>(precision_fixture)), {});
   assert(pipe.read_resource("acme", "typed-prices", "precision-json") == expected_precision);
+  Resource parquet;
+  parquet.name = "columnar";
+  parquet.path = "bars.parquet";
+  parquet.format = "parquet";
+  pipe.ingest_records(columns, rows, typed_dataset, parquet);
+  const auto bytes = pipe.read_resource("acme", "typed-prices", "columnar");
+  assert(bytes.substr(0,4) == "PAR1" && bytes.substr(bytes.size()-4) == "PAR1");
+  assert(parquet.bytes == bytes.size() && parquet.rowcount == 3);
+  assert(parquet.hash == "sha256:" + tradeswift::sha256_hex(bytes));
+  assert(pipe.read_resource_records("acme", "typed-prices", "columnar") == csv_records);
+  const auto imported = parquet_table("tests/stack/ckan/bars.parquet", 2);
+  assert(imported["columns"] == Json::array({"fund","number","value","active","missing"}));
+  assert(imported["rows"] == Json::array({Json::array({"São Paulo",7,.375,true,nullptr}),
+                                          Json::array({"🌊",8,nullptr,false,nullptr})}));
+  pipe.ingest_records({"quote\"name", "number"}, {{"a'b", 7}, {"🌊", 1.25}}, typed_dataset, parquet);
+  const auto mixed = pipe.read_resource_records("acme", "typed-prices", "columnar");
+  assert(mixed[0]["quote\"name"] == "a'b" && mixed[1]["number"] == 1.25);
+  pipe.ingest_records(columns, {}, typed_dataset, parquet);
+  assert(pipe.read_resource_records("acme", "typed-prices", "columnar").empty());
   std::filesystem::remove_all(root);
   std::cout << "CKAN pipe persistence and upsert tests passed\n";
 }

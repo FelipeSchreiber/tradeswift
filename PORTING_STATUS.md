@@ -33,7 +33,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 | `data/processors/funds/{fund_type_time_series,aum_by_category}.py` | `FundReports`, `FundTypeTimeSeries`, `FundAumByCategory` | `fund-reports`, `fund_type_time_series.cpp`, `fund_aum_by_category.cpp` | Full historical volume and malformed dates |
 | `data/processors/funds/*` | TP_FUNDO correction, monthly categories, AUM indices, same-base performance, CDI excess returns, rolling AUM changes, information ratio, risk-budget allocation, and daily registry active-fund counts ported | TP_FUNDO correction, monthly categories, AUM indices, same-base performance, CDI excess returns, rolling AUM changes, information ratio, risk-budget allocation, and daily registry active-fund counts ported | Remaining data-backed workflows, plotting/Quarto rendering, CDA/file ingestion and broad production-data validation |
 | `data/lake.py` | `DataLake` root/category creation, `.parquet` asset paths, clear, and representation | `DataLake` root/category creation, `.parquet` asset paths, clear, and representation | Default root/configuration convention differences; data formats are handled by callers |
-| `data/ckan/schema.py`, `data/ckan/pipe.py`; `data/collectors/market/binance.py`, `binance_ckan.py`; `data/collectors/macro/*` | Frictionless metadata model, CKAN byte persistence/upserts, typed UTF-8 CSV serialization; paginated Binance Spot collection; macro collector package is empty | Same CKAN metadata/persistence functions and typed UTF-8 CSV serialization; paginated Binance Spot collection; macro collector package is empty | Broader CSV dtype/null and JSON/NDJSON date/precision/Unicode parity, Parquet support, C++ non-UTF-8 CSV encoding; broader Python/C++/Java collector parity; no macro functions currently exist |
+| `data/ckan/schema.py`, `data/ckan/pipe.py`; `data/collectors/market/binance.py`, `binance_ckan.py`; `data/collectors/macro/*` | Frictionless metadata model, CKAN byte persistence/upserts, typed CSV and Parquet serialization; paginated Binance Spot collection; macro collector package is empty | Same CKAN metadata/persistence functions and typed CSV and Parquet serialization; paginated Binance Spot collection; macro collector package is empty | Broader CSV dtype/null and JSON/NDJSON date/precision/Unicode parity, nested Parquet types, C++ non-UTF-8 CSV encoding; broader Python/C++/Java collector parity; no macro functions currently exist |
 | `etl/*` | Threshold signal, daily close-return wrapper/CLI, signal CSV gather/outer join, policy-signal split, first-difference/daily OHLC workflows, daily-informe full/incremental collector with schema normalization/append/truncate, seeded mock OHLCV and legacy RandomState simulated-price generators ported; hedge-fund NAV/EWMA/inverse-volatility core, NAV CSV→index CLI, quant-DI registry/liquidation filter, fund-return/index CSV outputs, and quant AUM streaming/CSV/JSON outputs ported | Threshold signal, daily close-return wrapper/CLI, signal CSV gather/outer join, policy-signal split, first-difference/daily OHLC workflows, daily-informe full/incremental collector with schema normalization/append/truncate, seeded mock OHLCV and legacy RandomState simulated-price generators ported; hedge-fund NAV/EWMA/inverse-volatility core, NAV CSV→index CLI, quant-DI registry/liquidation filter, fund-return/index CSV outputs, and quant AUM streaming/CSV/JSON outputs ported | Remaining file workflows, other AUM workflows, Plotly output, schemas/idempotency/error handling, seeded file fixtures and pandas missing/duplicate-date parity; real source data was unavailable for some ports |
 | `strategies/indicators/*` | Nine technical-indicator cores, trend strength, carry ratio, EWMA volatility file workflow, rolling mode, EWMA correlation/covariance, rolling determinant, MACD, RSI, Bollinger, Stochastic, CCI, moving-average, ADX, PSAR, Ichimoku, carry-ratio and EWMA correlation CSV workflows ported; hedge-fund index vs CDI raw and 63-row smoothed signal CSV workflow ported | Same numerical cores and file workflows ported; hedge-fund index vs CDI raw and 63-row smoothed signal CSV workflow ported | Determinant/MACD/RSI/Bollinger/Stochastic/CCI/moving-average/ADX/PSAR/Ichimoku chart and PDF rendering, other CSV/plot wrappers and broad missing-data parity remain |
 | `strategies/forecasting_returns/*` | Three-asset forecast consensus and forecast-vs-return anomaly CSV workflows ported | Three-asset forecast consensus and forecast-vs-return anomaly CSV workflows ported | XGBoost/model-selection workflows, ROC and Plotly output, date parsing and reproducible evaluation |
@@ -41,7 +41,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 | `src/binance_data.py` | Public EAPI status and option-chain proxy | Public EAPI status and option-chain proxy | Exchange cache TTL, response/error details and live EAPI contract fixtures |
 | `src/binance_surface.py` | Observed IV surface, smile pivots, 61-point log-moneyness grid, delta-grid fit and observed local-vol surface/decompose/simulation routes ported | Observed IV surface, smile pivots, 61-point log-moneyness grid, delta-grid fit and observed local-vol surface/decompose/simulation routes ported | Raw-precision observed-data fitting, market fixtures, full method-fit parity and numerical parity |
 | `api/routers/options.py` | Surface, interpolation, local-vol surface and price routes present; local-vol methods SVI/SABR/poly/spline/linear selected | Surface, interpolation, local-vol surface and price routes present; local-vol methods SVI/SABR/poly/spline/linear selected | Full request/response, seeded numerical parity and malformed-input parity |
-| `api/routers/data_catalog.py`, `research.py`, `portfolio.py`, `execution.py`, `intelligence.py` | Catalog/dataset/CSV-JSON-NDJSON preview and Binance ingest routes; four domain health stubs | Catalog/dataset/CSV-JSON-NDJSON preview and Binance ingest routes; four domain health stubs | Parquet preview, verified Python CSV/hash parity, and domain services beyond health stubs |
+| `api/routers/data_catalog.py`, `research.py`, `portfolio.py`, `execution.py`, `intelligence.py` | Catalog/dataset/CSV-JSON-NDJSON-Parquet preview and Binance ingest routes; four domain health stubs | Catalog/dataset/CSV-JSON-NDJSON-Parquet preview and Binance ingest routes; four domain health stubs | Nested Parquet types, wider Python CSV/hash parity, and domain services beyond health stubs |
 | `api/main.py`, `backend/main.py` health | `GET /api/health` returns `{"status":"ok"}` | Same health route | Root response parity covered by API contract; application startup exercised through Compose |
 | `execution/*`, `research/*`, `evaluation/*` | Package docstrings only in Python | Same | Implemented routes and metrics are tracked separately |
 | `frontend/*` | Original React UI with Quarkus and Nginx | Original React UI with C++ and Nginx | More browser flows and live data integration |
@@ -59,7 +59,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 
 ## Current limitations
 
-This ledger is an initial source-tree inventory, not a claim that every file has been fully compared. Latest Java 21 `mvn -q test` passed all 184 tests with zero failures. Latest C++ `make test` passed with the full API contract scripts and the pandas-backed indicator, CKAN, ETL, CVM, and market fixtures.
+This ledger is an initial source-tree inventory, not a claim that every file has been fully compared. Latest Java 21 `mvn -q test` passed all 185 tests with zero failures. Latest C++ `make test` passed with the full API contract scripts and the pandas-backed indicator, CKAN, ETL, CVM, and market fixtures.
 
 Java and C++ Black-Scholes pricing now accept arbitrary-rank array inputs for
 the four array-capable `gk_price` arguments, including NumPy-style trailing-axis
@@ -114,7 +114,7 @@ stable; pandas accepts other date formats and may order ties differently.
 The data catalog routes load the local CKAN catalog and datapackages, preview
 CSV/JSON/NDJSON resources, and fetch and ingest Binance OHLCV through the
 public Spot API. The C++ target uses the `curl` executable for HTTPS requests.
-Parquet preview and exact pandas CSV/hash parity remain unverified. Catalog
+Broader pandas CSV/hash parity remains unverified. Catalog
 roots default to `data_lake/ckan` and can be overridden with
 `TRADESWIFT_CKAN_DIR`.
 The Binance ingest response now formats coverage bounds as UTC timestamps,
@@ -237,7 +237,7 @@ target languages. A shared Python-generated datapackage fixture checks
 optional-field omission, resource schema/primary key, byte/hash/row statistics,
 and timestamps. Pipe tests cover resource readback and idempotent upserts. The
 pipe serializes ordered scalar rows to fixture-matched CSV and JSON/NDJSON
-record arrays. Typed readback, JSON date/precision/Unicode edges, Parquet, C++
+record arrays. JSON date/precision/Unicode edges, nested Parquet types, C++
 non-UTF-8 CSV encoding, and broad pandas CSV parity remain open. The standalone
 DataLake path manager is ported and tested.
 
@@ -276,7 +276,7 @@ The PSAR CSV workflow writes the source SAR, trend, derived signal score, and ne
 
 The Ichimoku CSV workflow writes Tenkan/Kijun, forward-shifted cloud spans, backward-shifted Chikou, S1/S2/S3 components, the combined score, and next-day cloud signal. Both languages match a 68-row pandas fixture spanning the shift boundaries; cloud charts remain open.
 
-CKAN ingestion can now serialize ordered scalar rows into index-free UTF-8 CSV with pandas-compatible quoting, booleans, and nulls, and the resource statistics/upserts use the generated bytes. Java and C++ match a pandas-generated byte fixture. JSON/NDJSON serialization, typed table readback, Parquet, and non-UTF-8 C++ encoding remain.
+CKAN ingestion can now serialize ordered scalar rows into index-free UTF-8 CSV with pandas-compatible quoting, booleans, and nulls, and the resource statistics/upserts use the generated bytes. Java and C++ match a pandas-generated byte fixture. Other formats are covered in later entries.
 
 The CKAN pipe also serializes ordered JSON/NDJSON record arrays from scalar rows. Both format labels match the source Python implementation (which writes records arrays for both) on a pandas-generated byte fixture; broader date, precision, and Unicode parity is still open.
 
@@ -284,7 +284,7 @@ The carry-ratio file workflow inner-joins CDI `data` to volatility `date`, prese
 
 The EWMA correlation file workflow now date-joins the two close-price CSVs, preserves duplicate-date Cartesian expansion, computes the source log-return covariance divided by adjusted EWMA volatilities, and writes `date,Correlation`. Java and C++ match a pandas fixture with duplicate dates. Correlation chart rendering and malformed-input parity remain open.
 
-CKAN resource readback now returns typed JSON records for CSV, JSON, and NDJSON labels. Scalar CSV columns infer integer, numeric, boolean, or string values with nulls; the JSON-family formats parse the records array emitted by the source pipe. This matches the shared scalar pandas fixture; broader pandas dtype inference and Parquet remain open.
+CKAN resource readback now returns typed JSON records for CSV, JSON, and NDJSON labels. Scalar CSV columns infer integer, numeric, boolean, or string values with nulls; the JSON-family formats parse the records array emitted by the source pipe. This matches the shared scalar pandas fixture; broader pandas dtype inference remains open.
 
 C++ CKAN CSV serialization now supports Latin-1 aliases as well as UTF-8, converting UTF-8 row strings to the requested bytes and rejecting characters outside the Latin-1 repertoire. Java and C++ both match a pandas Latin-1 fixture with accented values. Other Python codec aliases remain unsupported in C++.
 
@@ -355,3 +355,15 @@ from the Python reference, with the role file sorted by fund. Both targets
 match the full fixture including expired classes, Latin-1 accents, NAV duplicates,
 missing holdings, feeder deductions and fund-of-funds splits. Production memory
 use still depends on the number of distinct fund/month pairs.
+
+## CKAN Parquet tables
+
+Both `ingest_records` and `ingestRecords` write Snappy Parquet for scalar rows,
+then use the normal resource metadata, SHA-256 and dataset upsert path. The
+pipe can read records back. The preview endpoint reads one local file with
+a query limit and preserves column order and the manifest row count even
+for empty tables. Malformed files return 500 and unsupported labels return 400.
+The two `tests/stack/ckan` files were generated by pandas with PyArrow 24.0.0
+and no index. In an independent check PyArrow read and verified 2,101 rows
+written by each target. Exact binary identity between writers, nested columns,
+mixed object columns, decimal precision and timezone metadata remain unverified.
