@@ -178,7 +178,7 @@ public final class ForecastSide {
         }
     }
 
-    private static double[] crossValidate(Data data, int folds, int[] signals) throws XGBoostError {
+    static double[] crossValidate(Data data, int folds, int[] signals) throws XGBoostError {
         int n = data.labels.length;
         int[] order = new LegacyNumpyRandom(7).permutation(n);
         int offset = 0;

@@ -1,3 +1,4 @@
+import { decisionTree } from './decision-tree.mjs'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { extname, resolve } from 'node:path'
 import { indicatorChart } from './indicator-charts.mjs'
@@ -15,7 +16,7 @@ const figures = files.map(file => {
   if (extname(file) === '.csv') return indicatorChart(file)
   if (pdf) throw new Error('PDF mode expects CSV inputs')
   const input = JSON.parse(readFileSync(file, 'utf8'))
-  const figure = comparisonChart(input) ?? selectionChart(input) ?? input
+  const figure = decisionTree(input) ?? comparisonChart(input) ?? selectionChart(input) ?? input
   if (!Array.isArray(figure?.data) || !figure.data.length ||
       !figure.layout || typeof figure.layout !== 'object' || Array.isArray(figure.layout)) {
     throw new Error('Expected Plotly data and layout in ' + file)

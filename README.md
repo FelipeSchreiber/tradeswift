@@ -346,3 +346,16 @@ The command accepts these argument lists.
 - `latest directory-url latest.csv` reads a directory listing with relative filenames ending in YYYY-MM-DD.csv and converts the newest semicolon-delimited file to CSV.
 
 Use a separate output path. For monthly CVM archives use the daily informe collector.
+
+### XGBoost classification examples
+
+```sh
+mvn package
+java -cp 'target/classes:target/quarkus-app/lib/main/*:target/quarkus-app/lib/boot/*' com.tradeswift.forecast.LearningClassifier tests/fixtures/learning-classifier/iris.csv target/example > decision.json
+node frontend/render-report.mjs decision.html decision.json
+```
+
+The input is headerless CSV with four or eight numeric features and a final
+class label. Try `binary.csv` for the ten-fold exercise. The command saves
+the full fit to `classifier.json` and reports holdout accuracy separately.
+The second decision tree uses the full fit as in the plotting example.

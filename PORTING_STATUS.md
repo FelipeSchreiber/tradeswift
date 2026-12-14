@@ -29,7 +29,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 | `data/ckan/schema.py`, `data/ckan/pipe.py`, `data/collectors/market/*`, `data/collectors/macro/*` | Frictionless metadata model, CKAN byte persistence/upserts, and pandas-fixture-compatible typed CSV and Parquet serialization; Binance Spot collector and route ingestion | Same CKAN metadata/persistence functions and typed CSV and Parquet serialization; Binance Spot collector and route ingestion | Broader CSV dtype/null and JSON/NDJSON precision/date/Unicode parity, nested Parquet types; no macro collectors currently exist |
 | `etl/*` | Threshold signal, daily close-return, policy-signal split, first-difference and daily OHLC transforms ported | Threshold signal, daily close-return, policy-signal split, first-difference and daily OHLC transforms ported | Remaining file wrappers, ETL stages, schemas, idempotency and error handling |
 | `strategies/indicators/*` | Nine technical-indicator cores, trend strength, carry ratio, rolling mode, EWMA correlation/covariance, pandas `adjust=False` terminal variance-covariance, rolling determinant, MACD, RSI, Bollinger, Stochastic, CCI, moving-average, ADX, PSAR, Ichimoku, carry-ratio and EWMA correlation CSV workflows ported | Same numerical cores and file workflows ported | All nine technical charts and PDFs available via the shared frontend. Remaining work includes other CSV/plot wrappers and broad missing-data parity |
-| `strategies/forecasting_returns/*` | XGBoost direction classification, consensus and forecast-vs-return anomaly CSVs and ROC reports | XGBoost direction classification, consensus and forecast-vs-return anomaly CSVs and ROC reports | Direction classifier grid, sign regression and calendar demo verified below. Additional learning demos and broader date parsing remain |
+| `strategies/forecasting_returns/*` | XGBoost direction classification, consensus and forecast-vs-return anomaly CSVs and ROC reports | XGBoost direction classification, consensus and forecast-vs-return anomaly CSVs and ROC reports | Direction classifier grid, sign regression and calendar demo verified below. Book exercises covered below. Broader date parsing remains |
 | `lib/strategy_and_portfolio_obj.py` | Signal-return calculation, Strategy/Portfolio models and JSON persistence | Signal-return calculation, Strategy/Portfolio models and JSON persistence | Legacy Python pickle conversion and full pandas missing/non-finite parity |
 | `api/routers/options.py` | Surface, interpolation, local-vol surface and price routes present | Surface, interpolation, local-vol surface and price routes present | Full request/response and seeded numerical parity; malformed input parity |
 | `api/routers/data_catalog.py`, `research.py`, `portfolio.py`, `execution.py`, `intelligence.py` | Catalog/dataset/CSV-JSON-NDJSON-Parquet preview and Binance ingest routes; four domain health stubs | Catalog/dataset/CSV-JSON-NDJSON-Parquet preview and Binance ingest routes; four domain health stubs | Nested Parquet types, wider Python CSV/hash parity, and domain services beyond health stubs |
@@ -537,3 +537,14 @@ Calendar validation now rejects impossible dated CSV links before any download.
 The shared HTTP test includes a February 31 entry.
 
 The optional search checks training alignment, target variability and constant columns using the typed equivalent of assert_train_test_data. A shared negative test uses distinct positive returns whose sign labels are all identical.
+
+## XGBoost book exercises
+
+The learning classifier covers the four stand-alone scripts for holdout
+accuracy, binary ten-fold accuracy, Iris label encoding and the second tree.
+The missing Pima CSV is represented by a deterministic eight-column synthetic
+fixture. Iris uses scikit-learn 1.7.2 load_iris (Fisher 1936, measurements by
+Edgar Anderson), exported with species names. Input is supplied locally.
+All predictions, binary folds and tree splits, leaves and missing-value
+directions match Python XGBoost 3.0.4. These checks do not cover the absent
+original Pima file or a live UCI download.
