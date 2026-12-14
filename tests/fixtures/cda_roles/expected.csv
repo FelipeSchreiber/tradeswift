@@ -1,0 +1,8 @@
+CNPJ_FUNDO,HAS_CDA_COTAS_POSITION,TOP_PCT_COTAS,TOP_DESTINO_CNPJ,IS_FEEDER,IS_MASTER,ROLE
+A,True,90.0,B,True,False,Feeder
+B,True,95.0,C,True,True,Feeder+Master
+C,False,,,False,True,Master
+D,True,50.0,Z,False,False,Principal (diversificado)
+E,False,,,False,False,Principal (sem posicao em cotas)
+F,False,,,False,False,Principal (sem posicao em cotas)
+G,True,90.0,X,True,False,Feeder

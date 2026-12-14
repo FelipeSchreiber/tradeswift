@@ -207,3 +207,19 @@ In another terminal:
 curl http://127.0.0.1:8001/api/health
 curl http://127.0.0.1:8001/api/defaults
 ```
+
+## Classify fund holdings
+
+From the repository root, run the classifier after collecting the CVM holdings
+and preparing the corrected fund universe.
+
+```sh
+make fund-roles
+./build/fund-roles
+```
+
+The default lake is `data_lake`. Set `TRADESWIFT_DATA_LAKE` to override it.
+The classifier reads `cvm/asset_nav_aum/tp_fundo_corrigido.csv` and
+`cvm/cda_cotas_fundos/cda_fi_BLC_2_*.csv` and writes `funds/role_corrigido.csv`.
+Optional positional arguments override the universe file, CDA directory and
+output file in that order.

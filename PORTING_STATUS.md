@@ -29,6 +29,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 | `src/cvm_funds.py`, `api/routers/hedge_funds.py`, `backend/hedge_funds.py` | CVM endpoints and all hedge-fund table/performance/AUM routes; legacy backend router resolves to consolidated handlers | Same CVM and hedge-fund routes; legacy backend router resolves to consolidated handlers | CSV edge cases and tied-order differences; legacy router's stale `backend/hedge_fund_industry` data path is not present in source checkout |
 | `data/collectors/cvm/*`, `etl/.../cvm_funds_data.py` | CDA, class history, consolidated registry, annual FCA, open-fund archive/aggregation, DFP/ITR smart collector orchestration/CLI, and daily-informe full/incremental CVM archives with schema normalization, append, and truncate modes | CDA, class history, consolidated registry, annual FCA, open-fund archive/aggregation, DFP/ITR smart collector orchestration/CLI, and daily-informe full/incremental CVM archives with schema normalization, append, and truncate modes | Retry/cache behavior and broader schema/integration parity; open-fund gather retains the Python 2020–2025 filename window; live CVM access not invoked |
 | `data/processors/cvm_balancos/*` | Shared utilities, balance-sheet and DRE/DVA YTD/LTM builders, Latin-1 CSV ingestion, output CSVs and CLI summaries ported | Shared utilities, balance-sheet and DRE/DVA YTD/LTM builders, Latin-1 CSV ingestion, output CSVs and CLI summaries ported | Exact pandas CSV float/date formatting parity and data-backed validation remain |
+| `data/processors/funds/classify_master_feeder_role.py` | `FundRoleFiles` and `FundRoles` | `fund_role_files.cpp`, `fund_roles.cpp` and `fund-roles` | Large historical files and malformed inputs beyond the shared fixture |
 | `data/processors/funds/*` | TP_FUNDO correction, monthly categories, AUM indices, same-base performance, CDI excess returns, rolling AUM changes, information ratio, risk-budget allocation, and daily registry active-fund counts ported | TP_FUNDO correction, monthly categories, AUM indices, same-base performance, CDI excess returns, rolling AUM changes, information ratio, risk-budget allocation, and daily registry active-fund counts ported | Remaining data-backed workflows, plotting/Quarto rendering, CDA/file ingestion and broad production-data validation |
 | `data/lake.py` | `DataLake` root/category creation, `.parquet` asset paths, clear, and representation | `DataLake` root/category creation, `.parquet` asset paths, clear, and representation | Default root/configuration convention differences; data formats are handled by callers |
 | `data/ckan/schema.py`, `data/ckan/pipe.py`; `data/collectors/market/binance.py`, `binance_ckan.py`; `data/collectors/macro/*` | Frictionless metadata model, CKAN byte persistence/upserts, typed UTF-8 CSV serialization; paginated Binance Spot collection; macro collector package is empty | Same CKAN metadata/persistence functions and typed UTF-8 CSV serialization; paginated Binance Spot collection; macro collector package is empty | Broader CSV dtype/null and JSON/NDJSON date/precision/Unicode parity, Parquet support, C++ non-UTF-8 CSV encoding; broader Python/C++/Java collector parity; no macro functions currently exist |
@@ -57,7 +58,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 
 ## Current limitations
 
-This ledger is an initial source-tree inventory, not a claim that every file has been fully compared. Latest Java 21 `mvn -q test` passed all 182 tests with zero failures. Latest C++ `make test` passed with the full API contract scripts and the pandas-backed indicator, CKAN, ETL, CVM, and market fixtures.
+This ledger is an initial source-tree inventory, not a claim that every file has been fully compared. Latest Java 21 `mvn -q test` passed all 183 tests with zero failures. Latest C++ `make test` passed with the full API contract scripts and the pandas-backed indicator, CKAN, ETL, CVM, and market fixtures.
 
 Java and C++ Black-Scholes pricing now accept arbitrary-rank array inputs for
 the four array-capable `gk_price` arguments, including NumPy-style trailing-axis
@@ -330,3 +331,13 @@ sort strikes, keep unknown tenors in first-seen order and fill missing cells wit
 NaN. A seed 7 pandas fixture checks both Python maturity orders at 1e-13. Tests
 include negative, zero and single strike counts. The short grid now generates
 only its eight tenors. The HTTP input schema is unchanged.
+
+## Historical CVM fund roles
+
+The fund role commands stream the universe and sorted Latin-1 CDA files, group
+positions by investor and destination and export the seven-column role table.
+The fixture in `tests/fixtures/cda_roles` compares the complete CSV to the Python
+result sorted by CNPJ. It covers both column naming conventions, duplicate funds,
+ties, concentration rounding, nonpositive totals, chained holdings, malformed
+rows and out-of-universe investors. The commands preserve the last output when
+a required input column is missing. Live downloads were not used.

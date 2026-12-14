@@ -1,3 +1,4 @@
+#include "csv_reader.hpp"
 #include "quant_aum_files.hpp"
 #include <algorithm>
 #include <cctype>
@@ -14,30 +15,6 @@
 
 namespace tradeswift::funds {
 namespace {
-bool read_record(std::istream& input, std::vector<std::string>& fields) {
-  fields.clear();
-  std::string field;
-  bool quoted = false, consumed = false;
-  char ch;
-  while (input.get(ch)) {
-    consumed = true;
-    if (quoted) {
-      if (ch == '"') {
-        if (input.peek() == '"') { input.get(ch); field += '"'; }
-        else quoted = false;
-      } else field += ch;
-      continue;
-    }
-    if (ch == '"' && field.empty()) { quoted = true; continue; }
-    if (ch == ',') { fields.push_back(std::move(field)); field.clear(); continue; }
-    if (ch == '\n') { fields.push_back(std::move(field)); return true; }
-    if (ch == '\r') continue;
-    field += ch;
-  }
-  if (!consumed) return false;
-  fields.push_back(std::move(field));
-  return true;
-}
 std::string trim(std::string value) {
   auto not_space = [](unsigned char c) { return !std::isspace(c); };
   value.erase(value.begin(), std::find_if(value.begin(), value.end(), not_space));
@@ -105,12 +82,12 @@ std::set<std::string> quant_cnpjs(const std::filesystem::path& path) {
   std::ifstream input(path, std::ios::binary);
   if (!input) throw std::runtime_error("cannot read funds CSV: " + path.string());
   std::vector<std::string> row;
-  if (!read_record(input, row)) throw std::invalid_argument("Funds CSV is empty");
+  if (!read_csv_record(input, row)) throw std::invalid_argument("Funds CSV is empty");
   const auto columns = header_map(row);
   const auto flag = column(columns, "flag_fundo_quant_42000");
   const auto cnpj = column(columns, "cnpj_fundo_42000");
   std::set<std::string> result;
-  while (read_record(input, row)) {
+  while (read_csv_record(input, row)) {
     if (row.size() <= std::max(flag, cnpj)) throw std::invalid_argument("malformed funds CSV row");
     const auto enabled = lower(trim(row[flag]));
     if ((enabled == "true" || enabled == "1") && !missing(row[cnpj])) result.insert(trim(row[cnpj]));
@@ -126,7 +103,7 @@ std::vector<QuantAumPoint> run_quant_aum_csv(const std::filesystem::path& funds_
   std::ifstream input(combined_csv, std::ios::binary);
   if (!input) throw std::runtime_error("cannot read CVM combined CSV: " + combined_csv.string());
   std::vector<std::string> row;
-  if (!read_record(input, row)) throw std::invalid_argument("CVM combined CSV is empty");
+  if (!read_csv_record(input, row)) throw std::invalid_argument("CVM combined CSV is empty");
   const auto columns = header_map(row);
   const auto date_col = column(columns, "DT_COMPTC");
   const auto old_cnpj_col = column(columns, "CNPJ_FUNDO");
@@ -135,7 +112,7 @@ std::vector<QuantAumPoint> run_quant_aum_csv(const std::filesystem::path& funds_
 
   // Keep the final row for each (raw date, CNPJ), matching drop_duplicates(keep="last").
   std::map<std::pair<std::string, std::string>, double> latest;
-  while (read_record(input, row)) {
+  while (read_csv_record(input, row)) {
     if (row.size() <= std::max({date_col, old_cnpj_col, class_cnpj_col, aum_col}))
       throw std::invalid_argument("malformed CVM combined CSV row");
     std::string cnpj = missing(row[old_cnpj_col]) ? trim(row[class_cnpj_col]) : trim(row[old_cnpj_col]);
