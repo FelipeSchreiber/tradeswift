@@ -2,6 +2,8 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { extname, resolve } from 'node:path'
 import { indicatorChart } from './indicator-charts.mjs'
 
+import { selectionChart } from './forecast-selection.mjs'
+
 const pdf = process.argv[2] === '--pdf'
 const [output, ...files] = process.argv.slice(pdf ? 3 : 2)
 if (!output || (!pdf && extname(output).toLowerCase() !== '.html') || !files.length) {
@@ -11,7 +13,8 @@ if (!output || (!pdf && extname(output).toLowerCase() !== '.html') || !files.len
 const figures = files.map(file => {
   if (extname(file) === '.csv') return indicatorChart(file)
   if (pdf) throw new Error('PDF mode expects CSV inputs')
-  const figure = JSON.parse(readFileSync(file, 'utf8'))
+  const input = JSON.parse(readFileSync(file, 'utf8'))
+  const figure = selectionChart(input) ?? input
   if (!Array.isArray(figure?.data) || !figure.data.length ||
       !figure.layout || typeof figure.layout !== 'object' || Array.isArray(figure.layout)) {
     throw new Error('Expected Plotly data and layout in ' + file)

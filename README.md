@@ -180,6 +180,17 @@ The holdout model uses a reproducible 33% split with seed 7. The CSV contains
 shuffled ten-fold predictions, so these results include future training dates
 and cannot establish prospective trading performance.
 
+For a single asset append `regression`, `grid-sample` or `grid` after the asset.
+Use a separate output directory per mode to preserve each trained model.
+Regression uses the sign of the return as its target. It exports floating-point
+signals and reports five- and ten-fold R² plus holdout MSE scaled by 10,000.
+Grid search ranks 8,000 classifier configurations by five-fold negative MSE.
+The sample uses 16 configurations. Both grid modes export the chosen model
+after holdout early stopping and report ten-fold log scores for depths 1, 3,
+5, 7 and 9. They leave existing signal CSVs unchanged. Redirect stdout to
+`selection.json`, then run `node frontend/render-report.mjs selection.html selection.json`
+after installing the frontend dependencies to view the corresponding chart.
+
 ### Forecast anomalies and interactive charts
 
 After generating forecasts for all three assets, set `prices` to the directory

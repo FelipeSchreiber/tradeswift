@@ -127,6 +127,11 @@ public final class ForecastSide {
 
     static float[] predict(Data data, int[] train, int[] test, Path modelFile,
                            boolean classifier, int rounds) throws XGBoostError {
+        return predictAt(data, train, test, modelFile, classifier, new int[]{rounds}, Map.of())[0];
+    }
+
+    static float[][] predictAt(Data data, int[] train, int[] test, Path modelFile,
+                               boolean classifier, int[] limits, Map<String,Object> settings) throws XGBoostError {
         DMatrix training = matrix(data, train);
         DMatrix validation = null;
         Booster model = null;
@@ -139,11 +144,14 @@ public final class ForecastSide {
             params.put("objective", classifier ? "binary:logistic" : "reg:squarederror");
             params.put("tree_method", "hist");
             params.put("nthread", 1);
-            model = XGBoost.train(training, params, rounds, Map.of(), null, null);
+            params.putAll(settings);
+            model = XGBoost.train(training, params, limits[limits.length - 1], Map.of(), null, null);
             if (modelFile != null) model.saveModel(modelFile.toString());
-            float[][] probabilities = model.predict(validation);
-            float[] predictions = new float[test.length];
-            for (int i = 0; i < test.length; ++i) predictions[i] = probabilities[i][0];
+            float[][] predictions = new float[limits.length][test.length];
+            for (int k = 0; k < limits.length; ++k) {
+                float[][] probabilities = model.predict(validation, false, limits[k]);
+                for (int i = 0; i < test.length; ++i) predictions[k][i] = probabilities[i][0];
+            }
             return predictions;
         } finally {
             if (model != null) model.dispose();
@@ -198,12 +206,15 @@ public final class ForecastSide {
     }
 
     public static void main(String[] args) throws Exception {
-        if (args.length < 2 || args.length > 3)
-            throw new IllegalArgumentException("Usage: ForecastSide <input_dir> <output_dir> [di|ibov|usdbrl]");
-        Map<String,Scores> report = new LinkedHashMap<>();
-        for (String asset : args.length == 3 ? List.of(args[2]) : ASSETS) {
+        if (args.length < 2 || args.length > 4)
+            throw new IllegalArgumentException("Usage: ForecastSide <input_dir> <output_dir> [di|ibov|usdbrl] [regression|grid|grid-sample]");
+        Map<String,Object> report = new LinkedHashMap<>();
+        for (String asset : args.length >= 3 ? List.of(args[2]) : ASSETS) {
             if (!ASSETS.contains(asset)) throw new IllegalArgumentException("unknown asset");
-            report.put(asset, forecast(load(Path.of(args[0]), asset, true), Path.of(args[1]), asset, 7));
+            Data data = load(Path.of(args[0]), asset, true);
+            Path output = Path.of(args[1]);
+            report.put(asset, args.length == 4 ? ForecastSelection.select(data, output, asset, args[3])
+                                               : forecast(data, output, asset, 7));
         }
         System.out.println(new ObjectMapper().writeValueAsString(report));
     }
