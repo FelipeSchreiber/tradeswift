@@ -28,7 +28,7 @@ public final class QuantHedgeFundIndexFiles {
 
     public static Result run(Path registryCsv, Path combinedCsv, Path fundReturnsCsv, Path indexCsv)
             throws IOException {
-        Map<String, String> eligible = readEligibleFunds(registryCsv);
+        Map<String, String> eligible = readEligibleFunds(registryCsv, true);
         List<InputRow> sourceRows = new ArrayList<>();
         Map<String, Double> priorQuota = new HashMap<>();
         try (CSVParser parser = CSVParser.parse(combinedCsv, StandardCharsets.UTF_8, INPUT)) {
@@ -75,7 +75,7 @@ public final class QuantHedgeFundIndexFiles {
         return new Result(sortedReturns.size(), index.size());
     }
 
-    private static Map<String, String> readEligibleFunds(Path path) throws IOException {
+    static Map<String, String> readEligibleFunds(Path path, boolean diOnly) throws IOException {
         Map<String, String> eligible = new HashMap<>();
         try (CSVParser parser = CSVParser.parse(path, StandardCharsets.UTF_8, INPUT)) {
             var h = parser.getHeaderNames();
@@ -83,11 +83,11 @@ public final class QuantHedgeFundIndexFiles {
             int benchmark = h.indexOf("fk_benchmark_43100_42000"), master = h.indexOf("fk_master_referencia_42000_42000");
             int flagship = h.indexOf("flagship_42000"), group = h.indexOf("fk_economic_group_43002_42000");
             int liquidation = h.indexOf("liquidacao_fundo_42000");
-            if (cnpj < 0 || quant < 0 || benchmark < 0 || master < 0 || flagship < 0 || group < 0 || liquidation < 0)
+            if (cnpj < 0 || quant < 0 || (diOnly && benchmark < 0) || master < 0 || flagship < 0 || group < 0 || liquidation < 0)
                 throw new IllegalArgumentException("Funds CSV is missing hedge-fund registry columns");
             for (var row : parser) {
                 String id = blankAsNull(row.get(cnpj));
-                if (id == null || !isTrue(row.get(quant)) || !isTwo(row.get(benchmark)) || blankAsNull(row.get(master)) != null)
+                if (id == null || !isTrue(row.get(quant)) || (diOnly && !isTwo(row.get(benchmark))) || blankAsNull(row.get(master)) != null)
                     continue;
                 boolean nonFlagship = isFalse(row.get(flagship)) && blankAsNull(row.get(group)) != null;
                 if (nonFlagship) continue;

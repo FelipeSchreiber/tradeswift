@@ -303,3 +303,19 @@ and positive closing prices in `C`. Empty closes are allowed. The report
 includes the three pairwise EWMA signals, the three matrix correlations,
 the determinant and the square root of the Mahalanobis distance with its
 21-observation average. Blank distances indicate a singular matrix.
+
+### Quantitative fund AUM across benchmarks
+
+```sh
+mvn package
+java -cp 'target/classes:target/quarkus-app/lib/main/*:target/quarkus-app/lib/boot/*' com.tradeswift.funds.QuantAumReport tests/fixtures/aum-report/combined.csv target/aum tests/fixtures/aum-report/registry.csv
+node frontend/render-report.mjs target/aum.html target/aum/quant_hedge_funds_aum*.csv
+```
+
+The optional registry selects quantitative master funds across benchmarks,
+excludes non-flagships in economic groups and includes liquidation day.
+Omit it for already selected data such as `all_quant_funds_aum.csv`.
+Use a dedicated output directory. The report replaces its output files.
+Coverage is the count of populated AUM observations divided by elapsed
+calendar days, following the Python calculation. Unique days include rows
+with missing AUM. A single-day sample with observations has infinite coverage.
