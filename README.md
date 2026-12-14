@@ -359,3 +359,31 @@ The input is headerless CSV with four or eight numeric features and a final
 class label. Try `binary.csv` for the ten-fold exercise. The command saves
 the full fit to `classifier.json` and reports holdout accuracy separately.
 The second decision tree uses the full fit as in the plotting example.
+
+### Migration checks
+
+See the [Python source map](PYTHON_MAP.md) and [validation notes](PORTING_STATUS.md).
+Install the frontend development dependencies, then run the complete
+Compose test with an installed Chrome or Chromium browser.
+
+```sh
+npm --prefix frontend ci
+CHROME_BIN=/path/to/chromium bash tests/stack/run.sh
+```
+
+With Playwright's installed headless Chromium use `TEST_BROWSER=1` instead.
+The script tests through the production proxy and removes the isolated
+Compose project at exit. CI runs these browser checks after the API contracts.
+
+### Trusted legacy Strategy files
+
+The APIs load portable JSON. For existing pickles, run the offline converter
+with NumPy and pandas in a Python environment that has access to the original
+TradeSwift `lib.strategy_and_portfolio_obj` module. Pickles can execute code.
+Only convert inputs from a trusted source. Keep the original file separate.
+
+```sh
+export PYTHONPATH=/path/to/python-tradeswift
+python3 tools/legacy/test_strategy_pickle_to_json.py
+python3 tools/legacy/strategy_pickle_to_json.py trusted.pkl converted.json
+```

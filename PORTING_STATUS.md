@@ -6,7 +6,25 @@ This file is the shared migration ledger. Update it in the same commit as each p
 
 Copilot and ChatGPT are both assisting with this migration. Before changing a module, inspect the Python source and the counterpart in the other language. Avoid duplicate work; use small commits and add parity tests. A maintainer retains merge authority.
 
-## Current inventory and migration backlog
+## Current verification
+
+The [source map](PYTHON_MAP.md) covers all 390 public top-level declarations
+and 40 public methods on published Python main at `f53e8cf`. The 48 distinct
+routes extracted from both FastAPI applications match the list in
+`tests/stack/routes.json`. The separate legacy converter contributes three
+additional Python entry points in the local reference checkout.
+
+Java `dea1039` and C++ `b3caab6` passed local Docker builds, 49 route checks
+each, and nine Chromium journeys per image. Java passed 195 tests, C++
+passed `make -j2 test`, and each branch passed 16 frontend tests. The
+stack uses local exchange responses and isolated data fixtures. Published
+service contracts, production-scale input, and numerical behavior beyond
+the checked samples still need evaluation in their target environments.
+
+The sections below record the migration in chronological order. Later test
+results supersede earlier backlog notes for the same feature.
+
+## Initial inventory and migration backlog
 
 | Python source / domain | Java status | C++ status | Acceptance work |
 |---|---|---|---|
@@ -53,12 +71,11 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 
 ## Current limitations
 
-This ledger is an initial source-tree inventory, not a claim that every file has been fully compared. Latest Java 21 `mvn -q test` passed all 193 tests with zero failures. Latest C++ `make test` passed with the full API contract scripts and the new pandas-backed indicator and CKAN CSV fixtures.
+The initial inventory is retained for historical context. Refer to the verification summary and individual entries below for the latest evidence.
 
 Java and C++ Black-Scholes pricing now accept arbitrary-rank array inputs for
 the four array-capable `gk_price` arguments, including NumPy-style trailing-axis
-broadcasting and empty outputs. Full NumPy exception semantics and cross-language
-implied-vol fixtures remain acceptance work.
+broadcasting and empty outputs. The shared grid now includes implied volatilities. Full NumPy exception semantics remain unverified.
 
 Java and C++ implement the backtest's close-to-close return core with a
 one-row signal lag, left-joined signal dates, forward-filled missing closes,
@@ -325,7 +342,7 @@ wrapper. The shared fixture uses scikit-learn 1.7.2 and XGBoost 3.0.4. All 71
 ten-fold signals, all 15 fold scores, holdout indices and 24 predictions match
 exactly. Python reloaded both implementations' models for all three asset names
 using the same synthetic inputs. This validates file interoperability only.
-Optional grid search, regression diagnostics and learning scripts remain open.
+Grid search, regression diagnostics and learning scripts are covered in the later XGBoost entries.
 
 ## Forecast anomaly reports
 
