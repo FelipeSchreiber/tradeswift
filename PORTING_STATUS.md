@@ -496,3 +496,14 @@ from the Python reference, both ports matched 33,274 observations aggregated
 into 587 days and 62 fund summaries. Maximum absolute differences were under
 R$0.00001 for totals and R$0.000003 for per-fund statistics. This historical
 file was already selected. Registry filtering uses a separate synthetic fixture.
+
+## Fund risk functions
+
+`FundRisk` and `fund_risk.cpp` implement both copies of `_utils.py` for
+`ewma_covariance`, `ewma_risk_measure` and `compute_daily_ewma_cov_matrices`.
+The shared pandas fixture checks all six modes and every element of the
+daily matrices at 1e-14 absolute tolerance. Daily matrices start with the
+first outer product and use deviations from the expanding mean thereafter.
+The raw variance and covariance modes use uncentered returns. The ports
+retain the original spelling of annualization options. The Python branch
+for a supplied starting vector raises BrokenPipeError and has no calculation.
