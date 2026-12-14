@@ -25,6 +25,14 @@
   </dependencyManagement>
   <dependencies>
     <dependency>
+      <groupId>ml.dmlc</groupId>
+      <artifactId>xgboost4j_2.13</artifactId>
+      <version>3.0.4</version>
+      <exclusions>
+        <exclusion><groupId>org.scala-lang</groupId><artifactId>scala-compiler</artifactId></exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
       <groupId>org.duckdb</groupId>
       <artifactId>duckdb_jdbc</artifactId>
       <version>1.5.6.0</version>

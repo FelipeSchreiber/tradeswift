@@ -159,3 +159,23 @@ The catalog supports ordered scalar columns with strings, booleans, signed
 64-bit integers, floating-point numbers and nulls. Use `format=parquet` in the
 resource descriptor. Table previews read a single local file and apply the
 requested row limit. See `third_party/duckdb-LICENSE`.
+
+## Direction forecasts
+
+The CPU classifier uses XGBoost 3.0.4 and OpenMP. On Linux, install `libgomp1`.
+Maven includes XGBoost4J and its native CPU library.
+Run the shared Python fixture from the repository root with the following command.
+
+```sh
+mvn package
+OMP_NUM_THREADS=1 java -cp "target/classes:target/quarkus-app/lib/main/*:target/quarkus-app/lib/boot/*" com.tradeswift.forecast.ForecastSide tests/fixtures/forecast-side target/forecasts di
+```
+
+Replace the input directory with a root containing `gathered_data/<asset>_x_data.csv`
+and `price_data/returns_data_<asset>.csv`. Use chronological rows in matching
+date order and one `return` column in the target file. Omit the final asset to
+process `di`, `ibov` and `usdbrl`. The CLI writes `market_forecast_<asset>.csv`
+and `model_<asset>.ubj`, then prints validation scores and holdout predictions.
+The holdout model uses a reproducible 33% split with seed 7. The CSV contains
+shuffled ten-fold predictions, so these results include future training dates
+and cannot establish prospective trading performance.

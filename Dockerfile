@@ -9,6 +9,7 @@ WORKDIR /app
 COPY --from=build /src/target/quarkus-app/ ./
 COPY third_party/numpy-random-LICENSE /usr/share/licenses/tradeswift/numpy-random-LICENSE
 COPY third_party/duckdb-LICENSE /usr/share/licenses/tradeswift/duckdb-LICENSE
+COPY third_party/xgboost-LICENSE /usr/share/licenses/tradeswift/xgboost-LICENSE
 COPY data/processors/funds/ /app/data/processors/funds/
 COPY data/processors/ibov/ticker_overrides.csv /app/data/processors/ibov/ticker_overrides.csv
 RUN mkdir -p data_lake/ckan && chown -R 1001:0 data_lake

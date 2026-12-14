@@ -29,6 +29,21 @@ public final class LegacyNumpyRandom {
         return y;
     }
 
+    /** NumPy RandomState.permutation over [0, size), using masked rejection. */
+    public int[] permutation(int size) {
+        if (size < 0) throw new IllegalArgumentException("negative permutation size");
+        int[] order = java.util.stream.IntStream.range(0, size).toArray();
+        for (int i = size - 1; i > 0; --i) {
+            int mask = (Integer.highestOneBit(i) << 1) - 1;
+            int j;
+            do { j = nextUInt32() & mask; } while (j > i);
+            int tmp = order[i];
+            order[i] = order[j];
+            order[j] = tmp;
+        }
+        return order;
+    }
+
     public double uniform() {
         int a = nextUInt32() >>> 5;
         int b = nextUInt32() >>> 6;
