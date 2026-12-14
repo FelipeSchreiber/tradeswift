@@ -179,3 +179,25 @@ and `model_<asset>.ubj`, then prints validation scores and holdout predictions.
 The holdout model uses a reproducible 33% split with seed 7. The CSV contains
 shuffled ten-fold predictions, so these results include future training dates
 and cannot establish prospective trading performance.
+
+### Forecast anomalies and interactive charts
+
+After generating forecasts for all three assets, set `prices` to the directory
+containing `returns_data_di.csv`, `returns_data_ibov.csv` and
+`returns_data_usdbrl.csv`. The command writes anomaly CSVs and Plotly figures
+alongside the returns. It uses the `predicted` column if present and accepts
+`signal` from the direction classifier. Use matching ISO dates. These curves
+compare forecasts with same-day positive returns. The classifier's training
+target uses the next row.
+
+```sh
+prices="$PWD/price_data"
+java -cp "target/classes:target/quarkus-app/lib/main/*:target/quarkus-app/lib/boot/*" \
+  com.tradeswift.forecast.ForecastAnomaliesCli target/forecasts "$prices"
+npm --prefix frontend ci
+npm --prefix frontend run report -- "$PWD/roc.html" "$prices"/roc_*.plotly.json
+```
+
+Open `roc.html` locally. It embeds the input data and Plotly for offline use.
+Choose a new output filename for each run. The renderer also accepts other
+local Plotly JSON files containing `data` and `layout`.

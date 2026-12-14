@@ -26,5 +26,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Test offline Plotly reports
+        run: |
+          npm --prefix frontend ci
+          node --test frontend/render-report.test.mjs
       - name: Test packaged UI and API through the Compose network
         run: bash tests/stack/run.sh
