@@ -24,7 +24,6 @@ public final class PortfolioOptimizer {
                                   String algorithm, long seed, int iterations) {
         validate(returns, metric, direction, algorithm, iterations);
         int assets = returns[0].length;
-        Random random = new Random(seed);
         NumpyRandom numpyRandom = new NumpyRandom(seed);
         Tracker tracker = new Tracker(returns, metric, direction);
         if (algorithm.equals("equal_weight")) {
@@ -44,33 +43,7 @@ public final class PortfolioOptimizer {
             int maxIterations = 200;
             for (int restart = 0; restart < 6; restart++) localSearch(tracker::evaluate, dirichletOne(numpyRandom, assets), maxIterations);
         } else {
-            int populationSize = Math.max(5, 15 * assets);
-            int generations = 80;
-            double[][] population = new double[populationSize][assets];
-            double[] fitness = new double[populationSize];
-            for (int p = 0; p < populationSize; p++) {
-                for (int j = 0; j < assets; j++) population[p][j] = -4 + 8 * random.nextDouble();
-                fitness[p] = tracker.evaluate(softmax(population[p]));
-            }
-            for (int generation = 0; generation < generations; generation++) {
-                double[][] nextPopulation = new double[populationSize][];
-                for (int p = 0; p < populationSize; p++) nextPopulation[p] = population[p].clone();
-                double[] nextFitness = fitness.clone();
-                for (int p = 0; p < populationSize; p++) {
-                    int a, b, c;
-                    do { a = random.nextInt(populationSize); } while (a == p);
-                    do { b = random.nextInt(populationSize); } while (b == p || b == a);
-                    do { c = random.nextInt(populationSize); } while (c == p || c == a || c == b);
-                    int forced = random.nextInt(assets); double[] trial = population[p].clone();
-                    for (int j = 0; j < assets; j++) if (j == forced || random.nextDouble() < .7)
-                        trial[j] = Math.max(-4, Math.min(4, population[a][j] + .8 * (population[b][j] - population[c][j])));
-                    double value = tracker.evaluate(softmax(trial));
-                    if (value < fitness[p]) { nextPopulation[p] = trial; nextFitness[p] = value; }
-                }
-                population = nextPopulation; fitness = nextFitness;
-            }
-            int bestIndex = 0; for (int i = 1; i < populationSize; i++) if (fitness[i] < fitness[bestIndex]) bestIndex = i;
-            localSearch(tracker::evaluate, softmax(population[bestIndex]), Math.min(20, iterations));
+            DifferentialEvolution.solve(assets, numpyRandom, x -> tracker.evaluate(softmax(x)));
         }
         return tracker.result(assets);
     }

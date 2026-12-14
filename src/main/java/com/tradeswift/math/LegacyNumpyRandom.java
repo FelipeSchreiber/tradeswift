@@ -13,7 +13,7 @@ public final class LegacyNumpyRandom {
             state[i] = 1812433253 * (state[i - 1] ^ (state[i - 1] >>> 30)) + i;
     }
 
-    private int nextUInt32() {
+    int nextUInt32() {
         if (index >= 624) {
             for (int i = 0; i < 624; i++) {
                 int y = (state[i] & 0x80000000) | (state[(i + 1) % 624] & 0x7fffffff);
@@ -33,15 +33,25 @@ public final class LegacyNumpyRandom {
     public int[] permutation(int size) {
         if (size < 0) throw new IllegalArgumentException("negative permutation size");
         int[] order = java.util.stream.IntStream.range(0, size).toArray();
-        for (int i = size - 1; i > 0; --i) {
-            int mask = (Integer.highestOneBit(i) << 1) - 1;
-            int j;
-            do { j = nextUInt32() & mask; } while (j > i);
+        shuffle(order);
+        return order;
+    }
+
+    int indexBelow(int bound) {
+        if (bound == 1) return 0;
+        int mask = (Integer.highestOneBit(bound - 1) << 1) - 1;
+        int j;
+        do { j = nextUInt32() & mask; } while (j >= bound);
+        return j;
+    }
+
+    void shuffle(int[] order) {
+        for (int i = order.length - 1; i > 0; --i) {
+            int j = indexBelow(i + 1);
             int tmp = order[i];
             order[i] = order[j];
             order[j] = tmp;
         }
-        return order;
     }
 
     public double uniform() {

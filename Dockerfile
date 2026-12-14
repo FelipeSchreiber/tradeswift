@@ -7,6 +7,7 @@ RUN --mount=type=cache,target=/root/.m2 mvn -B -ntp -DskipTests package
 FROM eclipse-temurin:21-jre
 WORKDIR /app
 COPY --from=build /src/target/quarkus-app/ ./
+COPY third_party/scipy-LICENSE /usr/share/licenses/tradeswift/scipy-LICENSE
 COPY third_party/numpy-random-LICENSE /usr/share/licenses/tradeswift/numpy-random-LICENSE
 COPY third_party/duckdb-LICENSE /usr/share/licenses/tradeswift/duckdb-LICENSE
 COPY third_party/xgboost-LICENSE /usr/share/licenses/tradeswift/xgboost-LICENSE

@@ -73,4 +73,26 @@ class PortfolioOptimizerTest {
         assertThrows(IllegalArgumentException.class, () -> PortfolioOptimizer.calculateRiskBudgetWeights(
                 new double[][]{{1}}, new double[]{}));
     }
+    @Test void differentialEvolutionMatchesScipy() throws Exception {
+        var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+        var file = new java.io.File("tests/fixtures/differential-evolution.json");
+        for (var test : mapper.readTree(file)) {
+            int n = test.get("assets").asInt();
+            var rng = new LegacyNumpyRandom(43);
+            double[][] data = new double[60][n];
+            for (double[] row : data)
+                for (int j = 0; j < n; j++) row[j] = .0005 + .01 * rng.normal();
+            var result = PortfolioOptimizer.optimize(data, test.get("metric").asText(),
+                    test.get("direction").asText(), "differential_evolution", test.get("seed").asLong(), 4000);
+            assertEquals(test.get("n_eval").asInt(), result.evaluations(), "assets " + n);
+            assertArrayEquals(mapper.treeToValue(test.get("weights"), double[].class), result.weights(), 1e-6);
+            var history = test.get("history");
+            assertEquals(history.size(), result.history().size());
+            for (int i = 0; i < history.size(); i++) {
+                assertEquals(history.get(i).get("n").asInt(), result.history().get(i).get("n"));
+                assertEquals(history.get(i).get("value").asDouble(),
+                        (double) result.history().get(i).get("value"), 1e-9);
+            }
+        }
+    }
 }

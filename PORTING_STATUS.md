@@ -17,7 +17,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 | `src/local_vol.py`, `quant/models/options/local_vol.py` | Dupire surface, decomposition, and seeded MC price present through both import surfaces | Dupire surface, decomposition, and seeded MC price present through both import surfaces | Python numeric fixtures, edge cases and MC parity |
 | `src/strategy_object.py` | Reusable model, builder, aliased JSON/table serialization and schema; simulated producer and evaluator use the model | Reusable model, builder, aliased JSON/table serialization and schema; simulated producer and evaluator use the model | Remaining direct-parser coercion/error details and cross-language edge fixtures |
 | `src/strategy_eval.py` | HTTP evaluation plus reusable metric, date-range, period-grouping and drawdown-episode helpers | HTTP evaluation plus reusable metric, date-range, period-grouping and drawdown-episode helpers | Numeric edge parity, broader pandas period/date parsing, and complete seeded simulation parity |
-| `src/portfolio_opt.py` | Asset simulation, six optimizer IDs, experimental optimizer core, risk-budget weights | Asset simulation, six optimizer IDs, experimental optimizer core, risk-budget weights | SciPy SLSQP and DE initialization/RNG/convergence parity, exact comparison fixtures, full error/history parity, API limits |
+| `src/portfolio_opt.py` | Asset simulation, six optimizer IDs, experimental optimizer core, risk-budget weights | Asset simulation, six optimizer IDs, experimental optimizer core, risk-budget weights | SciPy SLSQP convergence, broader DE polishing and error/history parity, API limits |
 | `backtest_engine/backtest_engine.py` | Backtest core, CSV ingestion/duplicate-index joins, and Plotly-compatible figure JSON with signal-position shading | Backtest core, CSV ingestion/duplicate-index joins, and Plotly-compatible figure JSON with signal-position shading | Full malformed-input/date parity and renderer/version default-template parity |
 | `src/cvm_funds.py`, `api/routers/hedge_funds.py`, `backend/hedge_funds.py` | CVM routes, AUM, fund table and four performance routes; legacy backend router resolves to the same consolidated handlers | Same CVM and hedge-fund routes; legacy backend router resolves to the same consolidated handlers | CSV/date edge cases, pandas ordering and rounding parity; legacy router's stale `backend/hedge_fund_industry` data path is not present in source checkout |
 | `data/collectors/cvm/*` | CDA, class history, consolidated registry, annual FCA, open-fund archive/aggregation, and daily-informe workflows | CDA, class history, consolidated registry, annual FCA, open-fund archive/aggregation, and daily-informe workflows | Remaining CVM collectors, retry/cache, schemas, validation, integration; open-fund gather retains the Python 2020–2025 filename window |
@@ -382,3 +382,21 @@ Greek curves for a European call and an American put with polynomial fitting,
 a six-month expiry, strike 5.4 and 1,000 paths. Absolute tolerances are 1e-12
 for the surface, 1e-10 for pricing and 1e-11 for Greeks. Both Docker builds
 passed the 49-route test through Nginx. Exchange responses are fixtures.
+
+## Differential evolution
+
+The solver uses a PCG64 integer seed and RandomState for scrambled 30-bit
+Sobol sampling, population shuffles, mutation dithering, forced binomial
+crossover and out-of-bounds replacement. It doubles population size up to
+the first power of two covering 15 members per asset. The stored direction
+numbers support 500 dimensions, including all 100 assets permitted in the
+simulated optimization API. The final stage optimizes bounded logits with
+limited-memory BFGS and a projected backtracking search. Its line search
+can differ from SciPy's L-BFGS-B.
+
+The shared fixture comes from Python b46dbdf with SciPy 1.15.3. Each case
+starts with RandomState(43).normal(.0005, .01, (60, assets)), a fresh
+Objective and default_rng(seed) passed to _opt_differential_evolution.
+Both targets match six complete evaluation counts, all improvement indices,
+history values within 1e-9 and weights within 1e-6. These tests cover annual
+volatility, hit ratio, Sharpe ratio and total return across two to six assets.
