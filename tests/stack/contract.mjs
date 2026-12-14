@@ -62,16 +62,12 @@ for (const method of Object.keys(expected.labels)) {
   assert.equal(fit.curve.length, 160)
   const sampled = {rmse:fit.rmse, curve:[0,1,40,79,120,159].map(i => fit.curve[i])}
   if ('params' in expected.fits[method]) sampled.params = fit.params
-  const tolerance = ['svi','sabr'].includes(method) ? 1e-5 : 1e-12
+  const tolerance = method === 'svi' ? 1e-5 : method === 'sabr' ? 1e-7 : 1e-12
   compare(sampled, expected.fits[method], method, tolerance)
   const grid = result.surface.z.map(row => [0,13,25,38,49].map(i => row[i]))
   assert.equal(result.tenors.at(-1), '20Y')
   assert.equal(grid.length, 18)
-  // Long-dated SVI minima differ from SciPy's bounded solver. Track them separately.
-  for (const [i, row] of grid.entries()) {
-    const limit = method === 'svi' && i >= 8 ? 0.0015 : tolerance
-    compare(row, expected.grids[method][i], method + '.surface.' + result.tenors[i], limit)
-  }
+  compare(grid, expected.grids[method], method + '.surface', tolerance)
 }
 assert.equal((await json('interpolation', {market})).tenors.length, 8)
 assert.equal((await json('localvol/surface', market)).Ts.at(-1), 1)

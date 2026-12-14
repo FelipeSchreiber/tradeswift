@@ -52,6 +52,31 @@ class VolatilityModelsTest {
     }
 
     @Test
+    void longDatedSmileReachesBothUpperBounds() {
+        // src/svi.py with the seed 42 10Y smile.
+        var fit = VolatilityModels.fitSviSlice(
+                new double[]{-.22,-.165,-.11,-.05499999999999999,0,.05500000000000002,.11000000000000001,.165,.22},
+                new double[]{.2018363347681935,.20509497782331776,.20835690057734466,.21377981074762437,
+                        .2200505118049043,.22240633596283685,.2276154183511276,.23442665983955396,.2477613001948652},10);
+        assertEquals(5, fit.params().b(), 1e-5);
+        assertEquals(.999, fit.params().rho(), 1e-7);
+        assertEquals(.5043098316038671, fit.params().m(), 1e-5);
+        assertEquals(.0014720606700046786, fit.rmse(), 1e-8);
+        assertEquals(.25278974096364304, VolatilityModels.sviImpliedVol(.25, 10, fit.params()), 1e-7);
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                () -> VolatilityModels.fitSviSlice(new double[]{0}, new double[]{2}, 1));
+    }
+
+    @Test
+    void sabrStartsFromMedianWhenStrikesAreAboveForward() {
+        var fit = VolatilityModels.fitSabrSlice(5, new double[]{5.1,5.3,5.5,5.7,5.9},
+                new double[]{.22,.19,.17,.16,.16}, .5, .7);
+        assertEquals(.39215260432165416, fit.params().alpha(), 1e-6);
+        assertEquals(1.9298055664411418, fit.params().nu(), 1e-5);
+        assertEquals(-.8046459535349328, fit.params().rho(), 1e-6);
+    }
+
+    @Test
     void fitsSviSurfaceByTenorAfterSortingMoneyness() {
         var points=java.util.List.of(
                 new VolatilityModels.SurfacePoint("1Y",.5,.2,.29),
