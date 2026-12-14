@@ -1,11 +1,9 @@
 *
-!target/
-target/*
-!target/quarkus-app/
-!target/quarkus-app/**
+!pom.xml
+!src/
+src/*
+!src/main/
 !third_party/
-third_party/*
-!third_party/numpy-random-LICENSE
 !data/
 data/*
 !data/processors/
@@ -15,3 +13,7 @@ data/processors/funds/*
 !data/processors/funds/cdi_quant_feeder_funds.csv
 !data/processors/funds/cdi_data.csv
 !data/processors/funds/top_funds_quant.csv
+!data/processors/funds/index_master_aum_weighted_pct.csv
+!data/processors/ibov/
+data/processors/ibov/*
+!data/processors/ibov/ticker_overrides.csv

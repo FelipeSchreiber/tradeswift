@@ -1,47 +1,11 @@
 @echo off
-REM Start all dev servers: Frontend (Vite) + Backend (FastAPI)
-REM Execute this from the root directory
-
-setlocal enabledelayedexpansion
+setlocal
 cd /d "%~dp0"
-
-echo ===== TradeSwift Development Stack =====
-echo.
-
-REM Setup Backend (Python venv + requirements)
-if not exist venv (
-  echo [1/4] Creating Python virtual environment...
-  python -m venv venv
-)
-
-echo [2/4] Activating venv and installing backend dependencies...
-call venv\Scripts\activate.bat
-pip install -q -r requirements.txt
-
-REM Setup Frontend (npm install)
-echo [3/4] Installing frontend dependencies...
-cd frontend
-if not exist node_modules (
-  call npm install
-)
-cd ..
-
-echo [4/4] Starting servers...
-echo.
-echo   Frontend: http://localhost:5173 (Vite)
-echo   Backend:  http://localhost:8001 (FastAPI)
-echo.
-echo Press Ctrl+C in any window to stop the respective server.
-echo.
-
-REM Start Backend in new terminal
-start "TradeSwift Backend" cmd /k "venv\Scripts\activate.bat && uvicorn backend.main:app --reload --port 8001"
-
-REM Small delay to avoid race condition
-timeout /t 1 /nobreak
-
-REM Start Frontend in new terminal
-start "TradeSwift Frontend" cmd /k "cd frontend && npm run dev"
-
-echo All servers started. Close this window when done.
-pause
+if not defined WEB_PORT set "WEB_PORT=5173"
+if not defined API_PORT set "API_PORT=8001"
+docker compose up -d --build --wait
+if errorlevel 1 exit /b 1
+echo TradeSwift Java 21 API: http://127.0.0.1:%API_PORT%
+echo Frontend: http://127.0.0.1:%WEB_PORT%
+echo Run docker compose down to stop both services.
+start "" "http://127.0.0.1:%WEB_PORT%/"

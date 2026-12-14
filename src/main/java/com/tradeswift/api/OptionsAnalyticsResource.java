@@ -16,7 +16,6 @@ import java.math.BigInteger;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.TreeMap;
 
 /** HTTP contracts for options interpolation and local-volatility analysis. */
 @Path("/api")
@@ -35,6 +34,7 @@ public class OptionsAnalyticsResource {
     public static class InterpolationInput {
         public MarketInput market = new MarketInput();
         public String tenor = "3M";
+        public String method;
         public double beta = .5;
     }
     public static class DecomposeInput {
@@ -44,7 +44,7 @@ public class OptionsAnalyticsResource {
     }
     public static class LocalVolSurfaceInput extends MarketInput {
         public MarketInput market;
-        public String method = "svi";
+        public String method;
         MarketInput selectedMarket(){return market==null?this:market;}
     }
     public static class GreeksInput {
@@ -76,7 +76,9 @@ public class OptionsAnalyticsResource {
         if (!Double.isFinite(input.beta) || input.beta < 0 || input.beta > 1)
             throw new IllegalArgumentException("beta must be between zero and one");
         var parameters = input.market.parameters();
-        var points = MarketSurface.generateOptionsSurface(parameters);
+        // Only the 18-tenor UI contract includes a method in InterpIn.
+        var points = input.method == null ? MarketSurface.generateOptionsSurface(parameters)
+                                          : MarketSurface.generate(parameters);
         var groups = group(points);
         List<String> tenors = new ArrayList<>(groups.keySet());
         String tenor = tenors.contains(input.tenor) ? input.tenor : tenors.get(tenors.size() / 2);
@@ -94,36 +96,79 @@ public class OptionsAnalyticsResource {
             sviCurve.add(Map.of("k", x, "iv", VolatilityModels.sviImpliedVol(x, time, svi.params())));
             sabrCurve.add(Map.of("k", x, "iv", VolatilityModels.sabrVol(forward, forward*Math.exp(x), time, sabr.params())));
         }
-        var fitted = fitSurface(groups);
+        String method = normalizeMethod(input.method);
+        // The full surface uses the default SABR beta, independent of the selected smile.
+        var fitted = buildLocalVol(parameters, groups, method);
         double[] kGrid = linspace(-.25, .25, 50);
         List<List<Double>> z = new ArrayList<>(); List<Double> times = new ArrayList<>();
         for (String name : tenors) {
             double t = groups.get(name).getFirst().time(); times.add(t);
             List<Double> row = new ArrayList<>();
-            for (double x : kGrid) row.add(VolatilityModels.sviImpliedVol(x, t, fitted.get(name)));
+            for (double x : kGrid) row.add(Math.sqrt(Math.max(fitted.totalVariance(x, t), 1e-10) / t));
             z.add(row);
         }
         var sviParams = svi.params(); var sabrParams = sabr.params();
-        return Map.of("tenor", tenor, "T", time, "F", forward, "market", market,
-                "svi", Map.of("params", Map.of("a", sviParams.a(), "b", sviParams.b(), "rho", sviParams.rho(), "m", sviParams.m(), "sigma", sviParams.sigma()), "rmse", svi.rmse(), "curve", sviCurve),
-                "sabr", Map.of("params", Map.of("alpha", sabrParams.alpha(), "beta", sabrParams.beta(), "rho", sabrParams.rho(), "nu", sabrParams.nu()), "rmse", sabr.rmse(), "curve", sabrCurve),
-                "surface", Map.of("ks", toList(kGrid), "Ts", times, "z", z), "tenors", tenors);
+        Map<String,Object> methods = new LinkedHashMap<>();
+        for (String id : List.of("linear", "spline", "poly")) {
+            var fit = SmileInterpolation.fit(k, iv, id);
+            List<Map<String,Object>> curve = new ArrayList<>();
+            for (double x : fine) curve.add(Map.of("k", x, "iv", fit.volatility().applyAsDouble(x)));
+            double error = 0;
+            for (int i = 0; i < k.length; i++) {
+                double diff = fit.volatility().applyAsDouble(k[i]) - iv[i];
+                error += diff * diff;
+            }
+            Map<String,Object> data = new LinkedHashMap<>();
+            data.put("params", fit.parameters());
+            data.put("rmse", Math.sqrt(error / k.length));
+            data.put("curve", curve);
+            methods.put(id, data);
+        }
+        methods.put("svi", Map.of("params", Map.of("a", sviParams.a(), "b", sviParams.b(),
+                "rho", sviParams.rho(), "m", sviParams.m(), "sigma", sviParams.sigma()),
+                "rmse", svi.rmse(), "curve", sviCurve));
+        methods.put("sabr", Map.of("params", Map.of("alpha", sabrParams.alpha(), "beta", sabrParams.beta(),
+                "rho", sabrParams.rho(), "nu", sabrParams.nu()), "rmse", sabr.rmse(), "curve", sabrCurve));
+        var labels = Map.of("linear", "Linear por partes", "spline", "Spline cubico",
+                "poly", "Polinomial (grau 2)", "svi", "SVI (Gatheral)", "sabr", "SABR (Hagan)");
+        Map<String,Object> result = new LinkedHashMap<>();
+        result.put("tenor", tenor);
+        result.put("T", time);
+        result.put("F", forward);
+        result.put("market", market);
+        result.put("method", method);
+        result.put("labels", labels);
+        result.put("methods", methods);
+        result.put("svi", methods.get("svi"));
+        result.put("sabr", methods.get("sabr"));
+        result.put("surface", Map.of("ks", toList(kGrid), "Ts", times, "z", z));
+        result.put("tenors", tenors);
+        return result;
     }
 
     @POST @Path("/localvol/surface")
     public Map<String,Object> localVolSurface(LocalVolSurfaceInput input) {
         if(input==null)throw new IllegalArgumentException("market is required");
-        String method=normalizeMethod(input.method);var lv = buildLocalVol(input.selectedMarket(),method);
+        String method = normalizeMethod(input.method);
+        boolean extended = input.market != null || input.method != null;
+        var p = input.selectedMarket().parameters();
+        var points = extended ? MarketSurface.generate(p) : MarketSurface.generateOptionsSurface(p);
+        var lv = buildLocalVol(p, group(points), method);
         double[] ks = linspace(-.22, .22, 45);
-        double[] ts = linspace(MarketSurface.tenors().getFirst().time(),
-                MarketSurface.tenors().get(7).time(), 35);
+        double[] ts = linspace(points.getFirst().time(), points.getLast().time(), 35);
         List<List<Double>> local = new ArrayList<>(), implied = new ArrayList<>();
         for (double t : ts) {
             List<Double> localRow = new ArrayList<>(), impliedRow = new ArrayList<>();
             for (double k : ks) { localRow.add(lv.localVol(k,t)); impliedRow.add(lv.impliedVol(k,t)); }
             local.add(localRow); implied.add(impliedRow);
         }
-        return Map.of("ks", toList(ks), "Ts", toList(ts), "local", local, "implied", implied);
+        Map<String,Object> result = new LinkedHashMap<>();
+        result.put("ks", toList(ks));
+        result.put("Ts", toList(ts));
+        result.put("local", local);
+        result.put("implied", implied);
+        if (extended) result.put("method", method);
+        return result;
     }
 
     @POST @Path("/localvol/decompose")
@@ -150,7 +195,7 @@ public class OptionsAnalyticsResource {
         var p = input.market.parameters();
         if (!(input.time > 0) || !(input.strike > 0) || input.n_paths < 2)
             throw new IllegalArgumentException("time and strike must be positive and n_paths at least two");
-        String method=normalizeMethod(input.method);var lv = buildLocalVol(input.market,method);
+        String method=normalizeMethod(input.method);var lv = buildLocalVol(p, group(MarketSurface.generateOptionsSurface(p)), method);
         double forward = BlackScholes.forward(p.spot(), p.domesticRate(), p.foreignRate(), input.time);
         double k = Math.log(input.strike / forward), iv = lv.impliedVol(k, input.time);
         double bs = BlackScholes.price(p.spot(), input.strike, input.time, p.domesticRate(), p.foreignRate(), iv, input.option);
@@ -220,21 +265,14 @@ public class OptionsAnalyticsResource {
         for (var p : points) groups.computeIfAbsent(p.tenor(), unused -> new ArrayList<>()).add(p);
         return groups;
     }
-    private static TreeMap<String,VolatilityModels.SviParams> fitSurface(Map<String,List<MarketSurface.Point>> groups) {
-        TreeMap<String,VolatilityModels.SviParams> result = new TreeMap<>();
-        for (var e : groups.entrySet()) {
-            var g=e.getValue();
-            result.put(e.getKey(), VolatilityModels.fitSviSlice(
-                    g.stream().mapToDouble(MarketSurface.Point::logMoneyness).toArray(),
-                    g.stream().mapToDouble(MarketSurface.Point::impliedVolatility).toArray(),
-                    g.getFirst().time()).params());
-        }
-        return result;
-    }
-    private static String normalizeMethod(String method){return List.of("svi","sabr","poly","spline","linear").contains(method)?method:"svi";}
+    private static String normalizeMethod(String method){return method != null && List.of("svi","sabr","poly","spline","linear").contains(method)?method:"svi";}
     private static LocalVolSurface buildLocalVol(MarketInput input,String method) {
         if (input == null) throw new IllegalArgumentException("market is required");
-        var p=input.parameters(); var groups=group(MarketSurface.generateOptionsSurface(p));
+        var p = input.parameters();
+        return buildLocalVol(p, group(MarketSurface.generate(p)), method);
+    }
+    private static LocalVolSurface buildLocalVol(MarketSurface.Parameters p,
+            Map<String,List<MarketSurface.Point>> groups, String method) {
         List<LocalVolSurface.Slice> slices=new ArrayList<>();
         for(var e:groups.entrySet()) {
             var g=e.getValue();double t=g.getFirst().time(),forward=g.getFirst().forward();

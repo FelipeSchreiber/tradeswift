@@ -28,63 +28,85 @@ public class IbovResource {
     @ConfigProperty(name = "tradeswift.valuation-credit.directory", defaultValue = "data_lake/cvm/balancos_cia_aberta/processed")
     String cvmDirectory;
 
-    @GET
-    @Path("/composition")
-    public Response composition() throws IOException {
+    private record Snapshot(String date, List<Map<String,Object>> rows) {}
+
+    private Snapshot loadComposition() throws IOException {
         var dir = java.nio.file.Path.of(ibovDirectory, "composition");
-        if (!Files.isDirectory(dir)) return unavailable();
+        if (!Files.isDirectory(dir)) return null;
         List<java.nio.file.Path> files;
         try (var paths = Files.list(dir)) {
             files = paths.filter(path -> path.getFileName().toString().startsWith("ibov_decomposition_") && path.toString().endsWith(".csv")).sorted().toList();
         }
-        if (files.isEmpty()) return unavailable();
+        if (files.isEmpty()) return null;
         var file = files.getLast();
         String name = file.getFileName().toString();
         String date = name.matches(".*\\d{4}_\\d{2}_\\d{2}.*") ? name.replaceAll(".*(\\d{4})_(\\d{2})_(\\d{2}).*", "$1-$2-$3") : name.replaceFirst("\\.csv$", "");
         var rows = read(file);
-        double total = rows.stream().mapToDouble(row -> parse(row.get("weight"))).sum();
+        if (rows.isEmpty()) return null;
+        double total = rows.stream().map(row -> parseNullable(row.get("weight")))
+                .filter(java.util.Objects::nonNull).mapToDouble(Double::doubleValue).sum();
         var mapRows = read(java.nio.file.Path.of(ibovDirectory, "processed", "ibov_ticker_map.csv"));
-        Map<String, Map<String, String>> mappings = new TreeMap<>();
-        for (var row : mapRows) mappings.put(row.get("ticker"), row);
-        rows.sort(Comparator.comparingDouble((Map<String, String> row) -> parse(row.get("weight"))).reversed());
-        List<Map<String, Object>> output = new ArrayList<>();
+        Map<String,List<Map<String,String>>> mappings = new TreeMap<>();
+        for (var mapped : mapRows)
+            mappings.computeIfAbsent(mapped.get("ticker"), unused -> new ArrayList<>()).add(mapped);
+
+        List<Map<String,Object>> output = new ArrayList<>();
         for (var row : rows) {
-            var mapped = mappings.getOrDefault(row.get("ticker"), Map.of());
-            Map<String, Object> result = new LinkedHashMap<>();
-            result.put("ticker", row.get("ticker").strip().toUpperCase());
-            result.put("weight", total == 0 ? null : parse(row.get("weight")) / total);
-            result.put("position", parseNullable(row.get("position")));
-            result.put("cd_cvm", mapped.get("cd_cvm")); result.put("denom_cia", mapped.get("denom_cia"));
-            result.put("setor", mapped.get("setor")); result.put("financeira", Boolean.parseBoolean(mapped.getOrDefault("financeira", "false")));
-            result.put("match_method", mapped.getOrDefault("match_method", "")); output.add(result);
+            String ticker = row.get("ticker").strip().toUpperCase(java.util.Locale.ROOT);
+            Double weight = parseNullable(row.get("weight"));
+            // Normalize before the left join and keep every mapping for a ticker.
+            for (var mapped : mappings.getOrDefault(ticker, List.of(Map.of()))) {
+                Map<String,Object> result = new LinkedHashMap<>();
+                result.put("ticker", ticker);
+                result.put("weight", total == 0 || weight == null ? null : weight / total);
+                result.put("position", parseNullable(row.get("position")));
+                for (var key : List.of("cd_cvm", "denom_cia", "setor")) {
+                    var value = mapped.get(key);
+                    result.put(key, value == null || value.isEmpty() ? null : value);
+                }
+                String financial = mapped.get("financeira");
+                result.put("financeira", Boolean.parseBoolean(financial) || "1".equals(financial));
+                result.put("match_method", mapped.getOrDefault("match_method", ""));
+                output.add(result);
+            }
         }
-        return Response.ok(Map.of("date", date, "rows", output)).build();
+        return new Snapshot(date, output);
+    }
+
+    @GET
+    @Path("/composition")
+    public Response composition() throws IOException {
+        var snapshot = loadComposition();
+        if (snapshot == null) return unavailable();
+        snapshot.rows().sort(Comparator.comparing(row -> (Double) row.get("weight"),
+                Comparator.nullsLast(Comparator.reverseOrder())));
+        return Response.ok(Map.of("date", snapshot.date(), "rows", snapshot.rows())).build();
     }
 
     @GET
     @Path("/analytics")
     public Response analytics() throws IOException {
-        var dir = java.nio.file.Path.of(ibovDirectory, "composition");
-        if (!Files.isDirectory(dir)) return unavailable();
-        List<java.nio.file.Path> files;
-        try (var paths = Files.list(dir)) {
-            files = paths.filter(path -> path.getFileName().toString().startsWith("ibov_decomposition_") && path.toString().endsWith(".csv")).sorted().toList();
-        }
-        if (files.isEmpty()) return unavailable();
-        var file = files.getLast(); String filename=file.getFileName().toString();
-        String date=filename.matches(".*\\d{4}_\\d{2}_\\d{2}.*")?filename.replaceAll(".*(\\d{4})_(\\d{2})_(\\d{2}).*","$1-$2-$3"):filename.replaceFirst("\\.csv$","");
-        var composition=read(file); double total=composition.stream().mapToDouble(row->parse(row.get("weight"))).sum();
-        var tickerMap=read(java.nio.file.Path.of(ibovDirectory,"processed","ibov_ticker_map.csv"));
-        Map<String,Map<String,String>> mappings=new TreeMap<>();for(var row:tickerMap)mappings.put(row.get("ticker"),row);
-        Map<String,List<Map<String,Object>>> companiesByCode=new TreeMap<>();
-        double matchedWeight=0;Map<String,Double> sectorWeights=new TreeMap<>();Map<String,Double> tickerWeights=new TreeMap<>();
-        for(var row:composition){String ticker=row.getOrDefault("ticker","").strip().toUpperCase();double weight=total==0?0:parse(row.get("weight"))/total;tickerWeights.put(ticker,weight);
-            var mapped=mappings.getOrDefault(ticker,Map.of());String code=mapped.get("cd_cvm");String sector=mapped.get("setor");
-            sectorWeights.merge(sector==null||sector.isBlank()?"Sem associação":sector,weight,Double::sum);
-            if(code!=null&&!code.isBlank()){matchedWeight+=weight;Map<String,Object> item=new LinkedHashMap<>();item.put("ticker",ticker);item.put("weight",weight);item.put("denom_cia",mapped.get("denom_cia"));item.put("setor",sector);item.put("financeira",Boolean.parseBoolean(mapped.getOrDefault("financeira","false")));companiesByCode.computeIfAbsent(code,ignored->new ArrayList<>()).add(item);}
+        var snapshot = loadComposition();
+        if (snapshot == null) return unavailable();
+        String date = snapshot.date();
+        Map<String,List<Map<String,Object>>> companiesByCode = new TreeMap<>();
+        double matchedWeight = 0;
+        Map<String,Double> sectorWeights = new TreeMap<>();
+        List<Double> tickerWeights = new ArrayList<>();
+        for (var row : snapshot.rows()) {
+            double weight = row.get("weight") instanceof Double value ? value : 0;
+            tickerWeights.add(weight);
+            String code = (String) row.get("cd_cvm");
+            String sector = (String) row.get("setor");
+            sectorWeights.merge(sector == null ? "Sem associação" : sector, weight, Double::sum);
+            if (code != null) {
+                matchedWeight += weight;
+                row.put("weight", weight);
+                companiesByCode.computeIfAbsent(code, ignored -> new ArrayList<>()).add(row);
+            }
         }
         List<Map<String,Object>> companyRows=companyRows(companiesByCode);
-        Map<String,Double> companyWeights=new TreeMap<>();for(var row:companyRows)companyWeights.put((String)row.get("cd_cvm"),(Double)row.get("weight"));
+        var companyWeights = companyRows.stream().map(row -> (Double) row.get("weight")).toList();
         Map<String,Object> concentration=new LinkedHashMap<>();concentration.put("tickers",concentration(tickerWeights));concentration.put("empresas",companyWeights.isEmpty()?null:concentration(companyWeights));
         List<Map<String,Object>> sectors=new ArrayList<>();sectorWeights.entrySet().stream().sorted(Map.Entry.<String,Double>comparingByValue().reversed()).forEach(e->sectors.add(Map.of("setor",e.getKey(),"weight",e.getValue())));
         Map<String,Object> result=new LinkedHashMap<>();result.put("date",date);result.put("matched_weight",matchedWeight);result.put("concentracao",concentration);result.put("setores",sectors);result.put("look_through",lookThrough(companyRows));result.put("companies",companyRows);
@@ -124,7 +146,7 @@ public class IbovResource {
     private static String latestScope(List<Map<String,String>> rows,String prefer){Map<String,String> latest=new TreeMap<>();for(var r:rows)latest.merge(r.get("scope"),r.get("dt_fim_exerc"),(a,b)->a.compareTo(b)>=0?a:b);return latest.entrySet().stream().max(Comparator.<Map.Entry<String,String>,String>comparing(Map.Entry::getValue).thenComparing(e->e.getKey().equals(prefer))).orElseThrow().getKey();}
     private static Double ratio(Double a,Double b,boolean positive){return a==null||b==null||b==0||(positive&&b<0)?null:a/b;}
     private static Double asDouble(Object value){return value instanceof Number n?n.doubleValue():null;}
-    private static Map<String,Object> concentration(Map<String,Double> values){List<Double>w=values.values().stream().sorted(Comparator.reverseOrder()).toList();double sum=w.stream().mapToDouble(Double::doubleValue).sum();List<Double>norm=w.stream().map(x->sum==0?0:x/sum).toList();double hhi=norm.stream().mapToDouble(x->x*x).sum();Map<String,Object>out=new LinkedHashMap<>();out.put("n",norm.size());out.put("top5",norm.stream().limit(5).mapToDouble(Double::doubleValue).sum());out.put("top10",norm.stream().limit(10).mapToDouble(Double::doubleValue).sum());out.put("hhi",hhi);out.put("n_efetivo",hhi==0?null:1/hhi);return out;}
+    private static Map<String,Object> concentration(List<Double> values){List<Double>w=values.stream().sorted(Comparator.reverseOrder()).toList();double sum=w.stream().mapToDouble(Double::doubleValue).sum();List<Double>norm=w.stream().map(x->sum==0?0:x/sum).toList();double hhi=norm.stream().mapToDouble(x->x*x).sum();Map<String,Object>out=new LinkedHashMap<>();out.put("n",norm.size());out.put("top5",norm.stream().limit(5).mapToDouble(Double::doubleValue).sum());out.put("top10",norm.stream().limit(10).mapToDouble(Double::doubleValue).sum());out.put("hhi",hhi);out.put("n_efetivo",hhi==0?null:1/hhi);return out;}
     private static Map<String,Object> lookThrough(List<Map<String,Object>> companies){Map<String,Object> out=new LinkedHashMap<>();for(String group:List.of("todas","nao_financeiras","financeiras")){var members=companies.stream().filter(c->group.equals("todas")||Boolean.TRUE.equals(c.get("financeira"))==group.equals("financeiras")).toList();double total=members.stream().mapToDouble(c->(Double)c.get("weight")).sum();List<String>metrics=group.equals("nao_financeiras")?List.of("roe","passivo_pl","margem_ebitda","margem_liquida","dl_ebitda"):List.of("roe","passivo_pl");Map<String,Object> stats=new LinkedHashMap<>();for(String metric:metrics){var pairs=members.stream().filter(c->c.get(metric) instanceof Number).toList();if(pairs.isEmpty()){Map<String,Object> empty=new LinkedHashMap<>();empty.put("media",null);empty.put("mediana",null);empty.put("cobertura",0.0);stats.put(metric,empty);continue;}double wsum=pairs.stream().mapToDouble(c->(Double)c.get("weight")).sum();double mean=pairs.stream().mapToDouble(c->((Number)c.get(metric)).doubleValue()*(Double)c.get("weight")).sum()/wsum;var sorted=pairs.stream().sorted(Comparator.comparingDouble(c->((Number)c.get(metric)).doubleValue())).toList();double acc=0,median=0;for(var c:sorted){acc+=(Double)c.get("weight");if(acc>=wsum/2){median=((Number)c.get(metric)).doubleValue();break;}}stats.put(metric,Map.of("media",mean,"mediana",median,"cobertura",total==0?0:wsum/total));}out.put(group,Map.of("peso",total,"n",members.size(),"metrics",stats));}return out;}
     private static Double ratio(Double a,Double b){return ratio(a,b,false);}
 

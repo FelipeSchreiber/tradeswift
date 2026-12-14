@@ -1,0 +1,8 @@
+cd_cvm,scope,dt_fim_exerc,item,ltm
+1234,con,2025-03-31,receita,700
+1234,con,2025-03-31,ebit,200.25
+1234,con,2025-03-31,da,10
+1234,con,2025-03-31,lucro_liquido,120
+1234,con,2025-06-30,lucro_liquido,800
+5678,ind,2024-09-30,lucro_liquido,95
+5678,ind,2024-09-30,ebit,100

@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
-// O frontend (5173) faz proxy de /api para o backend FastAPI (8001).
+// O frontend (5173) faz proxy de /api para o backend (8001).
 export default defineConfig({
   plugins: [react()],
   server: {

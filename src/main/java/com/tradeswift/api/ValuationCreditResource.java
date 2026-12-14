@@ -89,11 +89,16 @@ public class ValuationCreditResource {
         List<Balance> ativo = comp.stream().filter(row -> row.side().equals("ativo")).toList();
         List<Balance> passivo = comp.stream().filter(row -> row.side().equals("passivo")).toList();
 
-        TreeMap<String, String> backbone = new TreeMap<>();
-        for (Balance row : ativo) if (row.account().equals("1")) backbone.put(row.date(), row.quarter());
-        if (backbone.isEmpty()) for (Balance row : comp) backbone.put(row.date(), row.quarter());
-        List<String> dates = List.copyOf(backbone.keySet());
-        List<String> quarters = dates.stream().map(backbone::get).toList();
+        // Keep duplicate total-asset dates. The fallback deduplicates date/quarter pairs.
+        var dates = ativo.stream().filter(row -> row.account().equals("1"))
+                .map(Balance::date).sorted().toList();
+        if (dates.isEmpty()) {
+            dates = comp.stream().map(row -> Map.entry(row.date(), row.quarter())).distinct()
+                    .map(Map.Entry::getKey).sorted().toList();
+        }
+        Map<String, String> quarterByDate = new TreeMap<>();
+        for (Balance row : comp) quarterByDate.put(row.date(), row.quarter());
+        var quarters = dates.stream().map(quarterByDate::get).toList();
         List<Double> assets = series(ativo.stream().filter(row -> row.account().equals("1")).toList(), dates);
         List<Double> liabilitiesRaw = series(passivo.stream().filter(row -> row.account().equals("2")).toList(), dates);
         List<Double> equity = series(passivo.stream().filter(Balance::equity).toList(), dates);
@@ -167,7 +172,8 @@ public class ValuationCreditResource {
 
     private static Double clean(Double value) {
         if (value == null || !Double.isFinite(value)) return null;
-        return BigDecimal.valueOf(value).setScale(2, RoundingMode.HALF_EVEN).doubleValue();
+        // Python round(float, 2) uses the exact binary value, including at decimal ties.
+        return new BigDecimal(value).setScale(2, RoundingMode.HALF_EVEN).doubleValue();
     }
 
 }

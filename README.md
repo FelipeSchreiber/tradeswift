@@ -1,30 +1,41 @@
-# TradeSwift — Java rewrite (initial batch)
+# TradeSwift Java 21 / Quarkus rewrite
 
-This is a **partial** Java 21 / Quarkus rewrite. `GET /api/health`,
-`GET /api/defaults`, `POST /api/surface`, `POST /api/observed-vol`, and
-`GET /api/evaluation/schema`, `GET /api/evaluation/strategies`, and
-`POST /api/evaluation/evaluate`, `GET /api/portfolio-opt/catalog`, and
-`GET /api/portfolio-opt/assets`, `GET /api/evaluation/cvm-funds` and
-`GET /api/evaluation/cvm-fund`, and `GET /api/hedge-funds/aum-time-series` are implemented. Portfolio optimization itself
-is not implemented.
-The hedge-fund top, selected, all, and industry performance endpoints are also
-available.
-The experimental matrix-based optimizer is available separately at
-`POST /api/experimental/portfolio-opt/optimize`; its contract and algorithms
-do not match the Python portfolio optimization API. It supports equal-weight,
-minimum-variance, maximum-Sharpe, and random search; generated assets, the full
-six-algorithm suite, equity/drawdown outputs, rankings, and runtime metadata
-remain outstanding.
-Scalar Black-Scholes, SVI,
-SABR, local-volatility and seeded
-simulation primitives are not exposed through the API. The PCG64 normal sampler
-is used for synthetic market surfaces and seeded simulation primitives;
-linear, natural-cubic-spline, and quadratic smile interpolation primitives are
-available internally, but SVI/SABR calibration remains unimplemented. Other API routes, calculations,
-and integrations are not implemented; the
-existing frontend cannot yet work as a complete application. The original
-implementation remains on `main`.
-No Python runtime is required for this Java service.
+This branch runs the original React interface with the Java 21 / Quarkus API.
+It includes the options calculator, strategy evaluation, portfolio comparison,
+market data, fund, IBOV and CVM routes. The service needs no Python runtime.
+See [PORTING_STATUS.md](PORTING_STATUS.md) for numerical differences and
+workflows still under review.
+
+## Run the application
+
+With Docker Compose and BuildKit available, run the following from the repository root.
+
+```sh
+docker compose up -d --build --wait
+```
+
+Open http://127.0.0.1:5173/ or use `start.bat` on Windows. The web server
+serves deep links and forwards `/api/` to the API. Both published ports
+bind to loopback. Set `WEB_PORT` and `API_PORT` to override 5173 and 8001.
+Use `docker compose down` to stop the stack and retain the data lake volume.
+Simulated prices are illustrative. Live collection requires network access.
+The image includes the available fund CSVs and ticker overrides. Some reports
+require additional processed data and return empty series until it is supplied.
+
+Run `bash tests/stack/run.sh` with Node.js 20+ and Docker Compose to build
+a separate test stack on ports 18301 and 18311. This uses synthetic exchange
+responses, a disposable volume, and read-only CSV fixtures. It checks the UI
+entry point and calls every route in [the Python inventory](tests/stack/routes.json)
+through the web proxy, plus the experimental optimizer. CVM plan and pull
+are tested with invalid windows to avoid live downloads. The runner removes
+its own containers and volume on exit.
+
+The two Python apps use different maturity grids. Interpolation requests
+with a `method` and local volatility surface requests with a nested `market`
+or `method` use the UI grid through 20 years. The original standalone requests
+use eight maturities through one year. Interpolation includes all five fitted
+curves under `methods` and retains the top-level `svi` and `sabr` fields.
+
 NumPy random-algorithm attribution is in `third_party/numpy-random-LICENSE`.
 For these routes, trailing slashes redirect and CORS permits the original
 frontend origins `http://localhost:5173` and `http://127.0.0.1:5173`.
@@ -48,11 +59,11 @@ curl http://localhost:8001/api/defaults
 
 ## Docker
 
-Build the application first with `mvn package`, then:
+The multi-stage image builds the API from source.
 
 ```sh
 docker build -t tradeswift-java .
-docker run --rm -p 8001:8001 tradeswift-java
+docker run --rm -p 127.0.0.1:8001:8001 tradeswift-java
 ```
 
 The market defaults are simulated inputs, not live market data.

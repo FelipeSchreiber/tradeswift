@@ -1,4 +1,4 @@
-// Helpers de acesso a API FastAPI (proxy /api -> :8000 via vite.config.js)
+// Acesso à API pelo proxy de mesma origem em /api.
 
 async function post(path, body) {
   const res = await fetch(path, {

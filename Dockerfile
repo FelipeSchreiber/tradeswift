@@ -1,9 +1,16 @@
+FROM maven:3.9-eclipse-temurin-21 AS build
+WORKDIR /src
+COPY pom.xml ./
+COPY src/main/ src/main/
+RUN --mount=type=cache,target=/root/.m2 mvn -B -ntp -DskipTests package
+
 FROM eclipse-temurin:21-jre
 WORKDIR /app
-COPY --chown=1001:0 target/quarkus-app/ ./
+COPY --from=build /src/target/quarkus-app/ ./
 COPY third_party/numpy-random-LICENSE /usr/share/licenses/tradeswift/numpy-random-LICENSE
-COPY data/processors/funds/cdi_quant_feeder_funds.csv /app/data/processors/funds/cdi_quant_feeder_funds.csv
-COPY data/processors/funds/cdi_data.csv data/processors/funds/top_funds_quant.csv /app/data/processors/funds/
+COPY data/processors/funds/ /app/data/processors/funds/
+COPY data/processors/ibov/ticker_overrides.csv /app/data/processors/ibov/ticker_overrides.csv
+RUN mkdir data_lake && chown 1001:0 data_lake
 USER 1001
 EXPOSE 8001
 ENTRYPOINT ["java", "-jar", "quarkus-run.jar"]
