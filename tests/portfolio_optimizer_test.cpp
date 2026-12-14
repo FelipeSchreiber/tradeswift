@@ -44,9 +44,22 @@ int main(){
  assert(baseline.evaluations==1&&std::abs(baseline.weights[0]-.5)<1e-12);
  const std::vector<std::vector<double>> analytical_returns={{.01,.03},{-.02,.01},{.04,-.01},{0,.02},{-.01,.04},{.02,0}};
  const auto min_variance=tradeswift::optimize_portfolio(analytical_returns,"sharpe","higher","min_variance");
- assert(std::abs(min_variance.weights[0]-.4563591022443891)<2e-6&&std::abs(min_variance.weights[1]-.543640897755611)<2e-6);
+ assert(std::abs(min_variance.weights[0]-.4563591022443891)<1e-12&&std::abs(min_variance.weights[1]-.543640897755611)<1e-12);
  const auto max_sharpe=tradeswift::optimize_portfolio(analytical_returns,"sharpe","higher","max_sharpe");
- assert(std::abs(max_sharpe.weights[0]-.41648106904231624)<2e-6&&std::abs(max_sharpe.weights[1]-.5835189309576838)<2e-6);
+ assert(std::abs(max_sharpe.weights[0]-.41648106904231624)<1e-12&&std::abs(max_sharpe.weights[1]-.5835189309576838)<1e-12);
+ auto singular = analytical_returns;
+ for (auto& row : singular) {
+     row.push_back(row[1]);
+     row.push_back(0);
+ }
+ const auto mv = tradeswift::optimize_portfolio(singular,"sharpe","higher","min_variance");
+ const auto ms = tradeswift::optimize_portfolio(singular,"sharpe","higher","max_sharpe");
+ const double expected_mv[] = {.4563591022443891,.2718204488778055,.2718204488778054,0};
+ const double expected_ms[] = {.41648106904231635,.29175946547884185,.2917594654788418,0};
+ for (std::size_t i = 0; i < 4; ++i) {
+     assert(std::abs(mv.weights[i] - expected_mv[i]) <= 1e-12);
+     assert(std::abs(ms.weights[i] - expected_ms[i]) <= 1e-12);
+ }
  const auto metrics=tradeswift::portfolio_metrics({.1,-.1,.2,-.2});
  assert(metrics.at("n")==4&&std::abs(metrics.at("best")-.2)<1e-12);
  assert(std::abs(metrics.at("worst")+.2)<1e-12&&std::abs(metrics.at("mean_daily"))<1e-12);

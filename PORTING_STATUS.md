@@ -91,7 +91,7 @@ all dates as in the original sum plot.
 Focused C++ tests now cover extra numeric columns, duplicate-date Cartesian
 joins, per-asset index formatting, and date ordering.
 
-The optimizer cores are not verified as Python-equivalent. Java and C++ now offer all six catalog algorithms in the simulated endpoint. Random-search Dirichlet draws and SLSQP restart initialization use NumPy PCG64 `standard_exponential`; seeded fixtures match for the random-search result. SLSQP is implemented as a finite-difference, BFGS sequential-quadratic search with simplex projection; differential evolution uses scrambled Sobol initialization, deferred best/1/bin generations and bounded limited-memory BFGS refinement. Broader solver stopping and numerical parity remain. The matrix-based experimental API remains at `/api/experimental/portfolio-opt/optimize`. Analytic covariance methods can differ from NumPy pseudoinverse behavior. SVI/SABR use bounded trust-region reflective fits with the limitations described below. The shared options API routes and all five local-vol method selections are present, but seeded response fixtures and edge-case parity remain. CVM fund ordering is deterministic but differs from pandas for ties; a limit cutting a tie can select different funds.
+The optimizer cores are not verified as Python-equivalent. Java and C++ now offer all six catalog algorithms in the simulated endpoint. Random-search Dirichlet draws and SLSQP restart initialization use NumPy PCG64 `standard_exponential`; seeded fixtures match for the random-search result. SLSQP is implemented as a finite-difference, BFGS sequential-quadratic search with simplex projection; differential evolution uses scrambled Sobol initialization, deferred best/1/bin generations and bounded limited-memory BFGS refinement. Broader solver stopping and numerical parity remain. The matrix-based experimental API remains at `/api/experimental/portfolio-opt/optimize`. Analytic covariance methods use a symmetric pseudoinverse with a relative cutoff of 1e-15. SVI/SABR use bounded trust-region reflective fits with the limitations described below. The shared options API routes and all five local-vol method selections are present, but seeded response fixtures and edge-case parity remain. CVM fund ordering is deterministic but differs from pandas for ties; a limit cutting a tie can select different funds.
 
 Python-generated covariance fixtures revealed that the analytical portfolio
 candidates must normalize the inverse-covariance solution before projecting
@@ -451,3 +451,11 @@ Objective and default_rng(seed) passed to _opt_differential_evolution.
 Both targets match six complete evaluation counts, all improvement indices,
 history values within 1e-9 and weights within 1e-6. These tests cover annual
 volatility, hit ratio, Sharpe ratio and total return across two to six assets.
+
+## Singular covariance
+
+Minimum variance and tangency portfolios now use a Jacobi eigendecomposition
+of the sample covariance. Both ports apply the pseudoinverse to the vector
+of ones or the mean returns, then normalize and project as in Python.
+The Python fixture includes a duplicate asset and a constant zero-return
+asset. Both its weights and the full-rank baseline match within 1e-12.
