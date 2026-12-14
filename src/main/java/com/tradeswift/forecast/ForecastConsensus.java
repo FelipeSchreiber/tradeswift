@@ -18,7 +18,13 @@ public final class ForecastConsensus {
     private ForecastConsensus() {}
 
     public record Prediction(String date, Double predicted) {}
-    public record NumericRow(String date, List<Double> values) {}
+    public record NumericRow(String date, List<Double> values, int nonNumericCount) {
+        public NumericRow(String date, List<Double> values) { this(date, values, 0); }
+    }
+
+    private static final java.util.Set<String> MISSING = java.util.Set.of(
+            "", "#N/A", "#N/A N/A", "#NA", "-1.#IND", "-1.#QNAN", "-NaN", "-nan",
+            "1.#IND", "1.#QNAN", "<NA>", "N/A", "NA", "NULL", "NaN", "None", "n/a", "nan", "null");
     public record Consensus(String date, int count, double sum, Integer signal) {}
 
     public static List<Consensus> combine(List<Prediction> di, List<Prediction> ibov, List<Prediction> usdbrl) {
@@ -37,6 +43,7 @@ public final class ForecastConsensus {
                 if (seen.putIfAbsent(row.date(), true) != null)
                     throw new IllegalArgumentException("Duplicate forecast date: " + row.date());
                 double[] totals = byDate.computeIfAbsent(row.date(), ignored -> new double[2]);
+                totals[0] += row.nonNumericCount();
                 for (Double value : row.values()) if (value != null && !value.isNaN()) {
                     totals[0] += 1;
                     totals[1] += value;
@@ -54,6 +61,12 @@ public final class ForecastConsensus {
     }
 
     public static List<Consensus> run(Path di, Path ibov, Path usdbrl, Path output) throws IOException {
+        return run(di, ibov, usdbrl, output, null);
+    }
+
+    public static List<Consensus> run(Path di, Path ibov, Path usdbrl, Path output, Path history) throws IOException {
+        if (history != null && history.toAbsolutePath().normalize().equals(output.toAbsolutePath().normalize()))
+            throw new IllegalArgumentException("Forecast history and signal outputs must differ");
         var rows = combineNumeric(List.of(readNumeric(di), readNumeric(ibov), readNumeric(usdbrl)));
         if (output.getParent() != null) Files.createDirectories(output.getParent());
         try (var writer = Files.newBufferedWriter(output, StandardCharsets.UTF_8);
@@ -61,6 +74,13 @@ public final class ForecastConsensus {
             printer.printRecord("date", "count", "sum", "signal");
             for (Consensus row : rows) if (row.signal() != null)
                 printer.printRecord(row.date(), row.count(), row.sum(), row.signal());
+        }
+        if (history != null) {
+            if (history.getParent() != null) Files.createDirectories(history.getParent());
+            try (var printer = new CSVPrinter(Files.newBufferedWriter(history, StandardCharsets.UTF_8), CSVFormat.DEFAULT)) {
+                printer.printRecord("date", "count", "sum");
+                for (Consensus row : rows) printer.printRecord(row.date(), row.count(), row.sum());
+            }
         }
         return rows;
     }
@@ -72,26 +92,28 @@ public final class ForecastConsensus {
             Integer date = header.get("date");
             if (date == null) throw new IllegalArgumentException("Forecast CSV must contain a date column: " + input);
             List<org.apache.commons.csv.CSVRecord> records = parser.getRecords();
-            List<Integer> numericColumns = new ArrayList<>();
+            List<Integer> numericColumns = new ArrayList<>(), otherColumns = new ArrayList<>();
             for (var column : header.entrySet()) {
                 if (column.getKey().equals("date")) continue;
                 boolean numeric = true;
                 for (var record : records) {
                     String raw = record.get(column.getValue()).strip();
-                    if (!raw.isEmpty() && !raw.equalsIgnoreCase("nan") && !raw.equalsIgnoreCase("na")) {
+                    if (!MISSING.contains(raw)) {
                         try { Double.parseDouble(raw); } catch (NumberFormatException error) { numeric = false; break; }
                     }
                 }
-                if (numeric) numericColumns.add(column.getValue());
+                (numeric ? numericColumns : otherColumns).add(column.getValue());
             }
             for (var row : records) {
                 List<Double> values = new ArrayList<>();
                 for (int column : numericColumns) {
                     String raw = row.get(column).strip();
-                    values.add(raw.isEmpty() || raw.equalsIgnoreCase("nan") || raw.equalsIgnoreCase("na")
+                    values.add(MISSING.contains(raw)
                             ? null : parse(raw, input));
                 }
-                rows.add(new NumericRow(row.get(date), values));
+                int other = 0;
+                for (int column : otherColumns) if (!MISSING.contains(row.get(column))) other++;
+                rows.add(new NumericRow(row.get(date), values, other));
             }
         }
         return rows;

@@ -83,13 +83,15 @@ The forecast anomaly CSV workflow now retains Pandas many-to-many expansion for
 duplicate dates, writes the per-asset CSV index column, and sorts combined
 outer-join rows by date. Full pandas date parsing remains open.
 
-The forecast consensus CSV runner includes every numeric forecast column when
-computing per-date non-null counts and sums, matching the source dataframe's
-column selection rather than assuming a single `predicted` field.
+The forecast consensus CSV runner counts non-null cells across every column
+except the date index. Only numeric columns contribute to the sum. A mixed
+fixture verifies that a label can raise the count to four and exclude a date
+from the three-observation signal export. The optional history CSV includes
+all dates as in the original sum plot.
 Focused Java tests now cover extra numeric columns, duplicate-date Cartesian
 joins, per-asset index formatting, and date ordering.
 
-The optimizer cores are not verified as Python-equivalent. Java exposes `/api/portfolio-opt/optimize` with all six comparison algorithms and keeps the matrix endpoint at `/api/experimental/portfolio-opt/optimize`. Random-search Dirichlet draws and SLSQP restart initialization now use NumPy PCG64 `standard_exponential` draws; seeded fixtures match for the random-search result. SLSQP and differential-evolution routines are still approximations; DE initialization, solver stopping/convergence histories, and numerical results can differ from SciPy. SVI/SABR slice fits now use bounded damped least squares; SVI fit parameters can differ from SciPy's trust-region reflective solver even when fitted-vol RMSE is comparable. Slice grouping and the options API remain unported. CVM fund ordering is deterministic but differs from pandas for ties; a limit cutting a tie can select different funds.
+The optimizer cores are not verified as Python-equivalent. Java exposes `/api/portfolio-opt/optimize` with all six comparison algorithms and keeps the matrix endpoint at `/api/experimental/portfolio-opt/optimize`. Random-search Dirichlet draws and SLSQP restart initialization now use NumPy PCG64 `standard_exponential` draws; seeded fixtures match for the random-search result. SLSQP and differential-evolution routines are still approximations; DE initialization, solver stopping/convergence histories, and numerical results can differ from SciPy. SVI/SABR use bounded trust-region reflective fits with the limitations described below. CVM fund ordering is deterministic but differs from pandas for ties; a limit cutting a tie can select different funds.
 
 Python-generated covariance fixtures revealed that the analytical portfolio
 candidates must normalize the inverse-covariance solution before projecting
@@ -229,7 +231,7 @@ The CKAN pipe also serializes ordered JSON/NDJSON record arrays from scalar rows
 
 The carry-ratio file workflow inner-joins CDI `data` to volatility `date`, preserves duplicate-key Cartesian order, computes `Indicator = valor / Volatility` and `signal = Indicator / 4`, and writes the reduced CSV. Java and C++ match a pandas fixture with duplicate dates.
 
-The EWMA correlation file workflow now date-joins the two close-price CSVs, preserves duplicate-date Cartesian expansion, computes the source log-return covariance divided by adjusted EWMA volatilities, and writes `date,Correlation`. Java and C++ match a pandas fixture with duplicate dates. First-difference rendering and malformed-input parity remain open.
+The EWMA correlation file workflow now date-joins the two close-price CSVs, preserves duplicate-date Cartesian expansion, computes the source log-return covariance divided by adjusted EWMA volatilities, and writes `date,Correlation`. Java and C++ match a pandas fixture with duplicate dates. Malformed-input parity remains open.
 
 CKAN resource readback now returns typed JSON records for CSV, JSON, and NDJSON labels. Scalar CSV columns infer integer, numeric, boolean, or string values with nulls; the JSON-family formats parse the records array emitted by the source pipe. This matches the shared scalar pandas fixture; broader pandas dtype inference remains open.
 
@@ -356,8 +358,9 @@ workflows on the same price history. The frontend maps the nine Python plot
 functions to `indicatorChart`, plotting the last 84 rows with candlesticks,
 indicator panels, threshold guides and the original PDF filenames. It also
 accepts daily OHLC, rolling determinant, EWMA correlation and forecast sum
-CSVs. The source forecast plot includes partial dates, so plotting only the
-filtered consensus export omits those dates. The renderer uses a single
+CSVs. The EWMA chart shows the mean and a second panel for adjacent changes,
+including duplicate dates. Use the unfiltered consensus history for the
+forecast sum chart. The renderer uses a single
 Ichimoku fill between spans, Portuguese labels and a responsive layout.
 Pixel identity with the Python exports is outside the checks.
 
