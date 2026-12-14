@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { readFileSync, mkdtempSync, rmSync, statSync } from 'node:fs'
+import { readFileSync, mkdtempSync, rmSync, statSync, mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -58,3 +58,15 @@ for (const mode of ['regression', 'grid-sample', 'grid']) {
     }
   })
 }
+
+test('grid rejects a constant sign even when all raw returns are distinct', t => {
+  const root = mkdtempSync(join(tmpdir(), 'ts-invalid-grid-'))
+  t.after(() => rmSync(root, {recursive: true, force: true}))
+  for (const directory of ['gathered_data','price_data']) mkdirSync(join(root, directory))
+  const rows = Array.from({length: 32}, (_, i) => 'day' + i + ',' + (i + 1)).join('\n')
+  writeFileSync(join(root, 'gathered_data/di_x_data.csv'), 'date,x\n' + rows)
+  writeFileSync(join(root, 'price_data/returns_data_di.csv'), 'date,return\n' + rows)
+  const run = spawnSync(command[0], [...command.slice(1), root, root, 'di', 'grid-sample'], {encoding:'utf8'})
+  assert.notEqual(run.status, 0)
+  assert.match(run.stderr, /constant training target in fold 1/)
+})

@@ -14,6 +14,8 @@ struct SideData {
   std::vector<float> labels;
 };
 
+void validate_training_fold(const SideData &data, const std::vector<int> &rows,
+                            int fold);
 struct Parameters {
   double sample, rate;
   int depth;

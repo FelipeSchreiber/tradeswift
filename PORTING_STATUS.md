@@ -594,3 +594,5 @@ change format and were not contacted by these tests.
 
 Calendar validation now rejects impossible dated CSV links before any download.
 The shared HTTP test includes a February 31 entry.
+
+The optional search checks training alignment, target variability and constant columns using the typed equivalent of assert_train_test_data. A shared negative test uses distinct positive returns whose sign labels are all identical.

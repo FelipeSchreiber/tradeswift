@@ -94,6 +94,33 @@ struct Model {
 
 } // namespace
 
+void validate_training_fold(const SideData &data, const std::vector<int> &rows,
+                            int fold) {
+  if (data.features.size() != data.labels.size() || rows.empty() ||
+      data.features.empty())
+    throw std::invalid_argument("misaligned training data");
+  std::set<float> targets;
+  for (int i : rows) {
+    float value = data.labels.at(i);
+    if (!std::isnan(value))
+      targets.insert(value);
+  }
+  if (targets.size() == 1)
+    throw std::invalid_argument("constant training target in fold " +
+                                std::to_string(fold + 1));
+  std::vector<std::set<float>> columns(data.features.front().size());
+  for (const auto &row : data.features) {
+    if (row.size() != columns.size())
+      throw std::invalid_argument("ragged forecast data");
+    for (size_t j = 0; j < row.size(); ++j)
+      if (columns[j].size() < 2 && !std::isnan(row[j]))
+        columns[j].insert(row[j]);
+  }
+  for (auto &values : columns)
+    if (values.size() == 1)
+      throw std::invalid_argument("constant feature");
+}
+
 std::vector<std::vector<float>>
 predict_at(const SideData &data, const std::vector<int> &train,
            const std::vector<int> &test, const fs::path &model_file,

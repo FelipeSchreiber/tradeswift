@@ -127,6 +127,7 @@ Json regression(const SideData &data, const Fold &holdout,
 
 Json grid_search(const SideData &data, const Fold &holdout,
                  const std::filesystem::path &model, bool sample) {
+  validate_training_fold(data, holdout.train, 0);
   auto folds = stratified(data, holdout.train, 5, false);
   Indices limits = range(50, sample ? 100 : 500, 50);
   Json report;
