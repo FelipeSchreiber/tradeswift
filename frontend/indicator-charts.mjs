@@ -61,7 +61,23 @@ export function indicatorChart(file) {
       line: {color: '#586576', dash, width: 1}})
   }
   if (series) {
-    line(key, title, 'y', '#1255a0')
+    const trace = line(key, title, 'y', '#1255a0')
+    if (key === 'Correlation') {
+      const finite = trace.y.filter(Number.isFinite)
+      if (finite.length) {
+        const mean = finite.reduce((a, b) => a + b, 0) / finite.length
+        data.push({type: 'scatter', mode: 'lines', name: 'Média', x: [x[0], x.at(-1)], y: [mean, mean],
+          line: {dash: 'dash', color: 'red'}})
+      }
+      const diff = trace.y.map((v, i, values) => i && v !== null && values[i - 1] !== null ? v - values[i - 1] : null)
+      data.push({type: 'scatter', mode: 'lines', name: 'Variação', x, y: diff, yaxis: 'y2',
+        line: {color: '#09845d'}})
+      layout.yaxis.domain = [0.42, 1]
+      layout.yaxis2 = {domain: [0, 0.32], title: {text: 'Variação'}, automargin: true}
+      layout.xaxis.anchor = 'y2'
+      threshold(0, 'y')
+      threshold(0)
+    }
     layout.xaxis.title = {text: 'Data'}
     layout.yaxis.title = {text: title}
     return {data, layout}

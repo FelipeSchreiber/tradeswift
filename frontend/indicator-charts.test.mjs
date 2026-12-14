@@ -62,4 +62,7 @@ test('standalone price, correlation and determinant charts preserve full history
   assert.equal(det.data[0].y[0], null)
   const corr = indicatorChart('tests/fixtures/ewma-correlation-workflow/reference.csv')
   assert.equal(corr.data[0].type, 'scatter')
+  assert.deepEqual(corr.data[2].y.slice(0, 3), [null, 0, 0.1987990147632374])
+  assert.equal(corr.data[1].y[0], corr.data[0].y.reduce((a, b) => a + b, 0) / corr.data[0].y.length)
+  assert.deepEqual(corr.layout.shapes.map(line => line.yref), ['y', 'y2'])
 })

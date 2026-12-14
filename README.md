@@ -320,3 +320,20 @@ npm --prefix frontend run report -- --pdf "$signals" "$signals"/*.csv
 The batch keeps the reference's disabled moving-average crossover logic
 and the shifted Ichimoku inputs. These historical reports include forward
 information and should not be used as evidence of live trading performance.
+
+### Forecast consensus
+
+Pass three forecasts in DI, IBOV, USDBRL order. The fourth argument receives
+signals for dates with exactly three populated values. An optional fifth
+argument saves all dates for the sum chart, including partial observations.
+The original logic counts populated text fields too, but sums numeric fields
+only. Keep auxiliary labels outside the inputs for the usual three-asset case.
+
+```sh
+make build/forecast-consensus
+forecasts=build/forecasts
+./build/forecast-consensus \
+  "$forecasts/market_forecast_di.csv" "$forecasts/market_forecast_ibov.csv" \
+  "$forecasts/market_forecast_usdbrl.csv" consensus.csv history.csv
+npm --prefix frontend run report -- "$PWD/history.html" "$PWD/history.csv"
+```
