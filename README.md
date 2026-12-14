@@ -118,3 +118,19 @@ Pydantic's parser exactly.
 The portfolio assets simulation limits either dimension to 100,000 and the
 return matrix to 5,000,000 values to avoid exhausting server memory; requests
 exceeding those limits return HTTP 500. The original does not impose these limits.
+
+## Classify fund holdings
+
+From the repository root, run the classifier after collecting the CVM holdings
+and preparing the corrected fund universe.
+
+```sh
+mvn package
+java -cp "target/classes:target/quarkus-app/lib/main/*" com.tradeswift.funds.FundRoleFiles
+```
+
+The default lake is `data_lake`. Set `TRADESWIFT_DATA_LAKE` to override it.
+The classifier reads `cvm/asset_nav_aum/tp_fundo_corrigido.csv` and
+`cvm/cda_cotas_fundos/cda_fi_BLC_2_*.csv` and writes `funds/role_corrigido.csv`.
+Optional positional arguments override the universe file, CDA directory and
+output file in that order.

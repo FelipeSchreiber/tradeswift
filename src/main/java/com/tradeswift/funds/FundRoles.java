@@ -37,7 +37,7 @@ public final class FundRoles {
             for (var entry : destinations.entrySet()) {
                 if (entry.getValue() > topValue) { topDestination = entry.getKey(); topValue = entry.getValue(); }
             }
-            double percentage = BigDecimal.valueOf(topValue / total * 100.0).setScale(2, RoundingMode.HALF_EVEN).doubleValue();
+            double percentage = new BigDecimal(topValue / total * 100.0).setScale(2, RoundingMode.HALF_EVEN).doubleValue();
             boolean feeder = percentage >= CONCENTRATION_THRESHOLD;
             if (feeder) masters.add(topDestination);
             preliminary.add(new Role(cnpj, true, percentage, topDestination, feeder, false, ""));

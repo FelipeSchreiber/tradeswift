@@ -22,6 +22,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 | `src/cvm_funds.py`, `api/routers/hedge_funds.py`, `backend/hedge_funds.py` | CVM routes, AUM, fund table and four performance routes; legacy backend router resolves to the same consolidated handlers | Same CVM and hedge-fund routes; legacy backend router resolves to the same consolidated handlers | CSV/date edge cases, pandas ordering and rounding parity; legacy router's stale `backend/hedge_fund_industry` data path is not present in source checkout |
 | `data/collectors/cvm/*` | CDA, class history, consolidated registry, annual FCA, open-fund archive/aggregation, and daily-informe workflows | CDA, class history, consolidated registry, annual FCA, open-fund archive/aggregation, and daily-informe workflows | Remaining CVM collectors, retry/cache, schemas, validation, integration; open-fund gather retains the Python 2020–2025 filename window |
 | `data/processors/cvm_balancos/*` | Shared utilities, balance-sheet and DRE/DVA YTD/LTM builders, Latin-1 CSV ingestion and CSV outputs ported | Shared utilities, balance-sheet and DRE/DVA YTD/LTM builders, Latin-1 CSV ingestion and CSV outputs ported | Python CLI summaries and exact pandas CSV formatting parity remain |
+| `data/processors/funds/classify_master_feeder_role.py` | `FundRoleFiles` and `FundRoles` | `fund_role_files.cpp`, `fund_roles.cpp` and `fund-roles` | Large historical files and malformed inputs beyond the shared fixture |
 | `data/processors/funds/*` | TP_FUNDO correction, monthly categories, AUM indices, same-base performance, CDI excess returns, rolling AUM changes, information ratio, and risk-budget allocation ported | TP_FUNDO correction, monthly categories, AUM indices, same-base performance, CDI excess returns, rolling AUM changes, information ratio, and risk-budget allocation ported | CDA/file ingestion, plotting, and remaining workflows |
 | `data/lake.py` | `DataLake` root/category creation, `.parquet` asset paths, clear, and representation | `DataLake` root/category creation, `.parquet` asset paths, clear, and representation | Default root/configuration convention differences; data formats are handled by callers |
 | `data/ckan/schema.py`, `data/ckan/pipe.py`, `data/collectors/market/*`, `data/collectors/macro/*` | Frictionless metadata model, CKAN byte persistence/upserts, and pandas-fixture-compatible typed UTF-8 CSV serialization; Binance Spot collector and route ingestion | Same CKAN metadata/persistence functions and typed UTF-8 CSV serialization; Binance Spot collector and route ingestion | Broader CSV dtype/null and JSON/NDJSON precision/date/Unicode parity, Parquet support; no macro collectors currently exist |
@@ -51,7 +52,7 @@ Copilot and ChatGPT are both assisting with this migration. Before changing a mo
 
 ## Current limitations
 
-This ledger is an initial source-tree inventory, not a claim that every file has been fully compared. Latest Java 21 `mvn -q test` passed all 182 tests with zero failures. Latest C++ `make test` passed with the full API contract scripts and the new pandas-backed indicator and CKAN CSV fixtures.
+This ledger is an initial source-tree inventory, not a claim that every file has been fully compared. Latest Java 21 `mvn -q test` passed all 183 tests with zero failures. Latest C++ `make test` passed with the full API contract scripts and the new pandas-backed indicator and CKAN CSV fixtures.
 
 Java and C++ Black-Scholes pricing now accept arbitrary-rank array inputs for
 the four array-capable `gk_price` arguments, including NumPy-style trailing-axis
@@ -279,3 +280,13 @@ sort strikes, keep unknown tenors in first-seen order and fill missing cells wit
 NaN. A seed 7 pandas fixture checks both Python maturity orders at 1e-13. Tests
 include negative, zero and single strike counts. The short grid now generates
 only its eight tenors. The HTTP input schema is unchanged.
+
+## Historical CVM fund roles
+
+The fund role commands stream the universe and sorted Latin-1 CDA files, group
+positions by investor and destination and export the seven-column role table.
+The fixture in `tests/fixtures/cda_roles` compares the complete CSV to the Python
+result sorted by CNPJ. It covers both column naming conventions, duplicate funds,
+ties, concentration rounding, nonpositive totals, chained holdings, malformed
+rows and out-of-universe investors. The commands preserve the last output when
+a required input column is missing. Live downloads were not used.
