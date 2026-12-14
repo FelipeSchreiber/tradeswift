@@ -17,8 +17,8 @@ async function get(path) {
 }
 
 export const api = {
-  defaults: () => get('/api/defaults'),
-  surface: (market) => post('/api/surface', market),
+  defaults: () => get('/api/defaults?profile=backend'),
+  surface: (market) => post('/api/surface?profile=backend', market),
   observedVol: (market) => post('/api/observed-vol', market),
   interpolation: (market, tenor, beta, method) =>
     post('/api/interpolation', { market, tenor, beta, method }),

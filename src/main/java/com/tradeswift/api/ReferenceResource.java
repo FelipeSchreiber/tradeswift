@@ -7,6 +7,8 @@ import jakarta.annotation.Priority;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Priorities;
 import jakarta.ws.rs.GET;
+import jakarta.ws.rs.QueryParam;
+import com.tradeswift.math.MarketSurface;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.container.ContainerRequestContext;
@@ -50,9 +52,10 @@ public class ReferenceResource {
 
     @GET
     @Path("/defaults")
-    public Defaults defaults() {
+    public Defaults defaults(@QueryParam("profile") String profile) {
+        var tenors = "backend".equals(profile) ? MarketSurface.tenors() : MarketSurface.optionsTenors();
         return new Defaults(new Market(5.4, 0.105, 0.05, 42, 15.0),
-                List.of("1W", "2W", "1M", "2M", "3M", "6M", "9M", "1Y"));
+                tenors.stream().map(MarketSurface.Tenor::name).toList());
     }
 
     @GET

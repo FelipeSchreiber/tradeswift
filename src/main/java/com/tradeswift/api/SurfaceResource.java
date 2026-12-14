@@ -10,6 +10,7 @@ import com.tradeswift.math.ObservedVolatility;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.POST;
+import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.Context;
@@ -34,17 +35,17 @@ public class SurfaceResource {
 
     @POST
     @Path("/surface")
-    public Response surface(String raw) {
-        return generate(raw, false);
+    public Response surface(String raw, @QueryParam("profile") String profile) {
+        return generate(raw, false, "backend".equals(profile));
     }
 
     @POST
     @Path("/observed-vol")
     public Response observedVol(String raw) {
-        return generate(raw, true);
+        return generate(raw, true, false);
     }
 
-    private Response generate(String raw, boolean observed) {
+    private Response generate(String raw, boolean observed, boolean extended) {
         List<Map<String, Object>> errors = new ArrayList<>();
         JsonNode body = null;
         if (raw != null && !raw.isEmpty()) {
@@ -78,7 +79,7 @@ public class SurfaceResource {
             if (errors.isEmpty()) {
                 try {
                     var parameters = new MarketSurface.Parameters(spot, rd, rf, seed, noise);
-                    return Response.ok(observed ? ObservedVolatility.generate(parameters) : response(parameters)).build();
+                    return Response.ok(observed ? ObservedVolatility.generate(parameters) : response(parameters, extended)).build();
                 } catch (IllegalArgumentException | ArithmeticException e) {
                     LOG.error("Market surface generation failed", e);
                     return Response.serverError().type(MediaType.TEXT_PLAIN_TYPE).entity("Internal Server Error").build();
@@ -120,8 +121,8 @@ public class SurfaceResource {
         return result;
     }
 
-    private static Map<String, Object> response(MarketSurface.Parameters p) {
-        var points = MarketSurface.generateOptionsSurface(p);
+    private static Map<String, Object> response(MarketSurface.Parameters p, boolean extended) {
+        var points = extended ? MarketSurface.generate(p) : MarketSurface.generateOptionsSurface(p);
         List<Double> ks = new ArrayList<>(), ts = new ArrayList<>();
         List<List<Double>> z = new ArrayList<>();
         List<Map<String, Object>> rows = new ArrayList<>(), atm = new ArrayList<>();
