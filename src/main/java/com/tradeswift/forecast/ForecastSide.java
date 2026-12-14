@@ -107,6 +107,24 @@ public final class ForecastSide {
         return new Data(dates, features.toArray(float[][]::new), labels);
     }
 
+    public static void validateTrainingFold(Data data, int[] rows, int fold) {
+        if (data.features.length != data.labels.length || rows.length == 0 || data.features.length == 0)
+            throw new IllegalArgumentException("misaligned training data");
+        Set<Float> targets = new HashSet<>();
+        for (int i : rows) if (!Float.isNaN(data.labels[i])) targets.add(data.labels[i] + 0f);
+        if (targets.size() == 1)
+            throw new IllegalArgumentException("constant training target in fold " + (fold + 1));
+        List<Set<Float>> columns = new ArrayList<>();
+        for (int i = 0; i < data.features[0].length; ++i) columns.add(new HashSet<>());
+        for (float[] row : data.features) {
+            if (row.length != columns.size()) throw new IllegalArgumentException("ragged forecast data");
+            for (int j = 0; j < row.length; ++j)
+                if (columns.get(j).size() < 2 && !Float.isNaN(row[j])) columns.get(j).add(row[j] + 0f);
+        }
+        for (var values : columns)
+            if (values.size() == 1) throw new IllegalArgumentException("constant feature");
+    }
+
     private static DMatrix matrix(Data data, int[] indices) throws XGBoostError {
         int width = data.features[0].length;
         float[] values = new float[Math.multiplyExact(indices.length, width)];

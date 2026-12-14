@@ -100,6 +100,7 @@ public final class ForecastSelection {
     }
 
     private static Map<String,Object> gridSearch(Data data, Fold holdout, Path model, boolean sample) throws XGBoostError {
+        ForecastSide.validateTrainingFold(data, holdout.train, 0);
         var folds = stratified(data, holdout.train, 5, false);
         int[] limits = range(50, sample ? 100 : 500, 50);
         var report = new LinkedHashMap<String,Object>();
