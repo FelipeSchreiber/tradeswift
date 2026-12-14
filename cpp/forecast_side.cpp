@@ -136,7 +136,12 @@ predict_at(const SideData &data, const std::vector<int> &train,
                               labels.size()));
   Model model(training);
   check(XGBoosterSetParam(model.handle, "objective",
-                          classifier ? "binary:logistic" : "reg:squarederror"));
+                          params.classes > 2 ? "multi:softmax"
+                          : classifier       ? "binary:logistic"
+                                             : "reg:squarederror"));
+  if (params.classes > 2)
+    check(XGBoosterSetParam(model.handle, "num_class",
+                            std::to_string(params.classes).c_str()));
   check(XGBoosterSetParam(model.handle, "nthread", "1"));
   check(XGBoosterSetParam(model.handle, "tree_method", "hist"));
   check(XGBoosterSetParam(model.handle, "colsample_bytree",
@@ -178,8 +183,10 @@ std::vector<int> classify(const SideData &data, const std::vector<int> &train,
   return result;
 }
 
-std::vector<double> cross_validate(const SideData &data, int folds,
-                                   std::vector<int> &signals) {
+} // namespace
+
+std::vector<double> classifier_fold_accuracy(const SideData &data, int folds,
+                                             std::vector<int> &signals) {
   int n = static_cast<int>(data.labels.size());
   auto order = permutation(n, 7);
   int offset = 0;
@@ -204,7 +211,6 @@ std::vector<double> cross_validate(const SideData &data, int folds,
   }
   return scores;
 }
-} // namespace
 
 std::vector<float> regress(const SideData &data, int split, int end,
                            int rounds) {
@@ -297,13 +303,13 @@ ForecastScores forecast_side(const SideData &data, const fs::path &output,
   fs::create_directories(output);
   ForecastScores scores;
   scores.signals.resize(data.labels.size());
-  scores.five = cross_validate(data, 5, scores.signals);
+  scores.five = classifier_fold_accuracy(data, 5, scores.signals);
   auto order = permutation(data.labels.size(), holdout_seed);
   auto split = order.begin() + static_cast<int>(std::ceil(.33 * order.size()));
   scores.test_rows.assign(order.begin(), split);
   scores.holdout = classify(data, {split, order.end()}, scores.test_rows,
                             output / ("model_" + asset + ".ubj"));
-  scores.ten = cross_validate(data, 10, scores.signals);
+  scores.ten = classifier_fold_accuracy(data, 10, scores.signals);
   std::ofstream file(output / ("market_forecast_" + asset + ".csv"));
   file.exceptions(std::ios::badbit | std::ios::failbit);
   file << "date,signal\n";

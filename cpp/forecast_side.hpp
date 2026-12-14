@@ -19,6 +19,7 @@ void validate_training_fold(const SideData &data, const std::vector<int> &rows,
 struct Parameters {
   double sample, rate;
   int depth;
+  int classes = 2;
 };
 
 std::vector<std::vector<float>>
@@ -27,6 +28,8 @@ predict_at(const SideData &data, const std::vector<int> &train,
            const std::filesystem::path &model_file, bool classifier,
            const std::vector<int> &limits, Parameters params = {1, .3, 6});
 
+std::vector<double> classifier_fold_accuracy(const SideData &data, int folds,
+                                             std::vector<int> &signals);
 void shuffle_indices(std::vector<int> &order, LegacyNumpyRandom &rng);
 
 std::vector<float> regress(const SideData &data, int split, int end,
