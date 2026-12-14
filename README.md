@@ -319,3 +319,19 @@ Use a dedicated output directory. The report replaces its output files.
 Coverage is the count of populated AUM observations divided by elapsed
 calendar days, following the Python calculation. Unique days include rows
 with missing AUM. A single-day sample with observations has infinite coverage.
+
+### Fund comparisons
+
+```sh
+mvn package
+java -cp 'target/classes:target/quarkus-app/lib/main/*:target/quarkus-app/lib/boot/*' com.tradeswift.funds.FundComparison tests/fixtures/fund-comparison/input.json > comparison.json
+node frontend/render-report.mjs comparison.html comparison.json
+```
+
+Supply a fund followed by one or more benchmarks in `series`. Each series
+contains a name and chronological rows with unique ISO dates, decimal
+`change` and cumulative return `level`. Set `compound` to derive final
+performance from daily changes. CDI rates must cover all dates. Include
+`ibov` to calculate information ratios on IBOV loss days. Use the fixture
+for field names. The renderer also accepts the original compared-fund
+NAV CSV and the active-fund AUM table as separate inputs.
