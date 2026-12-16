@@ -39,6 +39,7 @@
 #include "strategy_simulation.hpp"
 #include "data_catalog.hpp"
 #include "strategy_object.hpp"
+#include "openbb_history.hpp"
 
 namespace {
 
@@ -546,6 +547,16 @@ Response route_request(const Request& request, unsigned short port) {
     response = json_response(200, "OK", kStubHealth);
   } else if (request.method == "GET" && path == "/api/defaults") {
     response = json_response(200, "OK", tradeswift::market_defaults(backend_profile(query)));
+  } else if (path == "/api/market-data/openbb/equity/history") {
+    if (request.method != "GET") {
+      response = json_response(405, "Method Not Allowed", kMethodNotAllowed);
+      response.headers.emplace_back("Allow", "GET");
+    } else {
+      const auto result = tradeswift::openbb_history(query);
+      response = {result.status, result.status == 200 ? "OK" : result.status == 400 ? "Bad Request" :
+                  result.status == 503 ? "Service Unavailable" : "Bad Gateway",
+                  result.body, "application/json", {{"Cache-Control", "no-store"}}};
+    }
   } else if (tradeswift::is_data_catalog_path(path)) {
     const auto result = tradeswift::data_catalog_route(request.method, path, query, request.body);
     response = {result.status,

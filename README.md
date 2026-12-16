@@ -478,3 +478,9 @@ export PYTHONPATH=/path/to/python-tradeswift
 python3 tools/legacy/test_strategy_pickle_to_json.py
 python3 tools/legacy/strategy_pickle_to_json.py trusted.pkl converted.json
 ```
+
+## External market data
+
+See [market-data integrations](integrations/market-data-setup.md) for the
+licensed BQuant CSV workflow and the optional OpenBB / Broadcast history
+connector. These integrations do not replace the existing defaults.

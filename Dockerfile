@@ -1,7 +1,7 @@
 FROM gcc:12-bookworm AS build
 WORKDIR /src
 COPY Makefile ./
-RUN apt-get update && apt-get install --no-install-recommends --yes curl unzip ca-certificates
+RUN apt-get update && apt-get install --no-install-recommends --yes curl unzip ca-certificates libcurl4-openssl-dev
 COPY cpp/fetch_duckdb.sh cpp/
 RUN make build/duckdb/libduckdb.so
 COPY cpp/ cpp/
@@ -10,7 +10,7 @@ RUN make -j2 all
 
 FROM debian:bookworm-slim
 RUN apt-get update \
-    && apt-get install --no-install-recommends --yes ca-certificates curl libstdc++6 unzip \
+    && apt-get install --no-install-recommends --yes ca-certificates curl libcurl4 libstdc++6 unzip \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=build /src/build/tradeswift-api /usr/local/bin/tradeswift-api
 COPY --from=build /src/build/duckdb/libduckdb.so /usr/local/bin/duckdb/libduckdb.so

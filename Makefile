@@ -157,7 +157,7 @@ $(IBOV_TICKER_MAP_CLI): cpp/ibov_ticker_map_cli.cpp cpp/ibov_ticker_map.cpp cpp/
 	mkdir -p $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) cpp/ibov_ticker_map_cli.cpp cpp/ibov_ticker_map.cpp -o $@
 
-SERVER_SOURCES := cpp/main.cpp cpp/evaluation.cpp cpp/valuation_credit.cpp \
+SERVER_SOURCES := cpp/main.cpp cpp/openbb_history.cpp cpp/evaluation.cpp cpp/valuation_credit.cpp \
     cpp/sector_aum.cpp cpp/ibov_composition.cpp cpp/ibov_analytics.cpp \
     cpp/other_data.cpp cpp/cvm_balance_collector.cpp cpp/cvm_balance_collector_archive.cpp \
     cpp/cvm_balance_collector_plan.cpp cpp/cvm_fca_collector.cpp cpp/cvm_statement_files.cpp \
@@ -177,7 +177,7 @@ $(BUILD_DIR)/server/%.o: cpp/%.cpp
 -include $(SERVER_OBJECTS:.o=.d)
 
 $(SERVER): $(SERVER_OBJECTS)
-	$(CXX) $(CXXFLAGS) $^ $(DUCKDB_LINK) -o $@
+	$(CXX) $(CXXFLAGS) $^ $(DUCKDB_LINK) -lcurl -o $@
 
 $(PRICING_TEST): tests/black_scholes_test.cpp tests/fixtures/black-scholes-grid.json cpp/black_scholes.cpp cpp/black_scholes.hpp third_party/nlohmann/json.hpp
 	mkdir -p $(BUILD_DIR)
@@ -551,6 +551,7 @@ test: $(BUILD_DIR)/learning-classifier $(BUILD_DIR)/fund-csv $(BUILD_DIR)/fund-c
 	node tests/hedge_funds_contract.js "$(abspath $(SERVER))"
 	node tests/options_analytics_contract.js "$(abspath $(SERVER))"
 	node tests/data_catalog_contract.js "$(abspath $(SERVER))"
+	node tests/openbb_history_contract.js "$(abspath $(SERVER))"
 
 clean:
 	rm -rf $(BUILD_DIR)
