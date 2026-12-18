@@ -1,0 +1,1269 @@
+[
+  {
+    "name": "validation-0",
+    "input": {},
+    "status": 422,
+    "body": {
+      "detail": [
+        {
+          "type": "missing",
+          "loc": [
+            "body",
+            "id"
+          ],
+          "msg": "Field required",
+          "input": {}
+        },
+        {
+          "type": "missing",
+          "loc": [
+            "body",
+            "name"
+          ],
+          "msg": "Field required",
+          "input": {}
+        },
+        {
+          "type": "missing",
+          "loc": [
+            "body",
+            "model"
+          ],
+          "msg": "Field required",
+          "input": {}
+        },
+        {
+          "type": "missing",
+          "loc": [
+            "body",
+            "returns"
+          ],
+          "msg": "Field required",
+          "input": {}
+        }
+      ]
+    }
+  },
+  {
+    "name": "validation-1",
+    "input": [],
+    "status": 422,
+    "body": {
+      "detail": [
+        {
+          "type": "model_attributes_type",
+          "loc": [
+            "body"
+          ],
+          "msg": "Input should be a valid dictionary or object to extract fields from",
+          "input": []
+        }
+      ]
+    }
+  },
+  {
+    "name": "validation-2",
+    "input": {
+      "id": 2,
+      "name": "n",
+      "model": "m",
+      "description": null,
+      "params": {
+        "x": "foo"
+      },
+      "returns": [
+        {
+          "date": "2024-01-01",
+          "return": -0.01
+        },
+        {
+          "date": "2024-01-02",
+          "return": 0.01
+        }
+      ]
+    },
+    "status": 422,
+    "body": {
+      "detail": [
+        {
+          "type": "string_type",
+          "loc": [
+            "body",
+            "id"
+          ],
+          "msg": "Input should be a valid string",
+          "input": 2
+        },
+        {
+          "type": "string_type",
+          "loc": [
+            "body",
+            "description"
+          ],
+          "msg": "Input should be a valid string",
+          "input": null
+        },
+        {
+          "type": "float_parsing",
+          "loc": [
+            "body",
+            "params",
+            "x"
+          ],
+          "msg": "Input should be a valid number, unable to parse string as a number",
+          "input": "foo"
+        }
+      ]
+    }
+  },
+  {
+    "name": "validation-3",
+    "input": {
+      "id": "i",
+      "name": "n",
+      "model": "m",
+      "returns": null
+    },
+    "status": 422,
+    "body": {
+      "detail": [
+        {
+          "type": "list_type",
+          "loc": [
+            "body",
+            "returns"
+          ],
+          "msg": "Input should be a valid list",
+          "input": null
+        }
+      ]
+    }
+  },
+  {
+    "name": "validation-4",
+    "input": {
+      "id": "i",
+      "name": "n",
+      "model": "m",
+      "returns": []
+    },
+    "status": 422,
+    "body": {
+      "detail": [
+        {
+          "type": "too_short",
+          "loc": [
+            "body",
+            "returns"
+          ],
+          "msg": "List should have at least 2 items after validation, not 0",
+          "input": [],
+          "ctx": {
+            "field_type": "List",
+            "min_length": 2,
+            "actual_length": 0
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "validation-5",
+    "input": {
+      "id": "i",
+      "name": "n",
+      "model": "m",
+      "returns": [
+        {
+          "date": "bad",
+          "return": "foo"
+        },
+        {
+          "date": "2024-02-30",
+          "return": null
+        }
+      ]
+    },
+    "status": 422,
+    "body": {
+      "detail": [
+        {
+          "type": "date_from_datetime_parsing",
+          "loc": [
+            "body",
+            "returns",
+            0,
+            "date"
+          ],
+          "msg": "Input should be a valid date or datetime, input is too short",
+          "input": "bad",
+          "ctx": {
+            "error": "input is too short"
+          }
+        },
+        {
+          "type": "float_parsing",
+          "loc": [
+            "body",
+            "returns",
+            0,
+            "return"
+          ],
+          "msg": "Input should be a valid number, unable to parse string as a number",
+          "input": "foo"
+        },
+        {
+          "type": "date_from_datetime_parsing",
+          "loc": [
+            "body",
+            "returns",
+            1,
+            "date"
+          ],
+          "msg": "Input should be a valid date or datetime, day value is outside expected range",
+          "input": "2024-02-30",
+          "ctx": {
+            "error": "day value is outside expected range"
+          }
+        },
+        {
+          "type": "float_type",
+          "loc": [
+            "body",
+            "returns",
+            1,
+            "return"
+          ],
+          "msg": "Input should be a valid number",
+          "input": null
+        }
+      ]
+    }
+  },
+  {
+    "name": "validation-6",
+    "input": {
+      "id": "i",
+      "name": "n",
+      "model": "m",
+      "returns": [
+        {
+          "ret": -0.01,
+          "date": "2024-01-01",
+          "foo": 0
+        },
+        {
+          "return": 0.01,
+          "date": "2024-01-02"
+        }
+      ]
+    },
+    "status": 422,
+    "body": {
+      "detail": [
+        {
+          "type": "extra_forbidden",
+          "loc": [
+            "body",
+            "returns",
+            0,
+            "foo"
+          ],
+          "msg": "Extra inputs are not permitted",
+          "input": 0
+        }
+      ]
+    }
+  },
+  {
+    "name": "validation-7",
+    "input": {
+      "id": "i",
+      "name": "n",
+      "model": "m",
+      "returns": [
+        {
+          "date": null,
+          "return": "nan"
+        },
+        {
+          "date": "2024-01-02",
+          "return": 0
+        }
+      ]
+    },
+    "status": 422,
+    "body": {
+      "detail": [
+        {
+          "type": "date_type",
+          "loc": [
+            "body",
+            "returns",
+            0,
+            "date"
+          ],
+          "msg": "Input should be a valid date",
+          "input": null
+        },
+        {
+          "type": "value_error",
+          "loc": [
+            "body",
+            "returns",
+            0,
+            "return"
+          ],
+          "msg": "Value error, retorno deve ser um n\u00famero finito",
+          "input": "nan",
+          "ctx": {
+            "error": {}
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "validation-8",
+    "input": {
+      "id": "i",
+      "name": "n",
+      "model": "m",
+      "returns": [
+        {
+          "date": "2024-01-01T10:00:00",
+          "return": "inf"
+        },
+        {
+          "date": "2024-01-02",
+          "return": 0
+        }
+      ]
+    },
+    "status": 422,
+    "body": {
+      "detail": [
+        {
+          "type": "date_from_datetime_inexact",
+          "loc": [
+            "body",
+            "returns",
+            0,
+            "date"
+          ],
+          "msg": "Datetimes provided to dates should have zero time - e.g. be exact dates",
+          "input": "2024-01-01T10:00:00"
+        },
+        {
+          "type": "value_error",
+          "loc": [
+            "body",
+            "returns",
+            0,
+            "return"
+          ],
+          "msg": "Value error, retorno deve ser um n\u00famero finito",
+          "input": "inf",
+          "ctx": {
+            "error": {}
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "validation-9",
+    "input": {
+      "id": "i",
+      "name": "n",
+      "model": "m",
+      "returns": [
+        {
+          "date": 1704067200,
+          "return": -0.01
+        },
+        {
+          "date": "2024-01-02",
+          "return": 0.01
+        }
+      ]
+    },
+    "status": 200,
+    "body": {
+      "dates": [
+        "2024-01-01",
+        "2024-01-02"
+      ],
+      "equity": [
+        0.99,
+        0.9999
+      ],
+      "drawdown": [
+        0.0,
+        0.0
+      ],
+      "returns": [
+        -0.01,
+        0.01
+      ],
+      "worst_drawdowns": [],
+      "worst_underwater": [],
+      "hist": {
+        "x": [
+          -0.0098,
+          -0.0094,
+          -0.009000000000000001,
+          -0.0086,
+          -0.008199999999999999,
+          -0.0078,
+          -0.0074,
+          -0.007,
+          -0.0066,
+          -0.0062,
+          -0.0058,
+          -0.0054,
+          -0.004999999999999999,
+          -0.0046,
+          -0.004200000000000001,
+          -0.0038,
+          -0.0034,
+          -0.0029999999999999996,
+          -0.0026,
+          -0.0022,
+          -0.0017999999999999995,
+          -0.0013999999999999993,
+          -0.001,
+          -0.0005999999999999998,
+          -0.00019999999999999966,
+          0.00020000000000000052,
+          0.0006000000000000007,
+          0.001,
+          0.0014000000000000002,
+          0.0018000000000000004,
+          0.0022000000000000006,
+          0.0026000000000000007,
+          0.003,
+          0.0034000000000000002,
+          0.0038000000000000004,
+          0.004200000000000001,
+          0.004600000000000001,
+          0.005,
+          0.0054,
+          0.0058000000000000005,
+          0.006200000000000001,
+          0.006600000000000002,
+          0.007000000000000001,
+          0.0074,
+          0.007800000000000001,
+          0.0082,
+          0.0086,
+          0.009000000000000001,
+          0.0094,
+          0.0098
+        ],
+        "density": [
+          1250.000000000002,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          1249.9999999999968
+        ]
+      },
+      "metrics": {
+        "n": 2,
+        "total_return": -9.999999999998899e-05,
+        "ann_return": -0.01252157450152347,
+        "ann_vol": 0.2244994432064365,
+        "sharpe": -0.05577552586626847,
+        "sortino": 0.0,
+        "calmar": 0.0,
+        "max_drawdown": 0.0,
+        "mdd_vol": 0.0,
+        "var": -0.009000000000000001,
+        "cvar": -0.01,
+        "hit_ratio": 0.5,
+        "omega": 1.0,
+        "skew": 0.0,
+        "kurtosis": 0.0,
+        "best": 0.01,
+        "worst": -0.01,
+        "mean_daily": 0.0,
+        "vol_daily": 0.01414213562373095
+      },
+      "by_period": [
+        {
+          "period": "2024",
+          "metrics": {
+            "n": 2,
+            "total_return": -9.999999999998899e-05,
+            "ann_return": -0.01252157450152347,
+            "ann_vol": 0.2244994432064365,
+            "sharpe": -0.05577552586626847,
+            "sortino": 0.0,
+            "calmar": 0.0,
+            "max_drawdown": 0.0,
+            "mdd_vol": 0.0,
+            "var": -0.009000000000000001,
+            "cvar": -0.01,
+            "hit_ratio": 0.5,
+            "omega": 1.0,
+            "skew": 0.0,
+            "kurtosis": 0.0,
+            "best": 0.01,
+            "worst": -0.01,
+            "mean_daily": 0.0,
+            "vol_daily": 0.01414213562373095
+          }
+        },
+        {
+          "period": "Total",
+          "metrics": {
+            "n": 2,
+            "total_return": -9.999999999998899e-05,
+            "ann_return": -0.01252157450152347,
+            "ann_vol": 0.2244994432064365,
+            "sharpe": -0.05577552586626847,
+            "sortino": 0.0,
+            "calmar": 0.0,
+            "max_drawdown": 0.0,
+            "mdd_vol": 0.0,
+            "var": -0.009000000000000001,
+            "cvar": -0.01,
+            "hit_ratio": 0.5,
+            "omega": 1.0,
+            "skew": 0.0,
+            "kurtosis": 0.0,
+            "best": 0.01,
+            "worst": -0.01,
+            "mean_daily": 0.0,
+            "vol_daily": 0.01414213562373095
+          }
+        }
+      ],
+      "id": "i",
+      "name": "n",
+      "model": "m"
+    }
+  },
+  {
+    "name": "validation-10",
+    "input": {
+      "id": "i",
+      "name": "n",
+      "model": "m",
+      "returns": [
+        {
+          "date": "2024-01-01T00:00:00+02:00",
+          "return": -0.01
+        },
+        {
+          "date": "2024-01-02",
+          "return": 0.01
+        }
+      ]
+    },
+    "status": 200,
+    "body": {
+      "dates": [
+        "2024-01-01",
+        "2024-01-02"
+      ],
+      "equity": [
+        0.99,
+        0.9999
+      ],
+      "drawdown": [
+        0.0,
+        0.0
+      ],
+      "returns": [
+        -0.01,
+        0.01
+      ],
+      "worst_drawdowns": [],
+      "worst_underwater": [],
+      "hist": {
+        "x": [
+          -0.0098,
+          -0.0094,
+          -0.009000000000000001,
+          -0.0086,
+          -0.008199999999999999,
+          -0.0078,
+          -0.0074,
+          -0.007,
+          -0.0066,
+          -0.0062,
+          -0.0058,
+          -0.0054,
+          -0.004999999999999999,
+          -0.0046,
+          -0.004200000000000001,
+          -0.0038,
+          -0.0034,
+          -0.0029999999999999996,
+          -0.0026,
+          -0.0022,
+          -0.0017999999999999995,
+          -0.0013999999999999993,
+          -0.001,
+          -0.0005999999999999998,
+          -0.00019999999999999966,
+          0.00020000000000000052,
+          0.0006000000000000007,
+          0.001,
+          0.0014000000000000002,
+          0.0018000000000000004,
+          0.0022000000000000006,
+          0.0026000000000000007,
+          0.003,
+          0.0034000000000000002,
+          0.0038000000000000004,
+          0.004200000000000001,
+          0.004600000000000001,
+          0.005,
+          0.0054,
+          0.0058000000000000005,
+          0.006200000000000001,
+          0.006600000000000002,
+          0.007000000000000001,
+          0.0074,
+          0.007800000000000001,
+          0.0082,
+          0.0086,
+          0.009000000000000001,
+          0.0094,
+          0.0098
+        ],
+        "density": [
+          1250.000000000002,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          1249.9999999999968
+        ]
+      },
+      "metrics": {
+        "n": 2,
+        "total_return": -9.999999999998899e-05,
+        "ann_return": -0.01252157450152347,
+        "ann_vol": 0.2244994432064365,
+        "sharpe": -0.05577552586626847,
+        "sortino": 0.0,
+        "calmar": 0.0,
+        "max_drawdown": 0.0,
+        "mdd_vol": 0.0,
+        "var": -0.009000000000000001,
+        "cvar": -0.01,
+        "hit_ratio": 0.5,
+        "omega": 1.0,
+        "skew": 0.0,
+        "kurtosis": 0.0,
+        "best": 0.01,
+        "worst": -0.01,
+        "mean_daily": 0.0,
+        "vol_daily": 0.01414213562373095
+      },
+      "by_period": [
+        {
+          "period": "2024",
+          "metrics": {
+            "n": 2,
+            "total_return": -9.999999999998899e-05,
+            "ann_return": -0.01252157450152347,
+            "ann_vol": 0.2244994432064365,
+            "sharpe": -0.05577552586626847,
+            "sortino": 0.0,
+            "calmar": 0.0,
+            "max_drawdown": 0.0,
+            "mdd_vol": 0.0,
+            "var": -0.009000000000000001,
+            "cvar": -0.01,
+            "hit_ratio": 0.5,
+            "omega": 1.0,
+            "skew": 0.0,
+            "kurtosis": 0.0,
+            "best": 0.01,
+            "worst": -0.01,
+            "mean_daily": 0.0,
+            "vol_daily": 0.01414213562373095
+          }
+        },
+        {
+          "period": "Total",
+          "metrics": {
+            "n": 2,
+            "total_return": -9.999999999998899e-05,
+            "ann_return": -0.01252157450152347,
+            "ann_vol": 0.2244994432064365,
+            "sharpe": -0.05577552586626847,
+            "sortino": 0.0,
+            "calmar": 0.0,
+            "max_drawdown": 0.0,
+            "mdd_vol": 0.0,
+            "var": -0.009000000000000001,
+            "cvar": -0.01,
+            "hit_ratio": 0.5,
+            "omega": 1.0,
+            "skew": 0.0,
+            "kurtosis": 0.0,
+            "best": 0.01,
+            "worst": -0.01,
+            "mean_daily": 0.0,
+            "vol_daily": 0.01414213562373095
+          }
+        }
+      ],
+      "id": "i",
+      "name": "n",
+      "model": "m"
+    }
+  },
+  {
+    "name": "validation-11",
+    "input": {
+      "id": "i",
+      "name": "n",
+      "model": "m",
+      "returns": [
+        {
+          "date": "2024-01-01",
+          "return": -0.01
+        },
+        {
+          "date": "2024-01-02",
+          "return": 0.01
+        }
+      ],
+      "params": []
+    },
+    "status": 422,
+    "body": {
+      "detail": [
+        {
+          "type": "dict_type",
+          "loc": [
+            "body",
+            "params"
+          ],
+          "msg": "Input should be a valid dictionary",
+          "input": []
+        }
+      ]
+    }
+  },
+  {
+    "name": "validation-12",
+    "input": {
+      "id": "i",
+      "name": "n",
+      "model": "m",
+      "returns": [
+        1,
+        {}
+      ]
+    },
+    "status": 422,
+    "body": {
+      "detail": [
+        {
+          "type": "model_attributes_type",
+          "loc": [
+            "body",
+            "returns",
+            0
+          ],
+          "msg": "Input should be a valid dictionary or object to extract fields from",
+          "input": 1
+        },
+        {
+          "type": "missing",
+          "loc": [
+            "body",
+            "returns",
+            1,
+            "date"
+          ],
+          "msg": "Field required",
+          "input": {}
+        },
+        {
+          "type": "missing",
+          "loc": [
+            "body",
+            "returns",
+            1,
+            "return"
+          ],
+          "msg": "Field required",
+          "input": {}
+        }
+      ]
+    }
+  },
+  {
+    "name": "validation-13",
+    "input": {
+      "id": "i",
+      "name": "n",
+      "model": "m",
+      "returns": [
+        {
+          "date": "2024-13-01",
+          "return": "1_0"
+        },
+        {
+          "date": "2024-01-02",
+          "return": 0.01
+        }
+      ]
+    },
+    "status": 422,
+    "body": {
+      "detail": [
+        {
+          "type": "date_from_datetime_parsing",
+          "loc": [
+            "body",
+            "returns",
+            0,
+            "date"
+          ],
+          "msg": "Input should be a valid date or datetime, month value is outside expected range of 1-12",
+          "input": "2024-13-01",
+          "ctx": {
+            "error": "month value is outside expected range of 1-12"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "date-edge-0",
+    "input": {
+      "id": "i",
+      "name": "n",
+      "model": "m",
+      "returns": [
+        {
+          "date": "0000-01-01",
+          "return": -0.01
+        },
+        {
+          "date": "2024-01-02",
+          "return": -0.02
+        }
+      ]
+    },
+    "status": 422,
+    "body": {
+      "detail": [
+        {
+          "type": "date_parsing",
+          "loc": [
+            "body",
+            "returns",
+            0,
+            "date"
+          ],
+          "msg": "Input should be a valid date in the format YYYY-MM-DD, year 0 is out of range",
+          "input": "0000-01-01",
+          "ctx": {
+            "error": "year 0 is out of range"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "date-edge-1",
+    "input": {
+      "id": "i",
+      "name": "n",
+      "model": "m",
+      "returns": [
+        {
+          "date": "2024-01-01T10:00",
+          "return": -0.01
+        },
+        {
+          "date": "2024-01-02",
+          "return": -0.02
+        }
+      ]
+    },
+    "status": 422,
+    "body": {
+      "detail": [
+        {
+          "type": "date_from_datetime_inexact",
+          "loc": [
+            "body",
+            "returns",
+            0,
+            "date"
+          ],
+          "msg": "Datetimes provided to dates should have zero time - e.g. be exact dates",
+          "input": "2024-01-01T10:00"
+        }
+      ]
+    }
+  },
+  {
+    "name": "date-edge-2",
+    "input": {
+      "id": "i",
+      "name": "n",
+      "model": "m",
+      "returns": [
+        {
+          "date": "2024-01-01T00:00",
+          "return": -0.01
+        },
+        {
+          "date": "2024-01-02",
+          "return": -0.02
+        }
+      ]
+    },
+    "status": 200,
+    "body": {
+      "dates": [
+        "2024-01-01",
+        "2024-01-02"
+      ],
+      "equity": [
+        0.99,
+        0.9702
+      ],
+      "drawdown": [
+        0.0,
+        -0.020000000000000018
+      ],
+      "returns": [
+        -0.01,
+        -0.02
+      ],
+      "worst_drawdowns": [
+        {
+          "start": "2024-01-02",
+          "depth_pct": -2.0,
+          "duration_days": 1,
+          "recovered": false
+        }
+      ],
+      "worst_underwater": [
+        {
+          "start": "2024-01-02",
+          "depth_pct": -2.0,
+          "duration_days": 1,
+          "recovered": false
+        }
+      ],
+      "hist": {
+        "x": [
+          -0.0199,
+          -0.019700000000000002,
+          -0.0195,
+          -0.0193,
+          -0.0191,
+          -0.0189,
+          -0.0187,
+          -0.018500000000000003,
+          -0.0183,
+          -0.0181,
+          -0.0179,
+          -0.0177,
+          -0.0175,
+          -0.0173,
+          -0.0171,
+          -0.0169,
+          -0.0167,
+          -0.0165,
+          -0.016300000000000002,
+          -0.0161,
+          -0.0159,
+          -0.0157,
+          -0.0155,
+          -0.015300000000000001,
+          -0.015099999999999999,
+          -0.0149,
+          -0.014700000000000001,
+          -0.014499999999999999,
+          -0.0143,
+          -0.014100000000000001,
+          -0.0139,
+          -0.0137,
+          -0.013500000000000002,
+          -0.0133,
+          -0.0131,
+          -0.0129,
+          -0.0127,
+          -0.0125,
+          -0.0123,
+          -0.0121,
+          -0.0119,
+          -0.011699999999999999,
+          -0.0115,
+          -0.011300000000000001,
+          -0.011099999999999999,
+          -0.0109,
+          -0.010700000000000001,
+          -0.010499999999999999,
+          -0.0103,
+          -0.010100000000000001
+        ],
+        "density": [
+          2500.000000000015,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          2499.9999999999936
+        ]
+      },
+      "metrics": {
+        "n": 2,
+        "total_return": -0.02980000000000005,
+        "ann_return": -0.9778934965401811,
+        "ann_vol": 0.11224972160321825,
+        "sharpe": -8.711767678113729,
+        "sortino": -8.711767678113729,
+        "calmar": -48.89467482700901,
+        "max_drawdown": -0.020000000000000018,
+        "mdd_vol": 0.17817416127494973,
+        "var": -0.0195,
+        "cvar": -0.02,
+        "hit_ratio": 0.0,
+        "omega": 0.0,
+        "skew": 0.0,
+        "kurtosis": 0.0,
+        "best": -0.01,
+        "worst": -0.02,
+        "mean_daily": -0.015,
+        "vol_daily": 0.007071067811865475
+      },
+      "by_period": [
+        {
+          "period": "2024",
+          "metrics": {
+            "n": 2,
+            "total_return": -0.02980000000000005,
+            "ann_return": -0.9778934965401811,
+            "ann_vol": 0.11224972160321825,
+            "sharpe": -8.711767678113729,
+            "sortino": -8.711767678113729,
+            "calmar": -48.89467482700901,
+            "max_drawdown": -0.020000000000000018,
+            "mdd_vol": 0.17817416127494973,
+            "var": -0.0195,
+            "cvar": -0.02,
+            "hit_ratio": 0.0,
+            "omega": 0.0,
+            "skew": 0.0,
+            "kurtosis": 0.0,
+            "best": -0.01,
+            "worst": -0.02,
+            "mean_daily": -0.015,
+            "vol_daily": 0.007071067811865475
+          }
+        },
+        {
+          "period": "Total",
+          "metrics": {
+            "n": 2,
+            "total_return": -0.02980000000000005,
+            "ann_return": -0.9778934965401811,
+            "ann_vol": 0.11224972160321825,
+            "sharpe": -8.711767678113729,
+            "sortino": -8.711767678113729,
+            "calmar": -48.89467482700901,
+            "max_drawdown": -0.020000000000000018,
+            "mdd_vol": 0.17817416127494973,
+            "var": -0.0195,
+            "cvar": -0.02,
+            "hit_ratio": 0.0,
+            "omega": 0.0,
+            "skew": 0.0,
+            "kurtosis": 0.0,
+            "best": -0.01,
+            "worst": -0.02,
+            "mean_daily": -0.015,
+            "vol_daily": 0.007071067811865475
+          }
+        }
+      ],
+      "id": "i",
+      "name": "n",
+      "model": "m"
+    }
+  },
+  {
+    "name": "date-edge-3",
+    "input": {
+      "id": "i",
+      "name": "n",
+      "model": "m",
+      "returns": [
+        {
+          "date": "2024-01-01T00:00:00.1",
+          "return": -0.01
+        },
+        {
+          "date": "2024-01-02",
+          "return": -0.02
+        }
+      ]
+    },
+    "status": 422,
+    "body": {
+      "detail": [
+        {
+          "type": "date_from_datetime_inexact",
+          "loc": [
+            "body",
+            "returns",
+            0,
+            "date"
+          ],
+          "msg": "Datetimes provided to dates should have zero time - e.g. be exact dates",
+          "input": "2024-01-01T00:00:00.1"
+        }
+      ]
+    }
+  }
+]

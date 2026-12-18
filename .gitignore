@@ -1,7 +1,8 @@
-/.quarto/
-__pycache__/
-*.pyc
+# Local configuration and generated data
+.env
+.env.*
+!.env.example
+!.env.sample
 .venv/
-venv/
-.DS_Store
 /data_lake/
+*.local

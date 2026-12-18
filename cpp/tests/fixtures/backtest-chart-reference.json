@@ -1,0 +1,29 @@
+{
+  "data": [
+    {
+      "type": "scatter", "mode": "lines", "name": "C",
+      "x": ["2025-01-02T00:00:00.000000000", "2025-01-03T00:00:00.000000000", "2025-01-04T00:00:00.000000000", "2025-01-05T00:00:00.000000000", "2025-01-06T00:00:00.000000000"],
+      "y": [105.0, 110.0, 105.0, 100.0, 105.0], "xaxis": "x", "yaxis": "y"
+    },
+    {
+      "type": "scatter", "mode": "lines", "name": "strategy equity curve",
+      "x": ["2025-01-02T00:00:00.000000000", "2025-01-03T00:00:00.000000000", "2025-01-04T00:00:00.000000000", "2025-01-05T00:00:00.000000000", "2025-01-06T00:00:00.000000000"],
+      "y": [1.05, 1.1, 1.1, 1.1523809523809525, 1.0947619047619048], "xaxis": "x2", "yaxis": "y2"
+    }
+  ],
+  "layout": {
+    "title": {"text": "fixture"}, "height": 600,
+    "xaxis": {"anchor": "y", "domain": [0.0, 1.0], "matches": "x2", "showticklabels": false, "title": {"text": "date"}},
+    "yaxis": {"anchor": "x", "domain": [0.55, 1.0], "title": {"text": "C"}, "showgrid": false},
+    "xaxis2": {"anchor": "y2", "domain": [0.0, 1.0], "title": {"text": "date"}, "showgrid": false},
+    "yaxis2": {"anchor": "x2", "domain": [0.0, 0.45], "title": {"text": "cumulative Return"}, "showgrid": false},
+    "annotations": [
+      {"font": {"size": 16}, "showarrow": false, "text": "C", "x": 0.5, "xanchor": "center", "xref": "paper", "y": 1.0, "yanchor": "bottom", "yref": "paper"},
+      {"font": {"size": 16}, "showarrow": false, "text": "strategy equity curve", "x": 0.5, "xanchor": "center", "xref": "paper", "y": 0.45, "yanchor": "bottom", "yref": "paper"}
+    ],
+    "shapes": [
+      {"type": "rect", "xref": "x", "yref": "y domain", "x0": "2025-01-02 00:00:00", "x1": "2025-01-03 00:00:00", "y0": 0, "y1": 1, "fillcolor": "green", "opacity": 0.8, "layer": "below", "line": {"width": 0}},
+      {"type": "rect", "xref": "x", "yref": "y domain", "x0": "2025-01-04 00:00:00", "x1": "2025-01-06 00:00:00", "y0": 0, "y1": 1, "fillcolor": "red", "opacity": 0.5, "layer": "below", "line": {"width": 0}}
+    ]
+  }
+}

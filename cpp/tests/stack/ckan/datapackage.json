@@ -1,0 +1,16 @@
+{
+  "resources": [
+    {
+      "name": "bars",
+      "path": "bars.parquet",
+      "format": "parquet",
+      "rowcount": 3
+    },
+    {
+      "name": "empty",
+      "path": "empty.parquet",
+      "format": "parquet",
+      "rowcount": 0
+    }
+  ]
+}

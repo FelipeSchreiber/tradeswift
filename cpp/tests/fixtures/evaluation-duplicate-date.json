@@ -1,0 +1,49 @@
+{
+  "method": "POST",
+  "path": "/api/evaluation/evaluate",
+  "input": {
+    "id": "x",
+    "name": "Minha",
+    "model": "Manual",
+    "returns": [
+      {
+        "date": "2024-12-27",
+        "return": 0.01
+      },
+      {
+        "date": "2024-12-27",
+        "return": 0.01
+      }
+    ]
+  },
+  "status": 422,
+  "body": {
+    "detail": [
+      {
+        "type": "value_error",
+        "loc": [
+          "body"
+        ],
+        "msg": "Value error, datas de 'returns' devem ser estritamente crescentes e sem duplicatas (2024-12-27 seguido de 2024-12-27)",
+        "input": {
+          "id": "x",
+          "name": "Minha",
+          "model": "Manual",
+          "returns": [
+            {
+              "date": "2024-12-27",
+              "return": 0.01
+            },
+            {
+              "date": "2024-12-27",
+              "return": 0.01
+            }
+          ]
+        },
+        "ctx": {
+          "error": {}
+        }
+      }
+    ]
+  }
+}

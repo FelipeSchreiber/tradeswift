@@ -1,0 +1,44 @@
+name: C++ CI
+
+on:
+  push:
+    branches:
+      - rewrite/cpp
+  pull_request:
+    branches:
+      - rewrite/cpp
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build tools
+        run: sudo apt-get update && sudo apt-get install -y build-essential make nodejs curl zip unzip libcurl4-openssl-dev
+      - name: Cache verified XGBoost downloads
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/tradeswift-xgboost
+          key: xgboost-downloads-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('cpp/fetch_xgboost.sh') }}
+      - name: Build and run complete test suite
+        env:
+          XGBOOST_DOWNLOAD_CACHE: ${{ runner.temp }}/tradeswift-xgboost
+        run: make clean && make -j2 test
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test offline Plotly reports
+        run: |
+          npm --prefix frontend ci
+          node --test frontend/*.test.mjs
+      - name: Test packaged UI and API through the Compose network
+        run: |
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium || true)"
+          if [[ -z "$CHROME_BIN" ]]; then
+            frontend/node_modules/.bin/playwright-core install --only-shell chromium
+          fi
+          export TEST_BROWSER=1
+          bash tests/stack/run.sh

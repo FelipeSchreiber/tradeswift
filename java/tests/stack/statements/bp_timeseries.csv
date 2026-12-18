@@ -1,0 +1,12 @@
+cd_cvm,cnpj,denom_cia,scope,dt_fim_exerc,quarter,side,cd_conta,level,ds_conta,vl_reais,is_pl
+1234,00000000000000,Test Company,con,2025-03-31,2025Q1,ativo,1,1,Assets,1000,False
+1234,00000000000000,Test Company,con,2025-03-31,2025Q1,passivo,2,1,Liabilities,1000,False
+1234,00000000000000,Test Company,con,2025-03-31,2025Q1,passivo,2.03,2,Equity,400,True
+1234,00000000000000,Test Company,con,2025-03-31,2025Q1,ativo,1.01.01,3,Cash,10.125,False
+1234,00000000000000,Test Company,con,2025-03-31,2025Q1,passivo,2.01.04,3,Debt,90.25,False
+1234,00000000000000,Test Company,ind,2025-03-31,2025Q1,ativo,1,1,Assets,1111,False
+5678,11111111111111,Test Bank,ind,2024-09-30,2024Q3,ativo,1,1,Assets,2200,False
+5678,11111111111111,Test Bank,ind,2024-09-30,2024Q3,passivo,2.03,2,Equity,1900,True
+1234,00000000000000,Test Company,con,2025-03-31,2025Q1,ativo,1.01,2,Current assets,2.675,False
+1234,00000000000000,Test Company,con,2025-03-31,2025Q1,ativo,1.02,2,Other assets,1.125,False
+5678,11111111111111,Test Bank,ind,2024-09-30,2024Q3,ativo,1,1,Assets,2200,False

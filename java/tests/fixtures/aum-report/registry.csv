@@ -1,0 +1,7 @@
+cnpj_fundo_42000,flag_fundo_quant_42000,fk_master_referencia_42000_42000,flagship_42000,fk_economic_group_43002_42000,liquidacao_fundo_42000,fk_benchmark_43100_42000
+01,True,,True,1,,3
+02,True,,False,,2025-01-04,2
+03,True,4,True,,,2
+04,True,,False,1,,2
+05,False,,True,,,3
+06,True,,True,,,2

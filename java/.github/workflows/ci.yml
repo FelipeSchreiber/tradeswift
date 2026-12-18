@@ -1,0 +1,40 @@
+name: Java 21 CI
+
+on:
+  push:
+    branches:
+      - rewrite/java21-quarkus-lombok
+  pull_request:
+    branches:
+      - rewrite/java21-quarkus-lombok
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Run Maven tests and Quarkus build
+        run: mvn --batch-mode --no-transfer-progress verify
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test offline Plotly reports
+        run: |
+          npm --prefix frontend ci
+          JAVA_INDICATORS=1 node --test frontend/*.test.mjs
+      - name: Test packaged UI and API through the Compose network
+        run: |
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium || true)"
+          if [[ -z "$CHROME_BIN" ]]; then
+            frontend/node_modules/.bin/playwright-core install --only-shell chromium
+          fi
+          export TEST_BROWSER=1
+          bash tests/stack/run.sh

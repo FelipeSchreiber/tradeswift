@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0e2a45"/>
+      <stop offset="1" stop-color="#0c3a33"/>
+    </linearGradient>
+    <linearGradient id="wing" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7ff3df"/>
+      <stop offset="1" stop-color="#22c3aa"/>
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" width="32" height="32" rx="7" fill="url(#bg)"/>
+  <!-- swift / swallow: swept wings + signature forked tail -->
+  <path d="M16 5
+           C 17.2 7, 17.4 9, 17.6 11
+           C 22 10, 26 12, 29 16.5
+           C 24 14, 20.5 14.5, 18.6 16
+           C 19.4 19, 19.6 22, 20 25
+           L 16 21
+           L 12 25
+           C 12.4 22, 12.6 19, 13.4 16
+           C 11.5 14.5, 8 14, 3 16.5
+           C 6 12, 10 10, 14.4 11
+           C 14.6 9, 14.8 7, 16 5 Z"
+        fill="url(#wing)"/>
+</svg>

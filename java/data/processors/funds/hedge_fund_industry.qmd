@@ -1,0 +1,121 @@
+---
+title: "Hedge Fund Industry"
+format: 
+  html:
+    code-fold: true
+    html-math-method: katex
+    embed-resources: true
+    theme: default
+    fig-format: retina
+    fig-responsive: true
+jupyter: python3
+execute:
+  echo: false
+  warning: false
+---
+
+```{python}
+
+#| echo: false
+import pandas as pd
+import plotly.express as px
+from _utils import asq_vs_index, plot_fund_table, calculate_quant_index_master_aum, plot_funds_nav_curves
+
+```
+
+## Hedge Fund Industry Brazil
+
+::: {.panel-tabset}
+
+## hedge Funds
+
+Here will be the hedge funds.
+
+```{python}
+
+time_series = pd.read_csv("time_series.csv", index_col=0, parse_dates=True)
+time_series = time_series[time_series.index > "2005-05-31"]
+
+fig = px.line(time_series, x=time_series.index, y=time_series.columns[0], labels={"x": "Date", "y": "Numero de Fundos - CVM"})
+fig.show()
+
+fig = px.line(time_series.diff(21*3), x=time_series.index, y=time_series.columns[0], labels={"x": "Date", "y": "Numero de Fundos - CVM"})
+fig.show()
+
+```
+
+## Industry
+
+```{python}
+
+cdi_funds_start_asq = pd.read_csv("cdi_funds_start_asq.csv", index_col=0)
+index_feeder = pd.read_csv("index_feeder.csv", index_col=0)
+cdi_quant_feeder_funds = pd.read_csv("cdi_quant_feeder_funds.csv", index_col=0)
+index_master_aum_weighted_pct = pd.read_csv("index_master_aum_weighted_pct.csv", index_col=0)
+cdi_data = pd.read_csv("cdi_data.csv", index_col=0)
+df_asq =  pd.read_csv("df_asq.csv", index_col=0)
+
+baseline_date = cdi_quant_feeder_funds[
+    cdi_quant_feeder_funds["CNPJ_FUNDO"] == "45.121.833/0001-49"
+]["DT_COMPTC"].min()
+
+fig1, fig2, fig3 = asq_vs_index(
+    cdi_data,
+    df_asq,
+    index_feeder,
+    baseline_date,
+    index_name="Quant Index (AUM Feeder)",
+)
+
+fig1.show()
+fig2.show()
+fig3.show()
+
+list_master = calculate_quant_index_master_aum(
+    cdi_funds_start_asq, baseline_date, only_return_list=True
+)
+plot_fund_table(list_master)
+
+# plot_fund_table(cdi_quant_feeder_funds)
+
+
+```
+
+## Top Funds
+
+```{python}
+
+top_funds_quant = pd.read_csv("top_funds_quant.csv", index_col=0)
+cdi_data_current_month = pd.read_csv("cdi_data_current_month.csv", index_col=0)
+top_funds_quant_current_month = pd.read_csv("top_funds_quant_current_month.csv", index_col=0)
+cdi_data_last_month = pd.read_csv("cdi_data_last_month.csv", index_col=0)
+top_funds_quant_last_month = pd.read_csv("top_funds_quant_last_month.csv", index_col=0)
+cdi_data_last_12_m = pd.read_csv("cdi_data_last_12_m.csv", index_col=0)
+top_funds_quant_last_12_m = pd.read_csv("top_funds_quant_last_12_m.csv", index_col=0)
+
+fig_top_quants = plot_funds_nav_curves(
+    top_funds_quant,
+    cdi_data,
+    "Fund Performance and CDI Over Time",
+)
+fig_top_quants_current_month = plot_funds_nav_curves(
+    top_funds_quant_current_month,
+    cdi_data_current_month,
+    "Top AUM Quant Funds and CDI Over Time (This Month)",
+)
+fig_top_quants_last_month = plot_funds_nav_curves(
+    top_funds_quant_last_month,
+    cdi_data_last_month,
+    "Top AUM Quant Funds and CDI Over Time (Last Month)",
+)
+fig_top_quants_last_month = plot_funds_nav_curves(
+    top_funds_quant_last_12_m,
+    cdi_data_last_12_m,
+    "Top AUM Quant Funds and CDI Over Time (Last Month)",
+)
+
+
+```
+
+
+:::

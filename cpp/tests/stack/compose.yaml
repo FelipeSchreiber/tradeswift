@@ -1,0 +1,17 @@
+services:
+  exchange:
+    image: node:22-alpine
+    command: ["node", "/mock.mjs"]
+    volumes:
+      - ./tests/stack/mock.mjs:/mock.mjs:ro
+  api:
+    depends_on: [exchange]
+    environment:
+      TRADESWIFT_BINANCE_API: http://exchange:9000
+      TRADESWIFT_BINANCE_EAPI: http://exchange:9000
+      TRADESWIFT_BINANCE_SPOT: http://exchange:9000
+    volumes:
+      - ./tests/stack/ibov:/app/data_lake/b3/ibov:ro
+      - ./tests/stack/statements:/app/data_lake/cvm/balancos_cia_aberta/processed:ro
+      - ./tests/stack/funds:/app/data_lake/funds:ro
+      - ./tests/stack/ckan:/app/data_lake/ckan/acme/prices:ro

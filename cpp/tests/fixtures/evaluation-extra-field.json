@@ -1,0 +1,42 @@
+{
+  "method": "POST",
+  "path": "/api/evaluation/evaluate",
+  "input": {
+    "id": "x",
+    "name": "Minha",
+    "model": "Manual",
+    "returns": [
+      {
+        "date": "2024-12-27",
+        "return": 0.01
+      },
+      {
+        "date": "2024-12-30",
+        "return": -0.003
+      },
+      {
+        "date": "2025-01-02",
+        "return": -0.005
+      },
+      {
+        "date": "2025-01-03",
+        "return": 0.002
+      }
+    ],
+    "extra": "x"
+  },
+  "status": 422,
+  "body": {
+    "detail": [
+      {
+        "type": "extra_forbidden",
+        "loc": [
+          "body",
+          "extra"
+        ],
+        "msg": "Extra inputs are not permitted",
+        "input": "x"
+      }
+    ]
+  }
+}

@@ -1,0 +1,23 @@
+Pesos por estrategia (colunas = alocadores):
+
+                             equal_weight (1/N)  markowitz  risk_parity
+Tendência (GBM)                          0.3333     0.0000       0.5030
+Reversão à média (OU)                    0.3333     1.0000       0.1528
+Difusão com saltos (Merton)              0.3333     0.0000       0.3442
+
+Soma dos pesos (deve ser 1):
+equal_weight (1/N)   1.0000
+markowitz            1.0000
+risk_parity          1.0000
+
+Minimo peso (deve ser >= 0, sem short):
+equal_weight (1/N)   0.3333
+markowitz            0.0000
+risk_parity          0.1528
+
+Metricas anualizadas da carteira combinada:
+
+                    ret_anual  vol_anual  sharpe
+equal_weight (1/N)    -0.1403     0.2038 -0.6887
+markowitz             -0.1430     0.5378 -0.2660
+risk_parity           -0.1471     0.1418 -1.0374

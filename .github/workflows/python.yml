@@ -1,0 +1,49 @@
+name: Python CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: python
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: python/requirements.txt
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Run Python tests
+        run: python -m pytest -q
+      - name: Smoke test both API entry points
+        run: |
+          python - <<'PY'
+          from fastapi.testclient import TestClient
+          from api.main import app as modular_api
+          from backend.main import app as ui_api
+
+          for app in (modular_api, ui_api):
+              with TestClient(app) as client:
+                  assert client.get('/api/health').json() == {'status': 'ok'}
+                  assert client.get('/api/defaults').status_code == 200
+          PY
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build frontend
+        run: |
+          npm --prefix frontend ci
+          npm --prefix frontend run build

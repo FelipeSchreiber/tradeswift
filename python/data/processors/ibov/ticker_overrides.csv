@@ -1,0 +1,5 @@
+ticker,cd_cvm,motivo
+BPAC11,22616,"unit do BTG Pactual; FCA do banco não lista o código de negociação"
+CMIN3,25585,"CSN Mineração; FCA sem código de negociação"
+CSNA3,4030,"CSN; FCA sem código de negociação"
+MBRF3,20788,"MBRF (Marfrig + BRF) reporta sob o CNPJ/registro da Marfrig"

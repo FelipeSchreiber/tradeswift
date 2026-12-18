@@ -1,80 +1,51 @@
-# tradeswift — Sandbox de Opções USDBRL
+# TradeSwift
 
-Ambiente de estudo/prototipagem para precificação de opções europeias de
-câmbio **USDBRL** a partir de uma superfície de volatilidade **simulada**.
+Three implementations of TradeSwift live side by side on `main`. Each directory contains the corresponding source, frontend, tests, configuration, and documentation from its own snapshot. Run commands from that implementation's directory unless otherwise noted.
 
-Arquitetura **front + back desacoplados**:
-- **Backend** — FastAPI (Python), reaproveita os modelos de `src/` e expõe REST.
-- **Frontend** — Vite + React, consome a API e renderiza com Plotly.
+| Implementation | Start here | Source snapshot |
+| --- | --- | --- |
+| [Python](python/README.md) | Research/reference implementation and FastAPI apps | `f53e8cf` |
+| [C++](cpp/README.md) | Native API; `cpp/cpp/` is its existing source directory | `2c083fb` |
+| [Java](java/README.md) | Java 21 / Quarkus API | `736421b` |
 
-[WARN] Todos os dados são fictícios. Não é fonte de preços de mercado.
+Snapshot consolidation is not a claim of full feature or numerical parity. See [C++ porting status](cpp/PORTING_STATUS.md) and [Java porting status](java/PORTING_STATUS.md). The existing rewrite branches remain intact.
 
-## Telas (abas do frontend)
+## Run Python
 
-1. **Insumos** — parâmetros de mercado (spot, juros BRL/USD) e a superfície de
-   vol implícita simulada (superfície 3D + matriz tenor×k + term structure ATM).
-2. **Interpolação (SVI / SABR)** — ajuste das duas parametrizações de smile,
-   slice a slice, com erro de ajuste (RMSE) e comparação visual.
-3. **Local Volatility (Gatheral)** — variância local de Dupire derivada da
-   superfície SVI pela fórmula de Gatheral, e preço por Monte Carlo comparado
-   ao Black-Scholes (Garman-Kohlhagen).
+From the repository root, open two terminals:
 
-## Estrutura
-
-```
-backend/
-  main.py                    # API FastAPI (endpoints /api/*)
-src/
-  black_scholes.py           # Garman-Kohlhagen (FX) + vol implícita
-  market_data.py             # superfície SIMULADA
-  svi.py                     # SVI raw (Gatheral)
-  sabr.py                    # SABR (Hagan 2002)
-  local_vol.py               # vol local de Gatheral + pricer Monte Carlo
-frontend/
-  index.html
-  vite.config.js             # proxy /api -> http://127.0.0.1:8001
-  src/
-    App.jsx                  # layout + navegação por abas
-    api.js                   # cliente REST
-    components/              # Insumos / Interpolação / LocalVol / Plot / MarketControls
+```sh
+cd python
+python -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m uvicorn backend.main:app --host 127.0.0.1 --port 8001
 ```
 
-## Como rodar
-
-**1) Backend** (a partir da raiz do repo):
-```powershell
-pip install -r requirements.txt
-uvicorn backend.main:app --reload --port 8001
-```
-ou duplo clique em `run-api.bat`.
-
-**2) Frontend** (em outra janela):
-```powershell
-cd frontend
-npm install
+```sh
+cd python/frontend
+npm ci
 npm run dev
 ```
-ou duplo clique em `run-frontend.bat`. Abra **http://localhost:5173**.
 
-A API tem docs interativas em **http://127.0.0.1:8001/docs**.
+Open http://localhost:5173. The UI uses `backend.main:app`; `api.main:app` remains available as a separate API entry point. The standalone dashboard project is in [python/dashboards/](python/dashboards/).
 
-## Endpoints
+## Run C++ or Java with Docker
 
-| Método | Rota                     | Descrição                                     |
-|--------|--------------------------|------------------------------------------------|
-| POST   | `/api/surface`           | superfície de vol implícita simulada           |
-| POST   | `/api/interpolation`     | ajuste SVI + SABR de um slice + superfície     |
-| POST   | `/api/localvol/surface`  | superfície de vol local (Gatheral)              |
-| POST   | `/api/localvol/price`    | preço Monte Carlo (LV) vs Black-Scholes        |
-| GET    | `/api/defaults`          | parâmetros de mercado padrão e tenores          |
+From the repository root, choose one:
 
-## Modelos
-
-- **Garman-Kohlhagen**: forward `F = S·exp((rd−rf)·T)`; preço vanilla de FX.
-- **SVI raw**: `w(k) = a + b(ρ(k−m) + √((k−m)²+σ²))`, com `w = σ²·T`, `k = ln(K/F)`.
-- **SABR**: aproximação lognormal de Hagan (β fixo; ajusta α, ρ, ν).
-- **Local Volatility (Gatheral)**: variância local de Dupire em log-moneyness
-  derivada de `w(k,T)`, e simulação de Monte Carlo do log-spot sob `σ_LV(S,t)`:
+```sh
+docker compose -p tradeswift-cpp -f cpp/compose.yaml up -d --build --wait
+# or
+docker compose -p tradeswift-java -f java/compose.yaml up -d --build --wait
 ```
-σ_LV² = ∂T w / [ 1 − (k/w)∂k w + ¼(−¼ − 1/w + k²/w²)(∂k w)² + ½ ∂kk w ]
-```
+
+Both default to the same host ports (web 5173, API 8001); run one at a time or assign different `WEB_PORT` and `API_PORT` values. The explicit project names keep their data volumes separate. They do not automatically adopt a previous `tradeswift_data_lake` volume. Do not use `down --volumes` unless you intend to erase that stack's lake.
+
+## Tests and data
+
+- Python: `cd python && python -m pytest -q`.
+- C++: `cd cpp && make -j2 test`.
+- Java: `cd java && mvn --batch-mode --no-transfer-progress verify`.
+- GitHub Actions runs all three on pushes and pull requests to `main`. The C++ and Java workflows also exercise their packaged UI/API stacks.
+- [BQuant setup](cpp/integrations/README-bquant.md) and [OpenBB setup](cpp/integrations/market-data-setup.md) are present in the native implementations. The BQuant workflow uses a licensed, separate Python notebook export and CSV import, not a live feed. Keep licensed exports and local data out of Git.

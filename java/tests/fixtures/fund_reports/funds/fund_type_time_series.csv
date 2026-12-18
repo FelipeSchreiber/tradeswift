@@ -1,0 +1,8 @@
+year_month,CATEGORIA,is_inferido,num_fundos
+2025-01,FII,False,2
+2025-01,RCVM175: Ações,True,1
+2025-01,RCVM175: Multimercado,False,1
+2025-02,CLASSE FIF/FAPI,False,1
+2025-02,FII,False,1
+2025-02,FII,True,1
+2025-02,RCVM175: Renda Fixa,False,1

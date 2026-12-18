@@ -1,0 +1,77 @@
+Na duvida, se não funcionar, fecha e abre de novo.
+Desistala e instala de novo.
+
+1) Baixe o vs code
+
+2) vai em extensions control + shift + x
+	2.1) Instale rainwbow indent
+	2.2) Instale Python
+	2.3) Instale Jupyther
+
+3) coloque %% para separar as células, como no exemplo abaixo:
+# %%
+print("This is cell 1")
+
+# %%
+print("This is cell 2")
+
+4) ao colocar o mouse em cima vai aparecer (run this cell)
+
+5) open pallet control + shift + p
+
+Type "Preferences: Open Keyboard Shortcuts (JSON)" and select it.
+
+6) add this:
+
+// Place your key bindings in this file to override the defaults
+[
+    {
+        "key": "ctrl+shift+d",
+        "command": "editor.debug.action.selectionToRepl"
+    },
+    {
+        "key": "shift+space",
+        "command": "jupyter.execSelectionInteractive",
+        "when": "editorTextFocus && !editorReadonly"
+    }
+]
+
+Go to keyboard shortcuts, write "python cell"
+find Python: run selection in line python REPL.
+Remove "shift +enter" from this command.
+This will free "jupyter" command "shift+enter"
+
+This below appeared in my json:
+
+// Place your key bindings in this file to override the defaults
+[
+    {
+        "key": "ctrl+shift+d",
+        "command": "editor.debug.action.selectionToRepl"
+    },
+    {
+        "key": "shift+space",
+        "command": "jupyter.execSelectionInteractive",
+        "when": "editorTextFocus && !editorReadonly"
+    },
+    //{
+    //    "key": "shift+enter",
+    //    "command": "jupyter.runAndAdvance",
+    //    "when": "editorTextFocus && !editorReadonly && jupyter.hascodecells"
+    //},
+    {
+        "key": "shift+enter",
+        "command": "notebook.cell.executeAndSelectBelow",
+        "when": "notebookEditorFocused && activeEditor == 'workbench.editor.notebook'"
+    },
+    {
+        "key": "ctrl+shift+alt+enter",
+        "command": "python.execInREPL",
+        "when": "config.python.REPL.sendToNativeREPL && editorTextFocus && !accessibilityModeEnabled && !jupyter.ownsSelection && !notebookEditorFocused && editorLangId == 'python' && activeEditor != 'workbench.editor.interactive'"
+    },
+    {
+        "key": "shift+enter",
+        "command": "-python.execInREPL",
+        "when": "config.python.REPL.sendToNativeREPL && editorTextFocus && !accessibilityModeEnabled && !jupyter.ownsSelection && !notebookEditorFocused && editorLangId == 'python' && activeEditor != 'workbench.editor.interactive'"
+    }
+]

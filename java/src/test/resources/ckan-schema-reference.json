@@ -1,0 +1,43 @@
+{
+  "name": "acme-prices",
+  "title": "Daily prices",
+  "description": "Fixture",
+  "owner_org": "acme-markets",
+  "version": "1.0.0",
+  "keywords": [
+    "prices",
+    "daily"
+  ],
+  "created": "2024-01-01T00:00:00+00:00",
+  "last_modified": "2024-01-02T00:00:00+00:00",
+  "resources": [
+    {
+      "name": "prices",
+      "path": "prices.csv",
+      "format": "csv",
+      "mediatype": "text/csv",
+      "encoding": "utf-8",
+      "created": "2024-01-01T00:00:00+00:00",
+      "last_modified": "2024-01-02T00:00:00+00:00",
+      "bytes": 19,
+      "hash": "sha256:abc",
+      "rowcount": 2,
+      "schema": {
+        "fields": [
+          {
+            "name": "date",
+            "type": "datetime",
+            "description": "UTC session date"
+          },
+          {
+            "name": "close",
+            "type": "number"
+          }
+        ],
+        "primaryKey": [
+          "date"
+        ]
+      }
+    }
+  ]
+}

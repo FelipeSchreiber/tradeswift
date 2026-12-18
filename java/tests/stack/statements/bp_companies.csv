@@ -1,0 +1,3 @@
+cd_cvm,cnpj,denom_cia,scopes,n_periodos,primeiro,ultimo
+1234,00000000000000,Test Company,con,1,2025-03-31,2025-03-31
+5678,11111111111111,Test Bank,ind,1,2024-09-30,2024-09-30
